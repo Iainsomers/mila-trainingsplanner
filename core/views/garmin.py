@@ -13,7 +13,7 @@ import requests
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import transaction, IntegrityError
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -472,16 +472,24 @@ def garmin_withdraw_view(request):
     return _dashboard("disconnected" if remote_ok else "disconnected_remote_pending")
 
 
+def _coach_garmin_athletes(user):
+    from core.views.common import _coach_view_owner_ids
+
+    return Athlete.objects.filter(
+        Q(owner=user) | Q(owner_id__in=_coach_view_owner_ids(user), is_private=False),
+    )
+
+
 @login_required
 @require_GET
 def garmin_connections_view(request):
     from core.access import is_coach_tools_only_user
-    from core.views.common import _is_coach_user, _filter_owned
+    from core.views.common import _is_coach_user
     if _athlete_user(request) or not _is_coach_user(request.user) or is_coach_tools_only_user(request.user):
         return HttpResponseForbidden()
-    athletes = _filter_owned(Athlete.objects.filter(
-        garmin_connection_enabled=True, garmin_connection__isnull=False,
-    ), request).only("id", "name").order_by("name", "id")
+    athletes = _coach_garmin_athletes(request.user).annotate(
+        garmin_linked=Exists(GarminConnection.objects.filter(athlete_id=OuterRef("pk"))),
+    ).only("id", "name", "garmin_connection_enabled").order_by("name", "id")
     from core.views.coach import _is_product_admin
     receiver_url = None
     health_receiver_url = None
@@ -489,7 +497,7 @@ def garmin_connections_view(request):
         receiver_url = request.build_absolute_uri(reverse("garmin_activity_push", args=[receiver_key()]))
         health_receiver_url = request.build_absolute_uri(reverse("garmin_health_push", args=[health_receiver_key()]))
     response = render(request, "core/garmin_connections.html", {
-        "connected_athletes": athletes, "receiver_url": receiver_url,
+        "athletes": athletes, "receiver_url": receiver_url,
         "health_receiver_url": health_receiver_url,
     })
     response["Cache-Control"] = "private, no-store"
@@ -501,12 +509,12 @@ def garmin_connections_view(request):
 def garmin_athlete_activities_view(request, athlete_id):
     from core.access import is_coach_tools_only_user
     from core.models import GarminActivity
-    from core.views.common import _is_coach_user, _filter_owned
+    from core.views.common import _is_coach_user
     if _athlete_user(request) or not _is_coach_user(request.user) or is_coach_tools_only_user(request.user):
         return HttpResponseForbidden()
-    athlete = get_object_or_404(_filter_owned(Athlete.objects.filter(
+    athlete = get_object_or_404(_coach_garmin_athletes(request.user).filter(
         garmin_connection_enabled=True, garmin_connection__isnull=False,
-    ), request), pk=athlete_id)
+    ), pk=athlete_id)
     # Athlete ownership/access has already been checked above. Coaches may
     # retrieve this identifier for resending; OAuth tokens remain private.
     garmin_user_id = None

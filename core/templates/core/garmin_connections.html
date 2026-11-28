@@ -5,7 +5,7 @@
   <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
     <div>
       <h1 class="h2">Garmin <span class="small text-muted">(under construction)</span></h1>
-      <p class="text-muted mb-0">Connected athletes</p>
+      <p class="text-muted mb-0">Athlete connection status</p>
     </div>
     <a href="{% url 'dashboard' %}?section=hardware" class="btn btn-sm btn-outline-secondary">Back</a>
   </div>
@@ -30,14 +30,21 @@
   </details>
   {% endif %}
   <ul class="list-group">
-    {% for athlete in connected_athletes %}
+    {% for athlete in athletes %}
       <li class="list-group-item p-0">
+        {% if athlete.garmin_connection_enabled and athlete.garmin_linked %}
         <a href="{% url 'garmin_athlete_activities' athlete.id %}" class="d-flex justify-content-between align-items-center gap-2 p-3 text-decoration-none">
           <span>{{ athlete.name }}</span><span class="badge text-bg-success">Connected</span>
         </a>
+        {% else %}
+        <div class="d-flex justify-content-between align-items-center gap-2 p-3">
+          <span>{{ athlete.name }}</span>
+          <span class="badge text-bg-secondary">{% if athlete.garmin_connection_enabled %}Not connected{% else %}Disabled{% endif %}</span>
+        </div>
+        {% endif %}
       </li>
     {% empty %}
-      <li class="list-group-item text-muted">No athletes connected yet.</li>
+      <li class="list-group-item text-muted">No athletes available.</li>
     {% endfor %}
   </ul>
 </div>

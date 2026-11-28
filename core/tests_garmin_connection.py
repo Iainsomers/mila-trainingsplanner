@@ -255,7 +255,7 @@ class GarminConnectionTests(TestCase):
         self.assertNotContains(page, 'Hardware Acces')
         self.assertTemplateUsed(page, 'core/dashboard.html')
 
-    def test_coach_dashboard_lists_only_connected_athletes_of_active_coach(self):
+    def test_coach_dashboard_lists_own_and_shared_garmin_statuses(self):
         from core.models import CoachSettings
         CoachSettings.objects.update_or_create(user=self.coach, defaults={'under_dev_enabled':True})
         from core.models import CoachAccess
@@ -263,6 +263,7 @@ class GarminConnectionTests(TestCase):
         GarminConnection.objects.create(athlete=self.athlete, access_token="private-token", data_consent_at=timezone.now())
         other_coach = get_user_model().objects.create_user(username="other-coach", is_staff=True)
         other = Athlete.objects.create(owner=other_coach, name="Other connected runner", birth_year=2000, gender="V", garmin_connection_enabled=True)
+        private = Athlete.objects.create(owner=other_coach, name="Private runner", birth_year=2000, gender="V", is_private=True)
         GarminConnection.objects.create(athlete=other, access_token="other-token", data_consent_at=timezone.now())
         self.client.force_login(self.coach)
         page = self.client.get(reverse("dashboard"))
@@ -281,23 +282,26 @@ class GarminConnectionTests(TestCase):
         self.assertNotContains(page, "Runner One")
         self.assertGreater(page.content.index(b'id="coach-garmin-connections"'), page.content.index(b'Polar (Under Development)'))
         page = self.client.get(reverse("garmin_connections"))
-        self.assertEqual([a.pk for a in page.context["connected_athletes"]], [self.athlete.pk])
+        self.assertEqual([a.pk for a in page.context["athletes"]], [self.athlete.pk])
         self.assertNotContains(page, "Other connected runner")
         self.assertNotContains(page, "private-token")
         CoachAccess.objects.create(owner=other_coach, grantee=self.coach, can_edit=False)
+        page = self.client.get(reverse("garmin_connections"))
+        self.assertEqual({a.pk for a in page.context["athletes"]}, {self.athlete.pk, other.pk})
+        self.assertNotContains(page, private.name)
         session = self.client.session
         session["active_coach_owner_id"] = other_coach.pk
         session.save()
         page = self.client.get(reverse("garmin_connections"))
-        self.assertEqual([a.pk for a in page.context["connected_athletes"]], [other.pk])
+        self.assertEqual({a.pk for a in page.context["athletes"]}, {self.athlete.pk, other.pk})
 
     def test_coach_garmin_tile_empty_and_hidden_from_athlete(self):
         self.client.force_login(self.coach)
         page = self.client.get(reverse("dashboard"), follow=True)
         self.assertNotContains(page, "No athletes connected yet.")
-        self.assertContains(self.client.get(reverse("garmin_connections")), "No athletes connected yet.")
+        self.assertContains(self.client.get(reverse("garmin_connections")), "Disabled")
         self.enable()  # Permission alone is not a connection.
-        self.assertEqual(list(self.client.get(reverse("garmin_connections")).context["connected_athletes"]), [])
+        self.assertContains(self.client.get(reverse("garmin_connections")), "Not connected")
         self.client.force_login(self.user)
         page = self.client.get(reverse("dashboard"), follow=True)
         self.assertNotContains(page, 'id="coach-garmin-heading"')

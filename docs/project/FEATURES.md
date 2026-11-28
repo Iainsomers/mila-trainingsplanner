@@ -400,9 +400,9 @@ Information Quality toont in beide hoverteksten `Last: dd-mm-yyyy`: de recentste
 
 Honoré Hoedts `Evaluatie seizoen 2025-2026`: verbeterpunten tonen bij alle bestaande en nieuwe antwoorden de extra rijen Algemeen (bovenaan), Atletische vorming en Kracht (na Z4-5). De extra rijen gebruiken vaste tekstsleutels; oorspronkelijke rijnummers, antwoorden, coachfeedback en inzenddatums worden niet gemigreerd of herschreven. Tekstvakken voor antwoorden en coachfeedback groeien mee bij openen, typen en vensterwijzigingen; hun compacte minimum blijft behouden.
 
-Onderaan het coachdashboard staat de alleen-lezen tegel `Garmin (under construction)`. De tegel is een gewone navigatielink naar `/coach/garmin/`, een afzonderlijk alleen-lezen scherm met de verbonden atleten van de actieve coachweergave. De lijst staat niet op het dashboard. Een atleet telt alleen mee met trainerstoestemming en een opgeslagen Garmin-verbinding. De tegel heeft geen verdere acties en is verborgen voor atleten en het beperkte Coach Tools-account.
+Onderaan het coachdashboard staat de alleen-lezen tegel `Garmin (under construction)`. De tegel is een gewone navigatielink naar `/coach/garmin/`, een afzonderlijk alleen-lezen scherm met de Garmin-status van eigen en toegankelijke gedeelde atleten. Elke rij toont Connected, Not connected of Disabled. De tegel heeft geen verdere acties en is verborgen voor atleten en het beperkte Coach Tools-account.
 
-In Garmin Connections opent een klik op een verbonden atleet een afzonderlijke lijst met datum en afstand van alle GarminActivity-records voor die atleet, nieuwste eerst. Alleen verbonden atleten van de actieve coachweergave zijn bereikbaar, ook via directe URLs. Dit overzicht combineert opgeslagen FIT-imports met ontvangen Garmin Activity Summaries; het haalt geen historisch Garmin-archief op.
+In Garmin Connections opent een klik op een verbonden atleet een afzonderlijke lijst met datum en afstand van alle GarminActivity-records voor die atleet, nieuwste eerst. Alleen verbonden, toegankelijke atleten zijn bereikbaar, ook via directe URLs. Dit overzicht combineert opgeslagen FIT-imports met ontvangen Garmin Activity Summaries; het haalt geen historisch Garmin-archief op.
 
 ## Garmin Activity Summary Push
 
