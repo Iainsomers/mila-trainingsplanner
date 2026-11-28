@@ -8008,6 +8008,34 @@ class SlotModalSaveTests(TestCase):
         self.assertEqual(segments[-1].zone, "1")
         self.assertEqual(segments[-1].distance_m, 800)
 
+    def test_athlete_diary_modal_writes_to_the_flex_plan_visible_to_both_accounts(self):
+        coach = get_user_model().objects.create_user(username="flex-source-coach", is_staff=True)
+        login = get_user_model().objects.create_user(username="Flex_Source_Runner")
+        athlete = Athlete.objects.create(
+            owner=coach, name="Flex Source Runner", birth_year=2000, gender="X", extended_edit_rights=True,
+        )
+        unrelated = TrainingPlan.objects.create(owner=login, name="Flex Planner Athlete")
+        canonical = TrainingPlan.objects.create(owner=coach, name="Flex Planner Coach")
+        day = date.today() - timedelta(days=1)
+        original = TrainingSlot.objects.create(plan=canonical, athlete=athlete, date=day, slot_index=2)
+        original.segments.create(type="CORE", text="5 x 1000m Z2")
+        path = reverse("slot_modal", args=[day.year, day.month, day.day, 2])
+        path += f"?source=athlete_year&athlete={athlete.pk}&plan={canonical.pk}"
+
+        self.client.force_login(login)
+        response = self.client.post(path, {"core_text": "6 x 1000m Z2"})
+        self.assertLess(response.status_code, 300)
+        self.assertContains(self.client.get(path), "6 x 1000m Z2")
+        diary_url = f"/athlete/year/?start={day.isoformat()}"
+        self.assertContains(self.client.get(diary_url), "6 x 1000m Z2")
+        self.assertEqual(original.core_text(), "6 x 1000m Z2")
+        self.assertFalse(TrainingSlot.objects.filter(plan=unrelated, athlete=athlete, date=day).exists())
+        self.client.force_login(coach)
+        self.assertContains(self.client.get(f"{diary_url}&athlete={athlete.pk}"), "6 x 1000m Z2")
+        self.assertContains(self.client.get(
+            f"/flex-planner/?start={day.isoformat()}&athletes={athlete.pk}",
+        ), "6 x 1000m Z2")
+
     def test_athlete_year_can_save_flex_override_outside_flex_plan_date_range(self):
         user = get_user_model().objects.create_user(
             username="ayc-flex-range-coach",

@@ -90,9 +90,10 @@ def _is_athlete_year_source(request) -> bool:
 
 
 def _flex_edit_plan_for_request(request, selected_plan, athlete):
-    if not (_is_flex_source(request) or _is_athlete_year_source(request)):
+    athlete_year_source = _is_athlete_year_source(request)
+    if not (_is_flex_source(request) or athlete_year_source):
         return selected_plan
-    if _is_flex_planner_plan(selected_plan):
+    if not athlete_year_source and _is_flex_planner_plan(selected_plan):
         return selected_plan
 
     # Flex Planner renders personal overrides from the active coach's Flex
@@ -125,13 +126,13 @@ def _flex_edit_plan_for_request(request, selected_plan, athlete):
             return TrainingPlan.objects.create(**kwargs)
 
     owner = None
-    if _is_athlete_year_source(request):
+    if athlete_year_source:
         # AYC renders personal overrides from the active coach's Flex plan
         # (or the athlete owner's plan for an athlete login). Keep the modal
         # on that same plan even when the clicked cell carries a source-plan ID.
         owner = (
             _active_coach_user(request)
-            if request.user.is_staff or request.user.is_superuser
+            if _is_ayc_coach_user(request.user)
             else getattr(athlete, "owner", None)
         )
     elif request.user.is_staff or request.user.is_superuser:
