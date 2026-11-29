@@ -307,7 +307,7 @@ def garmin_type_e_ayc_view(request):
                     (explicit_alternative_compact_proposal(
                         facts, message, previous_alt=(state["part"].get("training_fields") or {}).get("alt", ""),
                     ) or alternative_display_sections(message)
-                     or alternative_recovery_split(message, state["history"], state["proposal"])
+                     or alternative_recovery_split(message, state["history"], state["proposal"], facts)
                      or correct_alternative_final_lap(facts, message, state["proposal"]))
                     if is_alternative else None
                 )
@@ -333,6 +333,7 @@ def garmin_type_e_ayc_view(request):
                     explicit_compact = (
                         explicit_alternative_compact_proposal(facts, previous_message, previous_alt=previous_alt)
                         or alternative_display_sections(previous_message)
+                        or alternative_recovery_split(previous_message, state["history"], state["proposal"], facts)
                         or correct_alternative_final_lap(facts, previous_message, state["proposal"])
                         or explicit_alternative_compact_proposal(facts, "", previous_alt=previous_alt, retry_preview=True)
                     )

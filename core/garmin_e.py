@@ -1310,13 +1310,21 @@ def alternative_display_sections(message):
     return {"format": "compact", "display_sections": sections}
 
 
-def alternative_recovery_split(message, history, previous):
+def alternative_recovery_split(message, history, previous, facts):
+    from core.alternative import expand_time_notation
+
     match = re.fullmatch(
         r"\s*(?:neem|pak|gebruik|take|use)\s+(\d+)\s*(['′’]|s|sec|min(?:uten?)?)\s+"
         r"(?:van|uit|from)\s+lap\s+(\d+)(?:\s+om\s+.+|\s+to\s+.+)?[.!]?\s*",
         message or "", re.I,
     )
-    if not match:
+    duration = r"""(\d{1,4})\s*[:'′’]\s*([0-5]\d)\s*["″]?"""
+    correction = re.fullmatch(
+        rf"\s*(?:die\s+)?{duration}\s+moet\s+{duration}(?:\s+zijn)?[.!]?\s*"
+        rf"|\s*maak\s+van\s+(?:die\s+)?{duration}\s+{duration}[.!]?\s*",
+        message or "", re.I,
+    )
+    if not match and not correction:
         return None
     proposal = previous if (previous or {}).get("display_sections") else next((
         parsed for entry in reversed(history) if entry["role"] == "user"
@@ -1324,6 +1332,28 @@ def alternative_recovery_split(message, history, previous):
     ), None)
     if proposal is None:
         return None
+    if correction:
+        minutes, seconds, new_minutes, new_seconds = map(int, filter(None, correction.groups()))
+        measured = minutes * 60 + seconds
+        remainder = new_minutes * 60 + new_seconds
+        moved = measured - remainder
+        laps = [index for index, fact in enumerate(facts, 1) if fact["duration_s"] == measured]
+        if len(laps) != 1 or not 0 < remainder < measured:
+            return None
+        sections = proposal["display_sections"]
+        groups = [expand_time_notation(section) for section in sections]
+        for index in range(1, len(groups) - 1):
+            atoms = groups[index]
+            if len(atoms) < 2 or atoms[-1][1] != moved:
+                continue
+            zone = atoms[-1][0]
+            if groups[index + 1] in ([(zone, measured)], [(zone, remainder)]):
+                sections = sections[:index + 1] + sections[index + 2:]
+                break
+        return {
+            **proposal, "display_sections": sections,
+            "split_recovery": {"lap": laps[0], "seconds": moved},
+        }
     return {
         **proposal,
         "split_recovery": {
@@ -1368,7 +1398,9 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
                 if boundary != offset + 1 or len(atoms) < 2 or atoms[-1][1] != seconds:
                     continue
                 zone = atoms[-1][0]
-                between = f"{remainder:g}s Z{zone}"
+                minutes, tail = divmod(remainder, 60)
+                label = f"{int(minutes)}'{int(tail):02d}\"" if minutes >= 1 and tail % 1 == 0 else f"{remainder:g}s"
+                between = f"{label} Z{zone}"
                 labels = [*sections[:index + 1], between, *sections[index + 1:]]
                 groups = [*expanded[:index + 1], [(zone, remainder)], *expanded[index + 1:]]
                 candidates.extend(_matching_alternative_sections(durations, labels, groups, start=start))

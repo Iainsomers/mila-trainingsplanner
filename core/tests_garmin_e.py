@@ -764,19 +764,21 @@ class GarminEEndpointTests(TestCase):
         }
         self.record.save()
         self.chat('just make it 10\'25" z1//5*(4\' z2-2\'z1)//8*(30"z3-90" z1)//12\'48" z1')
-        response = self.chat("neem 2' van lap 11 om dat eerste blok te complementeren")
+        response = self.chat("die 4'56 moet 2'56\" zijn")
         self.assertEqual(response.status_code, 200)
         preview = response.json()["results"][0]["parts"][0]
         self.assertTrue(preview["e_usable"], preview.get("chat_reply"))
         text = preview["training_fields"]["alt"]
         self.assertIn("5*(4' z2-2'z1)", text)
-        self.assertIn("176s Z1", text)
+        self.assertIn("2'56\" Z1", text)
         self.assertIn('7×(30"z3-90" z1)', text)
         self.assertTrue(text.endswith('12\'48" z1'))
         laps = [lap for load in preview["watch_loads"] for lap in load["alt_laps"]]
         self.assertEqual([lap["seconds"] for lap in laps if lap["lap"] == 11], [120, 176])
         self.assertEqual(sum(lap["seconds"] for lap in laps), sum(durations))
         self.assertTrue(preview["e_validation"])
+        explicit_split = self.chat("neem 2' van lap 11 om dat eerste blok te complementeren")
+        self.assertEqual(explicit_split.json()["results"][0]["parts"][0]["training_fields"], preview["training_fields"])
         response = self.chat(
             '10\'25" z1//5*(4\' z2-2\'z1)//2\'56"z1//8*(30"z3-90" z1)//12\'48" z1. '
             'Deze nu als werkbare preview neerzetten'
