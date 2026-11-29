@@ -1,5 +1,7 @@
 # Data-, invoer- en rekenregels
 
+- Adjust speed in Individual Plans en General Plans bewaart per Main-zone een getekende correctie in seconden per kilometer op de trainingsslot. Een positieve waarde vertraagt het indicatieve tempo. Afstandsreps gebruiken het aangepaste tempo voor de richttijd per rep. General Plans gebruikt het tempobereik van de gekoppelde atleten voor die slot. Gemeten horlogetijden hebben voorrang in de kalender.
+
 - In een compacte Garmin E Alternative-preview kan een herstelronde tussen twee sets worden gesplitst tegelijk met de eerste cooldownronde. Het eerste deel van de cooldownronde vult het laatste herstel van de laatste set aan. De rest blijft in cooldown. De volledige chronologische toewijzing bewaart alle gemeten seconden.
 
 - Een Alternative-correctie van een tussenpauze kan midden in een zin staan, ook met de zone achter de oorspronkelijke tijd. Garmin E zoekt zo nodig de volledige notatie in eerdere gebruikersberichten. Bij een geldige splitsing komt alleen de resterende tijd als losse tussenpauze in de gecontroleerde preview. Ook modelgestuurde wijzigingen kunnen die indeling als gestructureerd voorstel aan dezelfde validator leveren.

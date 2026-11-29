@@ -1046,6 +1046,7 @@ class TrainingSlot(models.Model):
     watch_plan_snapshot = models.JSONField(null=True, blank=True, default=None)
     watch_training_snapshot = models.JSONField(null=True, blank=True, default=None)
     segment_order = models.JSONField(default=list, blank=True)
+    main_pace_adjustments = models.JSONField(default=dict, blank=True)
 
     athletes = models.ManyToManyField(Athlete, blank=True, related_name="training_slots")
     groups = models.ManyToManyField(Group, blank=True, related_name="training_slots")

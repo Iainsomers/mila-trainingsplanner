@@ -301,6 +301,61 @@ def _base_planning_slot_for_slot_reset(athlete, day, slot_index):
     return None
 
 
+def _main_pace_athletes(plan, day, slot_index):
+    targeted = plan.targeted_athlete_ids()
+    assigned = AthleteBasePlanningSlot.objects.filter(
+        trainer_plan=plan, mode=AthleteBasePlanningSlot.MODE_TRAINER,
+        block__planning_kind=AthleteBasePlanningBlock.KIND_BASE,
+        block__effective_from__lte=day, weekday=day.weekday(), slot_index=slot_index,
+    ).values_list("block__athlete_id", flat=True)
+    for athlete in Athlete.objects.filter(pk__in=targeted | set(assigned)):
+        base = _base_planning_slot_for_slot_reset(athlete, day, slot_index)
+        if base is None and athlete.pk in targeted:
+            yield athlete
+        elif base and base.mode == AthleteBasePlanningSlot.MODE_TRAINER and base.trainer_plan_id == plan.pk:
+            yield athlete
+
+
+def _main_pace_ranges(athletes):
+    from .calendar import _zone_speed_mps
+
+    ranges = {}
+    for athlete in athletes:
+        for zone in "123456":
+            speed = _zone_speed_mps(athlete, f"Z{zone}")
+            if speed:
+                pace = 1000 / speed
+                low, high = ranges.get(zone, (pace, pace))
+                ranges[zone] = (min(low, pace), max(high, pace))
+    return ranges
+
+
+def _annotate_group_main_paces(slot, plan):
+    from .calendar import _format_min_km_range, _format_rep_time_seconds, _segment_rep_distances_m, _segment_zone_labels
+
+    adjustments = slot.main_pace_adjustments
+    if not adjustments:
+        return
+    ranges = _main_pace_ranges(_main_pace_athletes(plan, slot.date, slot.slot_index))
+    for segment in slot.segments.all():
+        if segment.type != "CORE":
+            continue
+        distances = _segment_rep_distances_m(segment)
+        labels = []
+        for zone in _segment_zone_labels(segment):
+            if zone not in adjustments or zone not in ranges:
+                continue
+            paces = [pace + adjustments[zone] for pace in ranges[zone]]
+            label = _format_min_km_range(paces)
+            if len(distances) == 1 and min(paces) > 0:
+                times = list(dict.fromkeys(_format_rep_time_seconds(pace * distances[0] / 1000) for pace in paces))
+                label = f"{'–'.join(times)} · {label}"
+            if label:
+                labels.append(f"Z{zone} {label}")
+        if labels:
+            segment.display_text = f"{segment.text} ({', '.join(labels)})"
+
+
 def _virtual_segment_from_base_text(seg_type, text):
     if seg_type == "CORE2":
         return _VirtualSegment(text=text, type=seg_type)
@@ -1563,6 +1618,30 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     except ValueError as error:
         return HttpResponse(str(error), status=400)
     segment_order_value = ','.join(form_segment_order)
+    adjust_main_pace = is_coach_user and not is_athlete_year_calendar and (
+        _is_flex_source(request) or _is_trainer_planning_plan(selected_plan)
+    )
+    pace_adjustments = getattr(visible_slot, "main_pace_adjustments", {})
+    pace_ranges = _main_pace_ranges(
+        [athlete] if athlete else _main_pace_athletes(selected_plan, d, slot_index)
+    ) if adjust_main_pace and (request.method == "GET" or "main_pace_adjustments" in request.POST) else {}
+    if adjust_main_pace and "main_pace_adjustments" in request.POST:
+        try:
+            values = json.loads(request.POST["main_pace_adjustments"])
+            if not isinstance(values, dict) or any(
+                zone not in "123456" or len(zone) != 1 or type(value) is not int or abs(value) > 900
+                or (zone in pace_ranges and pace_ranges[zone][0] + value <= 0)
+                for zone, value in values.items()
+            ):
+                raise ValueError
+            pace_adjustments = {zone: value for zone, value in values.items() if value}
+        except ValueError:
+            return HttpResponse("Invalid Main pace adjustment.", status=400)
+    main_pace_context = {
+        "main_pace_ranges": pace_ranges,
+        "adjust_main_pace": adjust_main_pace,
+        "main_pace_adjustments_json": json.dumps(pace_adjustments),
+    }
 
     visible_mob = visible_slot.segments.filter(type="MOB").first() if visible_slot else None
     mob_photos = getattr(visible_mob, "photo_items", [])
@@ -1586,6 +1665,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             {
                 "day": d,
                 "segment_order_value": segment_order_value,
+                **main_pace_context,
                 "slot_index": slot_index,
 
                 "tb_show_wu": tb_show_wu,
@@ -1887,7 +1967,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 "core/partials/slot_modal.html",
                 {
                     "day": d,
-                "segment_order_value": segment_order_value,
+                    **main_pace_context,
+                    "segment_order_value": segment_order_value,
                     "slot_index": slot_index,
 
                     "tb_show_wu": tb_show_wu,
@@ -1945,6 +2026,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             {
                 "day": d,
                 "segment_order_value": segment_order_value,
+                **main_pace_context,
                 "slot_index": slot_index,
 
                 "tb_show_wu": tb_show_wu,
@@ -1999,6 +2081,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
 
         data = _deserialize_slot_template_text(tpl.text)
         segment_order_value = ",".join(normalize_segment_order(data.get("ORDER")))
+        # A standard supplies training text. Pace offsets belong to this slot.
 
         return render(
             request,
@@ -2006,6 +2089,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             {
                 "day": d,
                 "segment_order_value": segment_order_value,
+                **main_pace_context,
                 "slot_index": slot_index,
 
                 "tb_show_wu": tb_show_wu,
@@ -2041,6 +2125,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             {
                 "day": d,
                 "segment_order_value": segment_order_value,
+                **main_pace_context,
                 "slot_index": slot_index,
 
                 "tb_show_wu": tb_show_wu,
@@ -2133,6 +2218,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             {
                 "day": d,
                 "segment_order_value": segment_order_value,
+                **main_pace_context,
                 "slot_index": slot_index,
 
                 "tb_show_wu": tb_show_wu,
@@ -2396,6 +2482,11 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             saved_race_main.special = race_marker.special
             saved_race_main.save(update_fields=["special"])
 
+    if not preserve_watch_fields and (adjust_main_pace or pace_adjustments or slot.main_pace_adjustments):
+        from .calendar import _segment_zone_labels
+        zones = {zone for segment in slot.segments.filter(type="CORE") for zone in _segment_zone_labels(segment)}
+        slot.main_pace_adjustments = {zone: value for zone, value in pace_adjustments.items() if zone in zones}
+        slot.save(update_fields=["main_pace_adjustments"])
     apply_segment_order(slot, form_segment_order)
     if not alternative_only:
         save_processed_main_reps(slot)
@@ -2412,6 +2503,10 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         return resp
 
     cell_template = "core/partials/trainer_planning_cell.html" if _is_trainer_planning_plan(selected_plan) else "core/partials/calendar_cell.html"
+    if _is_trainer_planning_plan(selected_plan):
+        from django.db.models import prefetch_related_objects
+        prefetch_related_objects([slot], "segments")
+        _annotate_group_main_paces(slot, selected_plan)
     cell_context = {"day": d,
                 "segment_order_value": segment_order_value, "slot": slot, "slot_index": slot_index, "oob": True, "selected_plan": selected_plan}
     if not _is_trainer_planning_plan(selected_plan):

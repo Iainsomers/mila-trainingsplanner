@@ -1,0 +1,86 @@
+window.milaInitMainPace = function(modal) {
+  const form = modal?.querySelector('form');
+  const button = form?.querySelector('[data-adjust-main-pace]');
+  if (!button || button.dataset.ready) return;
+  button.dataset.ready = 'true';
+  const dialog = button.parentElement.querySelector('dialog');
+  const rows = dialog.querySelector('[data-pace-rows]');
+  const hidden = form.elements.main_pace_adjustments;
+  const ranges = JSON.parse(form.querySelector('#main-pace-ranges').textContent);
+  const format = seconds => {
+    seconds = Math.round(Math.abs(seconds));
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  };
+  const signed = seconds => (seconds < 0 ? '-' : seconds > 0 ? '+' : '') + format(seconds);
+  const read = input => {
+    const match = input.value.trim().match(/^([+\-−]?)(\d+):([0-5]\d)$/);
+    if (!match) return NaN;
+    return (match[1] === '-' || match[1] === '−' ? -1 : 1) * (+match[2] * 60 + +match[3]);
+  };
+
+  button.addEventListener('click', () => {
+    const values = JSON.parse(hidden.value);
+    const zones = new Set();
+    for (const match of form.elements.core_text.value.matchAll(/\bz\s*([1-6])(?:\s*>\s*z?\s*([1-6]))?\b/gi)) {
+      const first = Number(match[1]);
+      const last = Number(match[2] || first);
+      for (let zone = Math.min(first, last); zone <= Math.max(first, last); zone++) zones.add(zone);
+    }
+    rows.replaceChildren();
+    for (const zone of [...zones].sort()) {
+      const row = rows.insertRow();
+      row.insertCell().textContent = 'Z' + zone;
+      row.insertCell().textContent = ranges[zone] ? [...new Set(ranges[zone].map(format))].join('–') : '—';
+      const cell = row.insertCell();
+      const controls = document.createElement('div');
+      controls.className = 'input-group input-group-sm flex-nowrap';
+      const input = document.createElement('input');
+      input.className = 'form-control';
+      input.style.minWidth = '3.5rem';
+      input.dataset.zone = zone;
+      input.setAttribute('aria-label', 'Z' + zone + ' pace adjustment');
+      input.value = signed(values[zone] || 0);
+      const step = change => {
+        input.setCustomValidity('');
+        input.value = signed((read(input) || 0) + change);
+      };
+      input.addEventListener('input', () => input.setCustomValidity(''));
+      input.addEventListener('keydown', event => {
+        if (['ArrowUp', 'ArrowDown', 'Enter'].includes(event.key)) {
+          event.preventDefault();
+          if (event.key === 'Enter') dialog.querySelector('[data-pace-apply]').click();
+          else step(event.key === 'ArrowUp' ? 5 : -5);
+        }
+      });
+      controls.append(input);
+      for (const [label, change] of [['▲', 5], ['▼', -5]]) {
+        const arrow = document.createElement('button');
+        arrow.type = 'button';
+        arrow.className = 'btn btn-outline-secondary px-1';
+        arrow.textContent = label;
+        arrow.setAttribute('aria-label', change > 0 ? 'Slower by 5 seconds' : 'Faster by 5 seconds');
+        arrow.addEventListener('click', () => step(change));
+        controls.append(arrow);
+      }
+      cell.append(controls);
+    }
+    dialog.querySelector('[data-pace-empty]').hidden = zones.size > 0;
+    dialog.showModal();
+  });
+  dialog.querySelector('[data-pace-cancel]').addEventListener('click', () => dialog.close());
+  dialog.querySelector('[data-pace-apply]').addEventListener('click', () => {
+    const values = {};
+    for (const input of rows.querySelectorAll('input')) {
+      const seconds = read(input);
+      if (!Number.isFinite(seconds) || Math.abs(seconds) > 900 ||
+          (ranges[input.dataset.zone] && Math.min(...ranges[input.dataset.zone]) + seconds <= 0)) {
+        input.setCustomValidity('Enter a valid adjustment, for example +0:10 or -0:05.');
+        input.reportValidity();
+        return;
+      }
+      if (seconds) values[input.dataset.zone] = seconds;
+    }
+    hidden.value = JSON.stringify(values);
+    dialog.close();
+  });
+};

@@ -217,6 +217,25 @@
               <!-- CORE -->
               <div class="mb-2 compact-field compact-field-wide">
                 <label class="form-label"><b>Main</b></label>
+                {% if adjust_main_pace %}
+                  <button type="button" class="btn btn-sm btn-outline-secondary ms-1" data-adjust-main-pace>Adjust speed</button>
+                  <input type="hidden" name="main_pace_adjustments" value="{{ main_pace_adjustments_json }}">
+                  {{ main_pace_ranges|json_script:"main-pace-ranges" }}
+                  <dialog class="border rounded p-3" style="width: min(28rem, 95vw)" aria-labelledby="main-pace-title">
+                    <h2 id="main-pace-title" class="h6">Adjust speed</h2>
+                    <div class="table-responsive">
+                      <table class="table table-sm align-middle">
+                        <thead><tr><th scope="col">Zone</th><th scope="col">Current speed (min/km)</th><th scope="col">Adjustment</th></tr></thead>
+                        <tbody data-pace-rows></tbody>
+                      </table>
+                    </div>
+                    <p class="small text-muted" data-pace-empty hidden>Add a zone to Main first.</p>
+                    <div class="d-flex justify-content-end gap-2">
+                      <button type="button" class="btn btn-sm btn-outline-secondary" data-pace-cancel>Cancel</button>
+                      <button type="button" class="btn btn-sm btn-primary" data-pace-apply>Apply</button>
+                    </div>
+                  </dialog>
+                {% endif %}
                 <textarea name="core_text" class="form-control compact-tall" rows="3"
                   placeholder=""{% if is_athlete_year_calendar and not athlete_year_can_edit_training %} readonly{% endif %}>{{ core_text }}</textarea>
 
@@ -362,5 +381,9 @@
 <script>
 {% include "core/partials/slot_segment_order.js.html" %}
 window.milaInitSegmentOrder(document.getElementById('slotModal'));
+{% if adjust_main_pace %}
+{% include "core/partials/slot_main_pace.js.html" %}
+window.milaInitMainPace(document.getElementById('slotModal'));
+{% endif %}
 </script>
 {% endif %}

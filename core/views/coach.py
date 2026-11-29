@@ -8222,6 +8222,9 @@ def trainer_planning_detail_view(request, plan_id: int):
     slot_map = {(slot.date, int(slot.slot_index)): slot for slot in slots}
 
     targeted_athlete_ids = set(plan.targeted_athlete_ids())
+    from .slots import _annotate_group_main_paces
+    for slot in slot_map.values():
+        _annotate_group_main_paces(slot, plan)
     targeted_athlete_ids |= set(
         AthleteBasePlanningSlot.objects
         .filter(

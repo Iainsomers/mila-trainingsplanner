@@ -927,6 +927,7 @@ def _clone_slot_for_display(slot):
         segment_order=getattr(slot, "segment_order", []),
     )
     clone.watch_plan_snapshot = getattr(slot, "watch_plan_snapshot", None)
+    clone.main_pace_adjustments = getattr(slot, "main_pace_adjustments", {})
     clone.watch_training_snapshot = getattr(slot, "watch_training_snapshot", None)
     if clone.source == "planned" and isinstance(clone.watch_training_snapshot, dict):
         from types import SimpleNamespace
@@ -2261,7 +2262,15 @@ def _watch_segment_loads(seg):
     return loads
 
 
-def _segment_duration_pace_label(athlete, seg):
+def _main_zone_speed(athlete, zone, adjustments):
+    speed = _zone_speed_mps(athlete, f"Z{zone}")
+    if not speed:
+        return 0
+    pace = 1000 / speed + (adjustments or {}).get(str(zone), 0)
+    return 1000 / pace if pace > 0 else 0
+
+
+def _segment_duration_pace_label(athlete, seg, adjustments=None):
     try:
         duration_s = float(getattr(seg, "duration_s", None) or 0)
     except Exception:
@@ -2303,7 +2312,7 @@ def _segment_duration_pace_label(athlete, seg):
             zone_labels.append(fallback_zone)
 
     for zone in zone_labels:
-        speed = _zone_speed_mps(athlete, f"Z{zone}")
+        speed = _main_zone_speed(athlete, zone, adjustments)
         try:
             speed = float(speed or 0)
         except Exception:
@@ -2331,7 +2340,7 @@ def _segment_compound_part_zone_labels(seg, distances_m):
     return [group or ([fallback_zone] if fallback_zone else []) for group in zone_groups]
 
 
-def _segment_rep_time_label(athlete, seg):
+def _segment_rep_time_label(athlete, seg, adjustments=None):
     if not athlete or not seg:
         return ""
 
@@ -2345,7 +2354,7 @@ def _segment_rep_time_label(athlete, seg):
 
     distances_m = _segment_rep_distances_m(seg)
     if not distances_m:
-        return _segment_duration_pace_label(athlete, seg)
+        return _segment_duration_pace_label(athlete, seg, adjustments)
 
     distance_time_candidates = [[] for _ in distances_m]
     t_labels = _segment_t_labels(seg)
@@ -2382,7 +2391,7 @@ def _segment_rep_time_label(athlete, seg):
     if part_zone_groups:
         for index, zones in enumerate(part_zone_groups):
             for zone in zones:
-                speed = _zone_speed_mps(athlete, f"Z{zone}")
+                speed = _main_zone_speed(athlete, zone, adjustments)
                 try:
                     speed = float(speed or 0)
                 except Exception:
@@ -2401,7 +2410,7 @@ def _segment_rep_time_label(athlete, seg):
             zone_labels.append(fallback_zone)
 
     for zone in zone_labels:
-        speed = _zone_speed_mps(athlete, f"Z{zone}")
+        speed = _main_zone_speed(athlete, zone, adjustments)
         try:
             speed = float(speed or 0)
         except Exception:
@@ -2624,7 +2633,15 @@ def _annotate_slot_segment_display_times(slot, athlete):
             label = (f"{_format_rep_time_seconds(seconds / len(matched_loads))} · "
                      f"{_format_min_km_range([seconds * 1000 / meters])}")
         else:
-            label = _watch_actual_time_label(actual_loads, seg) if is_watch_segment else _segment_rep_time_label(athlete, seg)
+            label = (_watch_actual_time_label(actual_loads, seg) if is_watch_segment else
+                     _segment_rep_time_label(athlete, seg, getattr(slot, "main_pace_adjustments", None)))
+            if athlete and label and not is_watch_segment and seg.type == "CORE" and _segment_rep_distances_m(seg):
+                adjustments = getattr(slot, "main_pace_adjustments", {})
+                if any(zone in adjustments for zone in _segment_zone_labels(seg)):
+                    speeds = [_main_zone_speed(athlete, zone, adjustments) for zone in _segment_zone_labels(seg)]
+                    pace_label = _format_min_km_range([1000 / speed for speed in speeds if speed])
+                    if pace_label:
+                        label = f"{label} · {pace_label}"
         hr_label = "" if is_watch_segment else _segment_hr_label(athlete, seg)
         display_labels = "; ".join(part for part in (label, hr_label) if part)
         seg.display_text = display_pause_times(
@@ -3242,7 +3259,8 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
         date=d,
         slot_index=slot_index,
         athlete=athlete,
-        defaults={"source": override_source, "watch_loads": override_watch_loads},
+        defaults={"source": override_source, "watch_loads": override_watch_loads,
+                  "main_pace_adjustments": getattr(source_slot, "main_pace_adjustments", {})},
     )
 
     # ``update_or_create`` only applies defaults when it creates a row. Keep

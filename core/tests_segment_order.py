@@ -33,6 +33,38 @@ class SegmentOrderTests(TestCase):
             slot.segments.create(type=kind,text=kind,order=index)
         self.assertEqual([s.type for s in slot.display_segments],DEFAULT_SEGMENT_ORDER)
 
+    def test_main_pace_in_general_individual_and_diary(self):
+        from core.views.calendar import _annotate_slot_segment_display_times, _clone_slot_for_display
+
+        self.athlete.zone_speed_mps = {"2": 1000 / 210}
+        self.athlete.save(update_fields=["zone_speed_mps"])
+        other = Athlete.objects.create(owner=self.coach, name="Other Athlete", birth_year=2000,
+                                       gender="X", zone_speed_mps={"2": 1000 / 230})
+        PlanMembership.objects.create(plan=self.plan, athlete=other)
+        general = self.client.get(self.url(), {"plan": self.plan.pk})
+        self.assertContains(general, "Adjust speed")
+        self.assertAlmostEqual(general.context["main_pace_ranges"]["2"][0], 210)
+        self.assertAlmostEqual(general.context["main_pace_ranges"]["2"][1], 230)
+        data = {"plan": self.plan.pk, "core_text": "10km z2", "main_pace_adjustments": '{"2":10}'}
+        saved = self.client.post(self.url(), data)
+        self.assertContains(saved, "36:40")
+        self.assertContains(saved, "40:00")
+        shared = TrainingSlot.objects.get(plan=self.plan, date=self.day, athlete=None)
+        self.assertEqual(shared.main_pace_adjustments, {"2": 10})
+        self.assertEqual(self.client.post(self.url(2), {"plan": self.plan.pk, "core_text": "10km z2"}).status_code, 200)
+        self.assertEqual(TrainingSlot.objects.get(plan=self.plan, date=self.day, slot_index=2).main_pace_adjustments, {})
+        clone = _annotate_slot_segment_display_times(_clone_slot_for_display(shared), self.athlete)
+        self.assertIn("36:40", clone.display_segments[0].display_text)
+        self.assertIn("3:40 min/km", clone.display_segments[0].display_text)
+        individual = {"source": "flex", "athlete": self.athlete.pk}
+        self.assertContains(self.client.get(self.url(), {**individual, "plan": self.plan.pk}), "Adjust speed")
+        self.assertEqual(self.client.post(self.url(), {**data, **individual, "main_pace_adjustments": '{"2":-5}'}).status_code, 200)
+        self.assertEqual(TrainingSlot.objects.get(athlete=self.athlete, date=self.day).main_pace_adjustments, {"2": -5})
+        shared.refresh_from_db()
+        self.assertEqual(shared.main_pace_adjustments, {"2": 10})
+        diary = self.client.get(self.url(), {"source": "athlete_year", "athlete": self.athlete.pk})
+        self.assertNotContains(diary, "data-adjust-main-pace")
+
     def test_custom_order_persists_across_all_form_sources_am_pm_and_keeps_main_parts(self):
         for source in ['', 'athlete_year','flex']:
             for index in (1,2):

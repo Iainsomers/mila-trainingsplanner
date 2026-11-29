@@ -452,6 +452,7 @@
 
   <script>
     {% include "core/partials/slot_segment_order.js.html" %}
+    {% include "core/partials/slot_main_pace.js.html" %}
 
     function getCookie(name) {
       const value = `; ${document.cookie}`;
@@ -471,6 +472,7 @@
         document.body.appendChild(target);
         const el = document.getElementById("slotModal");
         window.milaInitSegmentOrder(el);
+        window.milaInitMainPace(el);
         if (el && window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show();
       }
     });
@@ -505,6 +507,7 @@
           }
           const el = document.getElementById("slotModal");
           window.milaInitSegmentOrder(el);
+          window.milaInitMainPace(el);
           if (el && window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show();
         })
         .catch(() => {
