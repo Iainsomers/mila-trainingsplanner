@@ -10989,6 +10989,28 @@ class RaceSelectDisplayTests(TestCase):
 
 
 class StandardStrengthAccessTests(TestCase):
+    def test_long_exercise_saves_and_invalid_edit_preserves_the_program(self):
+        coach = get_user_model().objects.create_user(username="strength-long-row", is_staff=True)
+        self.client.force_login(coach)
+        exercise = "Dead bug. Tegenovergestelde arm en been langzaam uitstrekken. " * 6
+        create = self.client.post(reverse("standard_strength_create"), {
+            "name": "Atverni Base 5", "exercise": ["Doe de oefeningen 3 keer.", exercise],
+            "sets": ["", "1"], "reps": ["", '55"'],
+        })
+        self.assertRedirects(create, reverse("standard_strength_list"))
+        program = StandardStrengthProgram.objects.get(owner=coach)
+        self.assertEqual(list(program.exercises.values_list("exercise", "sets", "reps")), [
+            ("Doe de oefeningen 3 keer.", "", ""), (exercise.strip(), "1", '55"'),
+        ])
+        edit = self.client.post(reverse("standard_strength_edit", args=[program.pk]), {
+            "name": "Changed name", "exercise": ["Replacement"], "sets": ["9" * 41],
+        })
+        self.assertContains(edit, "Row 1: Sets must be at most 40 characters.")
+        self.assertContains(edit, "Replacement")
+        program.refresh_from_db()
+        self.assertEqual(program.name, "Atverni Base 5")
+        self.assertEqual(program.exercises.count(), 2)
+
     def test_unused_program_requires_confirmation_before_permanent_delete(self):
         coach = get_user_model().objects.create_user(
             username="strengthdeletecoach", password="secret", is_staff=True,

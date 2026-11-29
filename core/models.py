@@ -1298,7 +1298,7 @@ class StandardStrengthExercise(models.Model):
         related_name="exercises",
     )
     order = models.PositiveIntegerField(default=1)
-    exercise = models.CharField(max_length=220)
+    exercise = models.TextField()
     sets = models.CharField(max_length=40, blank=True, default="")
     reps = models.CharField(max_length=80, blank=True, default="")
 

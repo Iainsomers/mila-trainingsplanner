@@ -9314,41 +9314,52 @@ def standard_strength_form_view(request, program_id=None):
             errors.append("Name is required.")
         if not any(row["exercise"] for row in filled_rows):
             errors.append("Add at least one exercise.")
+        name_limit = StandardStrengthProgram._meta.get_field("name").max_length
+        if len(name) > name_limit:
+            errors.append(f"Name must be at most {name_limit} characters.")
+        for index, row in enumerate(rows, start=1):
+            if not row["exercise"]:
+                continue
+            for field in ("sets", "reps"):
+                limit = StandardStrengthExercise._meta.get_field(field).max_length
+                if len(row[field]) > limit:
+                    errors.append(f"Row {index}: {field.capitalize()} must be at most {limit} characters.")
 
         if not errors:
-            if not program:
-                max_order = (
-                    StandardStrengthProgram.objects
-                    .filter(owner=active_coach)
-                    .order_by("-sort_order")
-                    .values_list("sort_order", flat=True)
-                    .first()
-                    or 0
-                )
-                program = StandardStrengthProgram.objects.create(
-                    owner=active_coach,
-                    name=name,
-                    sort_order=max_order + 1,
-                )
-            else:
-                program.name = name
-                program.save(update_fields=["name", "updated_at"])
+            with transaction.atomic():
+                if not program:
+                    max_order = (
+                        StandardStrengthProgram.objects
+                        .filter(owner=active_coach)
+                        .order_by("-sort_order")
+                        .values_list("sort_order", flat=True)
+                        .first()
+                        or 0
+                    )
+                    program = StandardStrengthProgram.objects.create(
+                        owner=active_coach,
+                        name=name,
+                        sort_order=max_order + 1,
+                    )
+                else:
+                    program.name = name
+                    program.save(update_fields=["name", "updated_at"])
 
-            program.exercises.all().delete()
-            exercise_objects = []
-            order = 1
-            for row in filled_rows:
-                if not row["exercise"]:
-                    continue
-                exercise_objects.append(StandardStrengthExercise(
-                    program=program,
-                    order=order,
-                    exercise=row["exercise"],
-                    sets=row["sets"],
-                    reps=row["reps"],
-                ))
-                order += 1
-            StandardStrengthExercise.objects.bulk_create(exercise_objects)
+                program.exercises.all().delete()
+                exercise_objects = []
+                order = 1
+                for row in filled_rows:
+                    if not row["exercise"]:
+                        continue
+                    exercise_objects.append(StandardStrengthExercise(
+                        program=program,
+                        order=order,
+                        exercise=row["exercise"],
+                        sets=row["sets"],
+                        reps=row["reps"],
+                    ))
+                    order += 1
+                StandardStrengthExercise.objects.bulk_create(exercise_objects)
             return redirect("standard_strength_list")
     else:
         rows = _standard_strength_form_rows(program=program)
