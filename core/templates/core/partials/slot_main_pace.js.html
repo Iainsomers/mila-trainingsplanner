@@ -3,7 +3,7 @@ window.milaInitMainPace = function(modal) {
   const button = form?.querySelector('[data-adjust-main-pace]');
   if (!button || button.dataset.ready) return;
   button.dataset.ready = 'true';
-  const dialog = button.parentElement.querySelector('dialog');
+  const dialog = button.closest('.compact-field').querySelector('dialog');
   const rows = dialog.querySelector('[data-pace-rows]');
   const tLabels = dialog.querySelector('[data-pace-t-labels]');
   const hidden = form.elements.main_pace_adjustments;

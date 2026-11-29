@@ -53,7 +53,7 @@ window.milaInitSegmentOrder = function(modal) {
       }
       tools.appendChild(button);
     }
-    const heading = card.querySelector('.strength-field-heading');
+    const heading = card.querySelector('.strength-field-heading, .main-field-heading');
     if (heading) heading.before(tools); else label.before(tools);
     card.addEventListener('dragover', event => { if (dragged) event.preventDefault(); });
     card.addEventListener('drop', event => {

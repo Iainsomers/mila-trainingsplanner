@@ -69,6 +69,8 @@
         #slotModal .slot-training-form > .compact-template-box { flex:0 0 auto; margin:.2rem .75rem .55rem; }
         #slotModal .strength-field-heading { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; padding-right:100px; min-height:30px; margin-bottom:.2rem; }
         #slotModal .strength-photo-upload { font-size:.75rem; padding:.1rem .4rem; }
+        #slotModal .main-field-heading { display:flex; align-items:center; gap:.4rem; padding-right:100px; min-height:26px; margin-bottom:.2rem; }
+        #slotModal .main-field-heading .btn { font-size:.75rem; padding:.1rem .4rem; white-space:nowrap; }
         @media(max-width:575.98px) { #slotModal .strength-field-heading .text-muted { display:none; } }
       </style>
 
@@ -216,9 +218,11 @@
 
               <!-- CORE -->
               <div class="mb-2 compact-field compact-field-wide">
-                <label class="form-label"><b>Main</b></label>
                 {% if adjust_main_pace %}
-                  <button type="button" class="btn btn-sm btn-outline-secondary ms-1" data-adjust-main-pace>Adjust speed</button>
+                  <div class="main-field-heading">
+                    <label class="form-label mb-0" for="slot-main-text"><b>Main</b></label>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-adjust-main-pace>Adjust speed</button>
+                  </div>
                   <input type="hidden" name="main_pace_adjustments" value="{{ main_pace_adjustments_json }}">
                   {{ main_pace_ranges|json_script:"main-pace-ranges" }}
                   <dialog class="border rounded p-3" style="width: min(28rem, 95vw)" aria-labelledby="main-pace-title">
@@ -236,8 +240,10 @@
                       <button type="button" class="btn btn-sm btn-primary" data-pace-apply>Apply</button>
                     </div>
                   </dialog>
+                {% else %}
+                  <label class="form-label" for="slot-main-text"><b>Main</b></label>
                 {% endif %}
-                <textarea name="core_text" class="form-control compact-tall" rows="3"
+                <textarea id="slot-main-text" name="core_text" class="form-control compact-tall" rows="3"
                   placeholder=""{% if is_athlete_year_calendar and not athlete_year_can_edit_training %} readonly{% endif %}>{{ core_text }}</textarea>
 
                 {% if core_feedback %}
