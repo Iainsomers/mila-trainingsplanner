@@ -1,5 +1,7 @@
 # Data-, invoer- en rekenregels
 
+- In een compacte Garmin E Alternative-preview kan een herstelronde tussen twee sets worden gesplitst tegelijk met de eerste cooldownronde. Het eerste deel van de cooldownronde vult het laatste herstel van de laatste set aan. De rest blijft in cooldown. De volledige chronologische toewijzing bewaart alle gemeten seconden.
+
 - Een Alternative-correctie van een tussenpauze kan midden in een zin staan, ook met de zone achter de oorspronkelijke tijd. Garmin E zoekt zo nodig de volledige notatie in eerdere gebruikersberichten. Bij een geldige splitsing komt alleen de resterende tijd als losse tussenpauze in de gecontroleerde preview. Ook modelgestuurde wijzigingen kunnen die indeling als gestructureerd voorstel aan dezelfde validator leveren.
 
 - Garmin E kan op expliciete opdracht een herstelronde splitsen om een compact tijdsblok af te sluiten. Een vervolgcorrectie zoals `4'56 moet 2'56" zijn` gebruikt het verschil voor het slotherstel van de reeks als er één passende bronronde en chronologische indeling zijn. Het resterende deel verschijnt als tussenherstel. Beide delen houden het bronlapnummer en samen tellen ze exact de gemeten duur. Als een volgende reeks eindigt met werk direct vóór cooldown, wordt de laatste werkrep afzonderlijk getoond zodra die indeling eenduidig bij de bronlaps past.

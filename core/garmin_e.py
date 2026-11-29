@@ -1325,13 +1325,17 @@ def alternative_recovery_split(message, history, previous, facts):
         r"(?:van|uit|from)\s+lap\s+(\d+)(?:\s+om\s+.+|\s+to\s+.+)?[.!]?\s*",
         message or "", re.I,
     )
+    cooldown = re.search(
+        r"\b(?:(?:neem|pak|haal|take)\s+)?(\d+)\s*[s\"″]\s+(?:halen\s+)?(?:van|uit|from)\s+lap\s+(\d+)\b",
+        message or "", re.I,
+    )
     duration = r"""(\d{1,4})\s*[:'′’]\s*([0-5]\d)\s*["″]?"""
     correction = re.search(
         rf"(?<![\d:'′’]){duration}\s+(?:z1\s+)?moet\s+{duration}(?![\d:'′’])"
         rf"|\bmaak\s+van\s+(?:die\s+)?{duration}\s+{duration}(?![\d:'′’])",
         message or "", re.I,
     )
-    if not match and not correction:
+    if not match and not correction and not cooldown:
         return None
     proposal = previous if (previous or {}).get("display_sections") else None
     if proposal is None:
@@ -1348,6 +1352,19 @@ def alternative_recovery_split(message, history, previous, facts):
                 break
     if proposal is None:
         return None
+    if cooldown:
+        seconds, lap = map(int, cooldown.groups())
+        sections = proposal["display_sections"]
+        final_set = expand_time_notation(sections[-2])
+        zone, _ = expand_time_notation(sections[-1])[0]
+        if (1 <= lap <= len(facts) and 0 < seconds < facts[lap - 1]["duration_s"]
+                and len(final_set) >= 2 and final_set[-1] == (zone, seconds)):
+            remaining = sum(fact["duration_s"] for fact in facts[lap - 1:]) - seconds
+            minutes, tail = divmod(remaining, 60)
+            label = f"{int(minutes)}'{int(tail):02d}\"" if minutes and tail % 1 == 0 else f"{remaining:g}s"
+            return {**proposal, "display_sections": [*sections[:-1], f"{label} Z{zone}"]}
+        if not match and not correction:
+            return None
     if correction:
         minutes, seconds, new_minutes, new_seconds = map(int, filter(None, correction.groups()))
         measured = minutes * 60 + seconds
@@ -1392,6 +1409,21 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
         raise ValueError("The Alternative workout has invalid time or zone notation.")
     durations = [fact["duration_s"] for fact in facts]
     portions = list(enumerate(durations))
+    # The last recovery can use the start of the first cooldown lap.
+    # Infer the split from the requested cooldown and check the entire sequence below.
+    cooldown_zone, cooldown_seconds = expanded[-1][0]
+    recovery_zone, recovery_seconds = expanded[-2][-1]
+    cooldown_split = None
+    if len(expanded[-2]) >= 2 and recovery_zone == cooldown_zone:
+        suffix = 0
+        for index in range(len(durations) - 1, -1, -1):
+            measured = durations[index]
+            if (0 < recovery_seconds < measured
+                    and abs(suffix + measured - recovery_seconds - cooldown_seconds) <= 2):
+                cooldown_split = index
+                portions[index:index + 1] = [(index, recovery_seconds), (index, measured - recovery_seconds)]
+                break
+            suffix += measured
     candidates = []
     if split_recovery is not None:
         if not isinstance(split_recovery, dict):
@@ -1401,9 +1433,11 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
                 or not 0 < seconds < durations[lap - 1]):
             raise ValueError("The requested split does not fit inside the recorded lap.")
         offset = lap - 1
+        if cooldown_split is not None and offset >= cooldown_split:
+            raise ValueError("The between-set split must come before the cooldown split.")
         remainder = durations[offset] - seconds
         portions[offset:offset + 1] = [(offset, seconds), (offset, remainder)]
-        durations = [duration for _, duration in portions]
+    portion_durations = [duration for _, duration in portions]
     if split_recovery is not None:
         # The first fragment must close a repeated group. The remainder
         # becomes its own recovery section before the next group.
@@ -1419,19 +1453,20 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
                 between = f"{label} Z{zone}"
                 labels = [*sections[:index + 1], between, *sections[index + 1:]]
                 groups = [*expanded[:index + 1], [(zone, remainder)], *expanded[index + 1:]]
-                candidates.extend(_matching_alternative_sections(durations, labels, groups, start=start))
+                candidates.extend(_matching_alternative_sections(portion_durations, labels, groups, start=start))
                 # A set may finish with its final work effort and go straight to cooldown.
                 final_pair = re.fullmatch(r"(\d+)\s*[×x*]\s*\(([^()]+)\)", sections[-2])
-                if final_pair and int(final_pair[1]) >= 2 and len(expanded[-2]) == 2 * int(final_pair[1]):
+                if (cooldown_split is None and final_pair and int(final_pair[1]) >= 2
+                        and len(expanded[-2]) == 2 * int(final_pair[1])):
                     repetitions = int(final_pair[1]) - 1
                     work = re.split(r"\s*[-+]\s*", final_pair[2], maxsplit=1)[0]
                     alternate_labels = [*labels[:-2], f"{repetitions}×({final_pair[2]})", work, labels[-1]]
                     alternate_groups = [*groups[:-2], groups[-2][:-2], groups[-2][-2:-1], groups[-1]]
                     candidates.extend(_matching_alternative_sections(
-                        durations, alternate_labels, alternate_groups, start=start,
+                        portion_durations, alternate_labels, alternate_groups, start=start,
                     ))
     else:
-        candidates = _matching_alternative_sections(durations, sections, expanded)
+        candidates = _matching_alternative_sections(portion_durations, sections, expanded)
         if not candidates:
             # An explicit recovery after a repeated set can be the remainder
             # of the same source lap that supplied its last short recovery.
@@ -1459,6 +1494,11 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
     if len(candidates) != 1:
         raise ValueError("The requested sections do not match one complete chronological assignment of the recorded laps.")
     start_index, sections, expanded = candidates[0]
+    if cooldown_split is not None:
+        boundary = start_index + sum(len(group) for group in expanded[1:-1])
+        if portions[boundary - 1][0] != cooldown_split or portions[boundary][0] != cooldown_split:
+            raise ValueError("The split lap must span the final recovery and the start of cooldown.")
+    durations = portion_durations
     if final_target is not None:
         if (type(final_target) is not int or final_target <= 0
                 or abs(final_target - durations[-1]) > .01 * sum(durations)):

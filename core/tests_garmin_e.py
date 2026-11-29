@@ -787,6 +787,15 @@ class GarminEEndpointTests(TestCase):
         direct = response.json()["results"][0]["parts"][0]
         self.assertEqual(direct["training_fields"], preview["training_fields"])
         self.assertEqual(direct["watch_loads"], preview["watch_loads"])
+        full = '10\'25" Z1 // 5*(4\' Z2 - 2\' Z1) // 2\'56" Z1 // 8*(30" Z3 - 90" Z1) // 11\'18" Z1'
+        for command in ('Nu wil ik 90" halen van lap 27.', full):
+            complete = self.chat(command).json()["results"][0]["parts"][0]
+            self.assertIn('8*(30"', complete["training_fields"]["alt"])
+            self.assertEqual(complete["watch_loads"][-1]["seconds"], 678)
+            laps = [lap for load in complete["watch_loads"] for lap in load["alt_laps"]]
+            self.assertEqual([lap["seconds"] for lap in laps if lap["lap"] == 11], [120, 176])
+            self.assertEqual([lap["seconds"] for lap in laps if lap["lap"] == 27], [90, 78])
+            self.assertEqual(sum(lap["seconds"] for lap in laps), sum(durations))
         model.assert_not_called()
 
     @patch("core.views.garmin_e.ask_model")
