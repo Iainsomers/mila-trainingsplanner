@@ -510,4 +510,6 @@ De mobiele Week-kaart kleurt alleen de kop met het kilometertotaal volgens de tr
 De horlogeknoppen in de Athlete Diary-evaluatie zijn Polar A, Polar B en Garmin E. Eerder opgeslagen Garmin C/D-resultaten blijven beschikbaar via het klokje.
 # Adjust speed
 
+De tempopopup toont Z- en T-codes uit Main als pills met de bestaande kalenderkleuren.
+
 In de Main-sectie van Individual Plans en General Plans opent **Adjust speed** een compacte tabel met zones uit de training. Elke correctie kan direct worden ingetypt als `+0:10` of `-0:05`. De pijlen stappen per vijf seconden per kilometer. **Apply** neemt de correctie mee in de trainingseditor. **Save** slaat de training en de correctie op.

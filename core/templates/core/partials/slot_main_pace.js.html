@@ -5,6 +5,7 @@ window.milaInitMainPace = function(modal) {
   button.dataset.ready = 'true';
   const dialog = button.parentElement.querySelector('dialog');
   const rows = dialog.querySelector('[data-pace-rows]');
+  const tLabels = dialog.querySelector('[data-pace-t-labels]');
   const hidden = form.elements.main_pace_adjustments;
   const ranges = JSON.parse(form.querySelector('#main-pace-ranges').textContent);
   const format = seconds => {
@@ -12,6 +13,13 @@ window.milaInitMainPace = function(modal) {
     return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   };
   const signed = seconds => (seconds < 0 ? '-' : seconds > 0 ? '+' : '') + format(seconds);
+  const pill = (label, color) => {
+    const element = document.createElement('span');
+    element.className = 'pill';
+    element.textContent = label;
+    element.style.backgroundColor = color;
+    return element;
+  };
   const read = input => {
     const match = input.value.trim().match(/^([+\-−]?)(\d+):([0-5]\d)$/);
     if (!match) return NaN;
@@ -20,16 +28,24 @@ window.milaInitMainPace = function(modal) {
 
   button.addEventListener('click', () => {
     const values = JSON.parse(hidden.value);
+    const main = form.elements.core_text.value;
     const zones = new Set();
-    for (const match of form.elements.core_text.value.matchAll(/\bz\s*([1-6])(?:\s*>\s*z?\s*([1-6]))?\b/gi)) {
+    for (const match of main.matchAll(/\bz\s*([1-6])(?:\s*>\s*z?\s*([1-6]))?\b/gi)) {
       const first = Number(match[1]);
       const last = Number(match[2] || first);
       for (let zone = Math.min(first, last); zone <= Math.max(first, last); zone++) zones.add(zone);
     }
+    const tCodes = new Map();
+    for (const match of main.matchAll(/\b(?:THM|TM|T\s*\d+)\b/gi)) {
+      const label = match[0].toUpperCase().replace(/\s+/g, '');
+      const key = flexNormalizeTKey(label);
+      if (key && !tCodes.has(key)) tCodes.set(key, label);
+    }
+    tLabels.replaceChildren(...Array.from(tCodes, ([key, label]) => pill(label, flexTColor(key))));
     rows.replaceChildren();
     for (const zone of [...zones].sort()) {
       const row = rows.insertRow();
-      row.insertCell().textContent = 'Z' + zone;
+      row.insertCell().append(pill('Z' + zone, flexZoneColor(zone)));
       row.insertCell().textContent = ranges[zone] ? [...new Set(ranges[zone].map(format))].join('–') : '—';
       const cell = row.insertCell();
       const controls = document.createElement('div');
