@@ -763,8 +763,8 @@ class GarminEEndpointTests(TestCase):
             "laps": [{"elapsed_time": seconds, "avg_heart_rate": 140} for seconds in durations],
         }
         self.record.save()
-        self.chat('just make it 10\'25" z1//5*(4\' z2-2\'z1)//8*(30"z3-90" z1)//12\'48" z1')
-        response = self.chat("die 4'56 moet 2'56\" zijn")
+        self.chat('just make it 10\'25" z1//5*(4\' z2-2\'z1)//4\'56" z1//8*(30"z3-90" z1)//12\'48" z1')
+        response = self.chat("Maar die 4'56 Z1 moet 2'56\" zijn, want de eerste 2 minuten zitten al in de reeks.")
         self.assertEqual(response.status_code, 200)
         preview = response.json()["results"][0]["parts"][0]
         self.assertTrue(preview["e_usable"], preview.get("chat_reply"))

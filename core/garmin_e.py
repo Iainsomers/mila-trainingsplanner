@@ -100,6 +100,13 @@ For Alternative (elliptical, cycling, swimming, etc.) distance_m may be null. Di
 as naturally. Use measured time and HR, never invent pace or distance. Propose the SAME schema,
 but time targets only. Keep the recorded sport. All laps must still appear exactly once,
 including warmup, cooldown and recovery. A whole continuous activity may be one time rep.
+For a user-requested compact timed Alternative workout, an alternative update schema is
+{"format":"compact","display_sections":["10' Z1","5*(4' Z2-2' Z1)","2'56 Z1","8*(30s Z3-90s Z1)","12'48 Z1"]}.
+Use one string per chronological section, including warmup and cooldown. The server checks
+the entire assignment and can split a measured recovery lap between a repeated set and the
+following recovery. If 120s of a 296s recovery completes the set, put only 176s in the separate
+recovery section. The two fragments account for the original lap in full. For a request
+to apply this split, return the structured update in the same reply.
 auto means HR for Alternative. If no speed was measured, explain that a speed-based zone
 cannot be determined; offer HR/time instead. Preserve HR correction from current context.
 Alternative time targets can be 1..86400 seconds, including one continuous long activity.
@@ -1319,17 +1326,26 @@ def alternative_recovery_split(message, history, previous, facts):
         message or "", re.I,
     )
     duration = r"""(\d{1,4})\s*[:'′’]\s*([0-5]\d)\s*["″]?"""
-    correction = re.fullmatch(
-        rf"\s*(?:die\s+)?{duration}\s+moet\s+{duration}(?:\s+zijn)?[.!]?\s*"
-        rf"|\s*maak\s+van\s+(?:die\s+)?{duration}\s+{duration}[.!]?\s*",
+    correction = re.search(
+        rf"(?<![\d:'′’]){duration}\s+(?:z1\s+)?moet\s+{duration}(?![\d:'′’])"
+        rf"|\bmaak\s+van\s+(?:die\s+)?{duration}\s+{duration}(?![\d:'′’])",
         message or "", re.I,
     )
     if not match and not correction:
         return None
-    proposal = previous if (previous or {}).get("display_sections") else next((
-        parsed for entry in reversed(history) if entry["role"] == "user"
-        and (parsed := alternative_display_sections(entry["content"]))
-    ), None)
+    proposal = previous if (previous or {}).get("display_sections") else None
+    if proposal is None:
+        for entry in reversed(history):
+            if entry["role"] != "user":
+                continue
+            # The full notation may follow a sentence about the correction.
+            content = entry["content"]
+            notation = re.search(r"\d+\s*['′’][^/\n]*\bz[1-7]\s*//", content, re.I)
+            proposal = alternative_display_sections(content)
+            if proposal is None and notation:
+                proposal = alternative_display_sections(content[notation.start():])
+            if proposal:
+                break
     if proposal is None:
         return None
     if correction:
