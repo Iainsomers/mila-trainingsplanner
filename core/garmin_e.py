@@ -1186,6 +1186,11 @@ def checked_alternative(part, proposal, *, athlete=None, zone_basis="auto", conf
     facts = lap_facts(part)
     if not 1 <= len(facts) <= 200:
         raise ValueError("Use 1–200 measured Alternative laps.")
+    if proposal.get("display_sections"):
+        return checked_alternative_sections(
+            part, facts, proposal["display_sections"], athlete,
+            final_target=(proposal.get("presentation") or {}).get("final_lap_seconds"),
+        )
     used = set()
     def ids(values):
         if (not isinstance(values,list) or any(type(i) is not int or not 1 <= i <= len(facts) for i in values)
@@ -1279,6 +1284,83 @@ def checked_alternative(part, proposal, *, athlete=None, zone_basis="auto", conf
         entries[0]["target"] = round(entries[0]["seconds"])
     if proposal.get("format") == "compact" or single_work_display:
         result = compact_alternative(part,result,entries,proposal.get("presentation") or {})
+    return result
+
+
+def alternative_display_sections(message):
+    """Recognize a complete, explicit warmup // sets // cooldown description."""
+    from core.alternative import expand_time_notation
+
+    text = re.sub(r"^\s*(?:(?:just\s+)?make\s+it|(?:zet|noteer)\s+(?:het|dit)(?:\s+zo)?|maak\s+er)\s*:?\s*",
+                  "", message or "", flags=re.I)
+    sections = [section.strip() for section in text.split("//")]
+    if not 3 <= len(sections) <= 20:
+        return None
+    expanded = [expand_time_notation(section) for section in sections]
+    if (any(not section for section in expanded)
+            or len(expanded[0]) != 1 or len(expanded[-1]) != 1
+            or not any(len(section) > 1 for section in expanded[1:-1])):
+        return None
+    return {"format": "compact", "display_sections": sections}
+
+
+def checked_alternative_sections(part, facts, sections, athlete, *, final_target=None):
+    from core.alternative import expand_time_notation
+    from core.garmin_d import hr_zone
+
+    if not isinstance(sections, list) or not 3 <= len(sections) <= 20 or any(
+        not isinstance(section, str) or not re.match(r"^\d", section) for section in sections
+    ):
+        raise ValueError("Supply a complete Alternative workout with warmup, work and cooldown sections.")
+    expanded = [expand_time_notation(section) for section in sections]
+    if any(not section for section in expanded) or len(expanded[0]) != 1 or len(expanded[-1]) != 1:
+        raise ValueError("The Alternative workout has invalid time or zone notation.")
+    durations = [fact["duration_s"] for fact in facts]
+    inner = [seconds for section in expanded[1:-1] for _, seconds in section]
+    candidates = []
+    for start in range(1, len(facts) - len(inner)):
+        end = start + len(inner)
+        if (abs(sum(durations[:start]) - expanded[0][0][1]) > 2
+                or abs(sum(durations[end:]) - expanded[-1][0][1]) > 2):
+            continue
+        if all(abs(measured - target) <= max(2, target * .06)
+               for measured, target in zip(durations[start:end], inner)):
+            candidates.append(start)
+    if len(candidates) != 1:
+        raise ValueError("The requested sections do not match one complete chronological assignment of the recorded laps.")
+    if final_target is not None:
+        if (type(final_target) is not int or final_target <= 0
+                or abs(final_target - durations[-1]) > .01 * sum(durations)):
+            raise ValueError("The final lap correction exceeds 1% of the recorded session.")
+        zone, seconds = expanded[-1][0]
+        sections = [*sections[:-1], f"{seconds + final_target - durations[-1]:g}s Z{zone}"]
+
+    start = 0
+    end = candidates[0]
+    loads = []
+    correction = max(0, int(getattr(athlete, "alternative_hr_correction", 10) or 0))
+    for index, (section, atoms) in enumerate(zip(sections, expanded)):
+        if index == len(sections) - 1:
+            end = len(facts)
+        elif index:
+            end = start + len(atoms)
+        laps = []
+        for offset in range(start, end):
+            raw = part["alternative_laps"][offset]
+            rate = facts[offset].get("end_hr") or facts[offset].get("avg_hr")
+            zone = hr_zone(athlete, rate + correction) if athlete and rate and 0 < rate < 300 else None
+            laps.append(dict(lap=offset + 1, seconds=raw["seconds"], zone=zone, zone_source="hr",
+                             average_hr=raw.get("average_hr"), end_hr=raw.get("end_hr")))
+        text = f"{part.get('alternative_label', 'Alternative')} {section}"
+        loads.append(dict(segment="ALT", meters=0, seconds=sum(lap["seconds"] for lap in laps),
+                          alt_text=text, alt_laps=laps))
+        start = end
+    text = " // ".join(load["alt_text"] for load in loads)
+    result = deepcopy(part)
+    result.update(training_fields={"alt": text}, description=text, watch_loads=loads,
+                  e_usable=True, e_zone_basis="hr", ai_structure_status="e_validated",
+                  e_zone_note="Compact notation uses nominal targets; totals retain measured time and HR zones.")
+    result.pop("training_alternatives", None)
     return result
 
 

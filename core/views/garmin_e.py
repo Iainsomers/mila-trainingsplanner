@@ -25,6 +25,7 @@ from core.garmin_e import (
     explicit_running_plan,
     distance_set_notation,
     explicit_alternative_compact_proposal,
+    alternative_display_sections,
     correct_alternative_final_lap,
     lap_facts,
     localize_garmin_e_notice,
@@ -304,7 +305,8 @@ def garmin_type_e_ayc_view(request):
                 explicit_compact = (
                     (explicit_alternative_compact_proposal(
                         facts, message, previous_alt=(state["part"].get("training_fields") or {}).get("alt", ""),
-                    ) or correct_alternative_final_lap(facts, message, state["proposal"]))
+                    ) or alternative_display_sections(message)
+                     or correct_alternative_final_lap(facts, message, state["proposal"]))
                     if is_alternative else None
                 )
                 if is_alternative and confirmed and pending_transfer:
@@ -328,6 +330,7 @@ def garmin_type_e_ayc_view(request):
                     previous_alt = (state["part"].get("training_fields") or {}).get("alt", "")
                     explicit_compact = (
                         explicit_alternative_compact_proposal(facts, previous_message, previous_alt=previous_alt)
+                        or alternative_display_sections(previous_message)
                         or correct_alternative_final_lap(facts, previous_message, state["proposal"])
                         or explicit_alternative_compact_proposal(facts, "", previous_alt=previous_alt, retry_preview=True)
                     )
@@ -470,7 +473,7 @@ def garmin_type_e_ayc_view(request):
                 if explicit_zone_update:
                     proposal = labeled_proposal
                 action_requested = bool(message and not explanation_only and (
-                    re.search(r"\b(?:voorstel|proposal|gebruik|gebruiken|use|usen|apply|toepassen|overnemen|aanpassen|corrigeer|update)\b",message,re.I)
+                    re.search(r"\b(?:voorstel|proposal|gebruik|gebruiken|use|usen|apply|toepassen|overnemen|aanpassen|corrigeer|update|maak\s+er|make\s+it|zet\s+het|noteer)\b",message,re.I)
                     or explicit_zone_update
                     or (re.fullmatch(r"(?:ja|yes|ok|doe maar)[.!]?",message,re.I) and state["history"]
                         and re.search(r"voorstel|gebruik|use|apply|toepassen",state["history"][-1]["content"],re.I))))

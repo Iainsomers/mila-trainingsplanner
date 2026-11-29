@@ -754,6 +754,31 @@ class GarminEValidationTests(SimpleTestCase):
 @override_settings(GARMIN_CLIENT_ID="test",GARMIN_CLIENT_SECRET="test",GARMIN_REDIRECT_URI="https://example.org/callback/")
 class GarminEEndpointTests(TestCase):
     @patch("core.views.garmin_e.ask_model")
+    def test_full_alternative_notation_updates_preview_and_groups_measured_cooldown(self, model):
+        durations = [625] + [242, 118] * 5 + [30, 90] * 8 + [168, 600]
+        self.record.distance_m = None
+        self.record.duration_s = sum(durations)
+        self.record.analysis_data = {
+            "activity_metrics": {"sport": "INDOOR_CYCLING", "average_hr": 140},
+            "laps": [{"elapsed_time": seconds, "avg_heart_rate": 140} for seconds in durations],
+        }
+        self.record.save()
+        notation = 'just make it 10\'25" z1//5*(4\' z2-2\'z1)//8*(30"z3-90" z1)//12\'48" z1'
+        preview = self.chat(notation).json()["results"][0]["parts"][0]
+        self.assertTrue(preview["e_usable"], preview.get("chat_reply"))
+        self.assertIn(notation.split("//")[2], preview["training_fields"]["alt"])
+        self.assertEqual([len(load["alt_laps"]) for load in preview["watch_loads"]], [1, 10, 16, 2])
+        self.assertEqual(sum(load["seconds"] for load in preview["watch_loads"]), sum(durations))
+        self.assertTrue(preview["e_validation"])
+        rejected = self.chat(notation.replace("8*(", "9*(")).json()["results"][0]["parts"][0]
+        self.assertEqual(rejected["training_fields"], preview["training_fields"])
+        self.assertIn("do not match", rejected["chat_reply"])
+        corrected = self.chat("maak van de laatste lap 606s").json()["results"][0]["parts"][0]
+        self.assertTrue(corrected["training_fields"]["alt"].endswith("774s Z1"))
+        self.assertEqual(corrected["watch_loads"][-1]["seconds"], 768)
+        model.assert_not_called()
+
+    @patch("core.views.garmin_e.ask_model")
     def test_natural_final_lap_command_updates_the_checked_preview(self, model):
         durations = [300] + [45, 15] * 38 + [45, 9]
         self.record.distance_m = None

@@ -1,5 +1,7 @@
 # Data-, invoer- en rekenregels
 
+- Een expliciete Alternative-training met warming-up, tijdreeksen en cooldown gescheiden door dubbele slashes wordt rechtstreeks getoetst aan de chronologische bronlaps. Meerdere bronlaps mogen samen één warming-up of cooldown vormen. De preview gebruikt de opgegeven notatie en bewaart de gemeten laptijden en hartslagzones. Bij een onvolledige of ambigue toewijzing blijft de bestaande preview staan.
+
 - Een bewerking via het Athlete Diary-formulier schrijft naar hetzelfde Flex-plan dat de Diary leest. Bij een atleetlogin is dat het Flex-plan van de eigenaar van de atleet, ook als het account zelf een Flex-plan heeft.
 
 - Garmin E past een expliciete Alternative-duurcorrectie op de laatste lap rechtstreeks toe wanneer het verschil maximaal 1% van de gemeten trainingsduur is. Compacte paren kunnen de opgegeven presentatiezones tonen met behoud van de gemeten HR-zones en seconden in de totalen.
