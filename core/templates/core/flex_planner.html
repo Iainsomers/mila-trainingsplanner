@@ -451,6 +451,8 @@
   </style>
 
   <script>
+    {% include "core/partials/slot_segment_order.js.html" %}
+
     function getCookie(name) {
       const value = `; ${document.cookie}`;
       const parts = value.split(`; ${name}=`);
@@ -468,6 +470,7 @@
         // Keep the modal above the backdrop, outside the branding stacking context.
         document.body.appendChild(target);
         const el = document.getElementById("slotModal");
+        window.milaInitSegmentOrder(el);
         if (el && window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show();
       }
     });
@@ -501,6 +504,7 @@
             window.htmx.process(container);
           }
           const el = document.getElementById("slotModal");
+          window.milaInitSegmentOrder(el);
           if (el && window.bootstrap) bootstrap.Modal.getOrCreateInstance(el).show();
         })
         .catch(() => {

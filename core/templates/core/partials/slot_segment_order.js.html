@@ -1,0 +1,68 @@
+window.milaInitSegmentOrder = function(modal) {
+  const form = modal?.querySelector('form');
+  const grid = form?.querySelector('.compact-main-grid');
+  const input = form?.elements.segment_order;
+  if (!grid || !input || grid.dataset.segmentOrderReady) return;
+  grid.dataset.segmentOrderReady = 'true';
+  const fields = {WU:'wu_text', MOB:'mob_text', CORE2:'core2_text', SPR:'sprint_text', CORE:'core_text', ALT:'alt_text', CD:'cd_text'};
+  const order = input.value.split(',');
+  const cards = new Map();
+  Array.from(grid.children).forEach(card => {
+    const kind = Object.keys(fields).find(key => card.querySelector('[name="' + fields[key] + '"]'));
+    if (kind) { card.dataset.segmentType = kind; cards.set(kind, card); }
+  });
+  order.forEach(kind => { if (cards.has(kind)) grid.appendChild(cards.get(kind)); });
+  function sync() {
+    const visible = Array.from(grid.children).filter(card => card.dataset.segmentType);
+    const types = visible.map(card => card.dataset.segmentType);
+    let index = 0;
+    input.value = order.map(kind => cards.has(kind) ? types[index++] : kind).join(',');
+    visible.forEach((card, index) => {
+      const up = card.querySelector('[data-order-move="up"]');
+      const down = card.querySelector('[data-order-move="down"]');
+      if (up) up.disabled = index === 0;
+      if (down) down.disabled = index === visible.length - 1;
+    });
+  }
+  let dragged = null;
+  cards.forEach((card, kind) => {
+    const field = card.querySelector('[name="' + fields[kind] + '"]');
+    if (field.readOnly) return;
+    const label = card.querySelector('label');
+    const title = label.textContent.trim();
+    const tools = document.createElement('span');
+    tools.className = 'segment-order-tools';
+    for (const [direction, symbol] of [['up','↑'], ['down','↓'], ['drag','↕']]) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'btn btn-sm btn-outline-secondary';
+      button.textContent = symbol;
+      button.title = direction === 'drag' ? 'Drag to reorder ' + title : 'Move ' + title + ' ' + direction;
+      button.setAttribute('aria-label', button.title);
+      if (direction === 'drag') {
+        button.draggable = true; button.classList.add('segment-drag-handle');
+        button.addEventListener('dragstart', event => { dragged = card; card.classList.add('segment-dragging'); event.dataTransfer.setData('text/plain', kind); event.dataTransfer.effectAllowed = 'move'; });
+        button.addEventListener('dragend', () => { card.classList.remove('segment-dragging'); dragged = null; sync(); });
+      } else {
+        button.dataset.orderMove = direction;
+        button.addEventListener('click', () => {
+          const visible = Array.from(grid.children).filter(item => item.dataset.segmentType);
+          const other = visible[visible.indexOf(card) + (direction === 'up' ? -1 : 1)];
+          if (other) { if (direction === 'up') grid.insertBefore(card, other); else grid.insertBefore(other, card); }
+          sync(); button.focus();
+        });
+      }
+      tools.appendChild(button);
+    }
+    const heading = card.querySelector('.strength-field-heading');
+    if (heading) heading.before(tools); else label.before(tools);
+    card.addEventListener('dragover', event => { if (dragged) event.preventDefault(); });
+    card.addEventListener('drop', event => {
+      if (!dragged || dragged === card) return;
+      event.preventDefault();
+      const after = event.clientY > card.getBoundingClientRect().top + card.offsetHeight / 2;
+      grid.insertBefore(dragged, after ? card.nextSibling : card);
+      sync();
+    });
+  });
+  sync();
+};

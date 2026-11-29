@@ -1,5 +1,7 @@
 # UI- en taalafspraken
 
+- General Plans en Individual Plans tonen pijltjes en een sleepgreep om trainingssegmenten te verplaatsen. De Diary toont de opgeslagen volgorde zonder deze bediening.
+
 - Stats → Vitals heeft een 1-/3-daagse schakelaar en gekleurde selectievakjes voor de vier reeksen. De browser onthoudt beide voorkeuren per account.
 - Op individuele Stats-pagina’s kunnen coaches via de grote atletennaam wisselen. Het menu opent met de ingebouwde browserbediening. De gekozen Workload- of Vitals-periode blijft behouden. In Vitals toont het menu alleen toegankelijke atleten met Daily vitals ingeschakeld.
 

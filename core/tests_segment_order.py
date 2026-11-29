@@ -52,6 +52,14 @@ class SegmentOrderTests(TestCase):
                 reopened=self.client.get(self.url(index),params)
                 self.assertEqual(reopened.context['segment_order_value'],','.join(self.custom))
 
+    def test_individual_plans_initializes_controls_and_diary_hides_them(self):
+        page = self.client.get('/flex-planner/', {'athletes': self.athlete.pk, 'start': self.day.isoformat()})
+        self.assertContains(page, 'window.milaInitSegmentOrder(el);', count=2)
+        individual = self.client.get(self.url(), {'source': 'flex', 'athlete': self.athlete.pk})
+        self.assertContains(individual, 'data-order-move="up"')
+        diary = self.client.get(self.url(), {'source': 'athlete_year', 'athlete': self.athlete.pk})
+        self.assertNotContains(diary, 'window.milaInitSegmentOrder')
+
     def test_ayc_direct_save_and_virtual_clone_keep_custom_order(self):
         from core.views.calendar import _clone_slot_for_display
         data={**self.data,'athlete':self.athlete.id,'date':self.day.isoformat(),'slot_index':2,'slot_text':'','segment_order':','.join(self.custom)}
