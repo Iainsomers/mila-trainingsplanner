@@ -1294,6 +1294,11 @@ def alternative_display_sections(message):
 
     text = re.sub(r"^\s*(?:(?:just\s+)?make\s+it|(?:zet|noteer)\s+(?:het|dit)(?:\s+zo)?|maak\s+er)\s*:?\s*",
                   "", message or "", flags=re.I)
+    text = re.sub(
+        r"\.\s*(?:(?:deze|dit)(?:\s+nu)?\s+als\s+(?:werkbare\s+)?preview\s+(?:neerzetten|tonen)|"
+        r"(?:use|show)\s+(?:this|it)\s+as\s+(?:the\s+)?preview)\s*[.!]?\s*$",
+        "", text, flags=re.I,
+    ).strip().rstrip(".")
     sections = [section.strip() for section in text.split("//")]
     if not 3 <= len(sections) <= 20:
         return None
@@ -1379,6 +1384,30 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
                     ))
     else:
         candidates = _matching_alternative_sections(durations, sections, expanded)
+        if not candidates:
+            # An explicit recovery after a repeated set can be the remainder
+            # of the same source lap that supplied its last short recovery.
+            matches = []
+            for index in range(2, len(expanded) - 2):
+                previous, remainder_group = expanded[index - 1:index + 1]
+                if len(previous) < 2 or len(remainder_group) != 1:
+                    continue
+                zone, seconds = previous[-1]
+                remainder_zone, remainder = remainder_group[0]
+                if zone != remainder_zone or not seconds.is_integer():
+                    continue
+                for lap, measured in enumerate(durations, 1):
+                    if abs(measured - seconds - remainder) > 2:
+                        continue
+                    try:
+                        matches.append(checked_alternative_sections(
+                            part, facts, sections[:index] + sections[index + 1:], athlete,
+                            final_target=final_target, split_recovery={"lap": lap, "seconds": int(seconds)},
+                        ))
+                    except ValueError:
+                        continue
+            if len(matches) == 1:
+                return matches[0]
     if len(candidates) != 1:
         raise ValueError("The requested sections do not match one complete chronological assignment of the recorded laps.")
     start_index, sections, expanded = candidates[0]
