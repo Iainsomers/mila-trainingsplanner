@@ -754,6 +754,32 @@ class GarminEValidationTests(SimpleTestCase):
 @override_settings(GARMIN_CLIENT_ID="test",GARMIN_CLIENT_SECRET="test",GARMIN_REDIRECT_URI="https://example.org/callback/")
 class GarminEEndpointTests(TestCase):
     @patch("core.views.garmin_e.ask_model")
+    def test_explicit_recovery_split_preserves_both_parts_of_the_source_lap(self, model):
+        durations = [625] + [242, 118] * 4 + [240, 296] + [30, 90] * 7 + [30, 168, 600]
+        self.record.distance_m = None
+        self.record.duration_s = sum(durations)
+        self.record.analysis_data = {
+            "activity_metrics": {"sport": "INDOOR_CYCLING", "average_hr": 140},
+            "laps": [{"elapsed_time": seconds, "avg_heart_rate": 140} for seconds in durations],
+        }
+        self.record.save()
+        self.chat('just make it 10\'25" z1//5*(4\' z2-2\'z1)//8*(30"z3-90" z1)//12\'48" z1')
+        response = self.chat("neem 2' van lap 11 om dat eerste blok te complementeren")
+        self.assertEqual(response.status_code, 200)
+        preview = response.json()["results"][0]["parts"][0]
+        self.assertTrue(preview["e_usable"], preview.get("chat_reply"))
+        text = preview["training_fields"]["alt"]
+        self.assertIn("5*(4' z2-2'z1)", text)
+        self.assertIn("176s Z1", text)
+        self.assertIn('7×(30"z3-90" z1)', text)
+        self.assertTrue(text.endswith('12\'48" z1'))
+        laps = [lap for load in preview["watch_loads"] for lap in load["alt_laps"]]
+        self.assertEqual([lap["seconds"] for lap in laps if lap["lap"] == 11], [120, 176])
+        self.assertEqual(sum(lap["seconds"] for lap in laps), sum(durations))
+        self.assertTrue(preview["e_validation"])
+        model.assert_not_called()
+
+    @patch("core.views.garmin_e.ask_model")
     def test_full_alternative_notation_updates_preview_and_groups_measured_cooldown(self, model):
         durations = [625] + [242, 118] * 5 + [30, 90] * 8 + [168, 600]
         self.record.distance_m = None

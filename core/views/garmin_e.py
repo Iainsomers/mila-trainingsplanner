@@ -26,6 +26,7 @@ from core.garmin_e import (
     distance_set_notation,
     explicit_alternative_compact_proposal,
     alternative_display_sections,
+    alternative_recovery_split,
     correct_alternative_final_lap,
     lap_facts,
     localize_garmin_e_notice,
@@ -306,6 +307,7 @@ def garmin_type_e_ayc_view(request):
                     (explicit_alternative_compact_proposal(
                         facts, message, previous_alt=(state["part"].get("training_fields") or {}).get("alt", ""),
                     ) or alternative_display_sections(message)
+                     or alternative_recovery_split(message, state["history"], state["proposal"])
                      or correct_alternative_final_lap(facts, message, state["proposal"]))
                     if is_alternative else None
                 )

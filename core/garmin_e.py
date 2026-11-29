@@ -1190,6 +1190,7 @@ def checked_alternative(part, proposal, *, athlete=None, zone_basis="auto", conf
         return checked_alternative_sections(
             part, facts, proposal["display_sections"], athlete,
             final_target=(proposal.get("presentation") or {}).get("final_lap_seconds"),
+            split_recovery=proposal.get("split_recovery"),
         )
     used = set()
     def ids(values):
@@ -1304,7 +1305,30 @@ def alternative_display_sections(message):
     return {"format": "compact", "display_sections": sections}
 
 
-def checked_alternative_sections(part, facts, sections, athlete, *, final_target=None):
+def alternative_recovery_split(message, history, previous):
+    match = re.fullmatch(
+        r"\s*(?:neem|pak|gebruik|take|use)\s+(\d+)\s*(['′’]|s|sec|min(?:uten?)?)\s+"
+        r"(?:van|uit|from)\s+lap\s+(\d+)(?:\s+om\s+.+|\s+to\s+.+)?[.!]?\s*",
+        message or "", re.I,
+    )
+    if not match:
+        return None
+    proposal = previous if (previous or {}).get("display_sections") else next((
+        parsed for entry in reversed(history) if entry["role"] == "user"
+        and (parsed := alternative_display_sections(entry["content"]))
+    ), None)
+    if proposal is None:
+        return None
+    return {
+        **proposal,
+        "split_recovery": {
+            "lap": int(match[3]),
+            "seconds": int(match[1]) * (1 if match[2].lower() in {"s", "sec"} else 60),
+        },
+    }
+
+
+def checked_alternative_sections(part, facts, sections, athlete, *, final_target=None, split_recovery=None):
     from core.alternative import expand_time_notation
     from core.garmin_d import hr_zone
 
@@ -1316,18 +1340,48 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
     if any(not section for section in expanded) or len(expanded[0]) != 1 or len(expanded[-1]) != 1:
         raise ValueError("The Alternative workout has invalid time or zone notation.")
     durations = [fact["duration_s"] for fact in facts]
-    inner = [seconds for section in expanded[1:-1] for _, seconds in section]
+    portions = list(enumerate(durations))
     candidates = []
-    for start in range(1, len(facts) - len(inner)):
-        end = start + len(inner)
-        if (abs(sum(durations[:start]) - expanded[0][0][1]) > 2
-                or abs(sum(durations[end:]) - expanded[-1][0][1]) > 2):
-            continue
-        if all(abs(measured - target) <= max(2, target * .06)
-               for measured, target in zip(durations[start:end], inner)):
-            candidates.append(start)
+    if split_recovery is not None:
+        if not isinstance(split_recovery, dict):
+            raise ValueError("Specify a recorded lap and a positive recovery duration.")
+        lap, seconds = split_recovery.get("lap"), split_recovery.get("seconds")
+        if (type(lap) is not int or not 1 <= lap <= len(facts) or type(seconds) is not int
+                or not 0 < seconds < durations[lap - 1]):
+            raise ValueError("The requested split does not fit inside the recorded lap.")
+        offset = lap - 1
+        remainder = durations[offset] - seconds
+        portions[offset:offset + 1] = [(offset, seconds), (offset, remainder)]
+        durations = [duration for _, duration in portions]
+    if split_recovery is not None:
+        # The first fragment must close a repeated group. The remainder
+        # becomes its own recovery section before the next group.
+        for start in range(1, offset):
+            boundary = start
+            for index, atoms in enumerate(expanded[1:-2], start=1):
+                boundary += len(atoms)
+                if boundary != offset + 1 or len(atoms) < 2 or atoms[-1][1] != seconds:
+                    continue
+                zone = atoms[-1][0]
+                between = f"{remainder:g}s Z{zone}"
+                labels = [*sections[:index + 1], between, *sections[index + 1:]]
+                groups = [*expanded[:index + 1], [(zone, remainder)], *expanded[index + 1:]]
+                candidates.extend(_matching_alternative_sections(durations, labels, groups, start=start))
+                # A set may finish with its final work effort and go straight to cooldown.
+                final_pair = re.fullmatch(r"(\d+)\s*[×x*]\s*\(([^()]+)\)", sections[-2])
+                if final_pair and int(final_pair[1]) >= 2 and len(expanded[-2]) == 2 * int(final_pair[1]):
+                    repetitions = int(final_pair[1]) - 1
+                    work = re.split(r"\s*[-+]\s*", final_pair[2], maxsplit=1)[0]
+                    alternate_labels = [*labels[:-2], f"{repetitions}×({final_pair[2]})", work, labels[-1]]
+                    alternate_groups = [*groups[:-2], groups[-2][:-2], groups[-2][-2:-1], groups[-1]]
+                    candidates.extend(_matching_alternative_sections(
+                        durations, alternate_labels, alternate_groups, start=start,
+                    ))
+    else:
+        candidates = _matching_alternative_sections(durations, sections, expanded)
     if len(candidates) != 1:
         raise ValueError("The requested sections do not match one complete chronological assignment of the recorded laps.")
+    start_index, sections, expanded = candidates[0]
     if final_target is not None:
         if (type(final_target) is not int or final_target <= 0
                 or abs(final_target - durations[-1]) > .01 * sum(durations)):
@@ -1336,21 +1390,23 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
         sections = [*sections[:-1], f"{seconds + final_target - durations[-1]:g}s Z{zone}"]
 
     start = 0
-    end = candidates[0]
+    end = start_index
     loads = []
     correction = max(0, int(getattr(athlete, "alternative_hr_correction", 10) or 0))
     for index, (section, atoms) in enumerate(zip(sections, expanded)):
         if index == len(sections) - 1:
-            end = len(facts)
+            end = len(portions)
         elif index:
             end = start + len(atoms)
         laps = []
-        for offset in range(start, end):
+        for offset, duration in portions[start:end]:
             raw = part["alternative_laps"][offset]
             rate = facts[offset].get("end_hr") or facts[offset].get("avg_hr")
             zone = hr_zone(athlete, rate + correction) if athlete and rate and 0 < rate < 300 else None
-            laps.append(dict(lap=offset + 1, seconds=raw["seconds"], zone=zone, zone_source="hr",
-                             average_hr=raw.get("average_hr"), end_hr=raw.get("end_hr")))
+            whole_lap = duration == raw["seconds"]
+            laps.append(dict(lap=offset + 1, seconds=duration, zone=zone, zone_source="hr",
+                             average_hr=raw.get("average_hr") if whole_lap else None,
+                             end_hr=raw.get("end_hr") if whole_lap else None))
         text = f"{part.get('alternative_label', 'Alternative')} {section}"
         loads.append(dict(segment="ALT", meters=0, seconds=sum(lap["seconds"] for lap in laps),
                           alt_text=text, alt_laps=laps))
@@ -1362,6 +1418,22 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
                   e_zone_note="Compact notation uses nominal targets; totals retain measured time and HR zones.")
     result.pop("training_alternatives", None)
     return result
+
+
+def _matching_alternative_sections(durations, labels, groups, *, start=None):
+    inner = [seconds for section in groups[1:-1] for _, seconds in section]
+    starts = [start] if start is not None else range(1, len(durations) - len(inner))
+    candidates = []
+    for first in starts:
+        end = first + len(inner)
+        if (end >= len(durations)
+                or abs(sum(durations[:first]) - groups[0][0][1]) > 2
+                or abs(sum(durations[end:]) - groups[-1][0][1]) > 2):
+            continue
+        if all(abs(measured - target) <= max(2, target * .06)
+               for measured, target in zip(durations[first:end], inner)):
+            candidates.append((first, labels, groups))
+    return candidates
 
 
 def alternative_final_recovery_proposal(facts, proposal):

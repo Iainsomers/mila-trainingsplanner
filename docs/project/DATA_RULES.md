@@ -1,5 +1,7 @@
 # Data-, invoer- en rekenregels
 
+- Garmin E kan op expliciete opdracht een benoemde herstelronde splitsen om een compact tijdsblok af te sluiten. Het resterende deel verschijnt als tussenherstel. Beide delen houden het bronlapnummer en samen tellen ze exact de gemeten duur. Als een volgende reeks eindigt met werk direct vóór cooldown, wordt de laatste werkrep afzonderlijk getoond zodra die indeling eenduidig bij de bronlaps past.
+
 - Een expliciete Alternative-training met warming-up, tijdreeksen en cooldown gescheiden door dubbele slashes wordt rechtstreeks getoetst aan de chronologische bronlaps. Meerdere bronlaps mogen samen één warming-up of cooldown vormen. De preview gebruikt de opgegeven notatie en bewaart de gemeten laptijden en hartslagzones. Bij een onvolledige of ambigue toewijzing blijft de bestaande preview staan.
 
 - Een bewerking via het Athlete Diary-formulier schrijft naar hetzelfde Flex-plan dat de Diary leest. Bij een atleetlogin is dat het Flex-plan van de eigenaar van de atleet, ook als het account zelf een Flex-plan heeft.
