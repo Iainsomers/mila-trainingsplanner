@@ -9,6 +9,14 @@ _STRENGTH_MINUTES_RE = re.compile(
 )
 
 
+def is_pilates(text):
+    """Recognize a Pilates activity, including a leading duration."""
+    return bool(re.match(
+        r"\s*(?:(?:\d+(?:[.,]\d+)?\s*(?:['’′](?:\d{1,2}[\"″])?|min(?:ute)?s?))\s*)?pilates\b",
+        str(text or ""), re.IGNORECASE,
+    ))
+
+
 def strength_duration_s(text):
     """Sum explicit minute values in Strength text, including repetitions."""
     total_seconds = 0.0

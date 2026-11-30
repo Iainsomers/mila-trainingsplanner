@@ -2569,6 +2569,7 @@ def _single_watch_rep_display(seg, actual_loads):
 
 
 def _annotate_slot_segment_display_times(slot, athlete):
+    from core.strength import is_pilates
     if not slot:
         return slot
 
@@ -2619,6 +2620,9 @@ def _annotate_slot_segment_display_times(slot, athlete):
 
     for seg in segments:
         text = getattr(seg, "text", "") or ""
+        if seg.type == "ALT":
+            parts = split_alternative_segments(text)
+            seg.pilates_strength = bool(parts) and all(is_pilates(part) for part in parts)
         matched_loads = ordered_rep_loads.get(id(seg))
         single_match = matched_loads if matched_loads and len(matched_loads) == 1 else None
         actual_loads = single_match or _watch_segment_loads(seg)

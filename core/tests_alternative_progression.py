@@ -5,6 +5,16 @@ from core.stats import _alt_zone_durations
 
 
 class AlternativeProgressionTests(SimpleTestCase):
+    def test_pilates_counts_as_strength_in_stats_and_diary(self):
+        segment = SimpleNamespace(type="ALT", text="Bike 30' Z1 // 53'30\" Pilates Z1", zone="1")
+        expected = [("1", 1800), ("7", 3210)]
+        self.assertEqual(_alt_zone_durations(segment), expected)
+        loads = _ayc_slot_loads_for_totals(_VirtualSlot([segment]))
+        self.assertEqual([(load["zone"], load["seconds"]) for load in loads], expected)
+        segment.text = "Pilates 54' Z1"
+        segment.watch_alternative_data = {"text": segment.text, "laps": [{"seconds": 3210.5}]}
+        self.assertEqual(_alt_zone_durations(segment), [("7", 3210.5)])
+
     def test_plus_and_double_slash_give_same_totals_in_existing_and_base_slots(self):
         from core.views.calendar import _virtual_slot_from_base_training
         expected = [('1',1500),('2',1800),('1',1500)]

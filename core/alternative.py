@@ -125,11 +125,17 @@ def parse_alternative_text(text):
 
 
 def segment_zone_durations(seg, duration_for_text):
+    from core.strength import is_pilates
+
     measured = getattr(seg,"watch_alternative_data",None) or {}
     if isinstance(measured,dict) and measured.get("text")==getattr(seg,"text",""):
         laps = measured.get("laps") or []
         if isinstance(laps,list) and laps:
             try:
+                if is_pilates(getattr(seg, "text", "")):
+                    seconds = sum(float(lap["seconds"]) for lap in laps)
+                    if math.isfinite(seconds) and seconds > 0:
+                        return [("7", seconds)]
                 values = [(str(lap["zone"]),float(lap["seconds"])) for lap in laps]
                 if all(zone in set("123456") and math.isfinite(seconds) and seconds>0 for zone,seconds in values):
                     return values
@@ -191,6 +197,19 @@ def split_alternative_segments(text):
 
 
 def zone_durations(text, fallback_zone, stored_seconds, duration_for_text):
+    from core.strength import is_pilates, strength_duration_s
+
+    parts = split_alternative_segments(text)
+    if any(is_pilates(part) for part in parts):
+        output = []
+        for part in parts:
+            if is_pilates(part):
+                seconds = strength_duration_s(part) or duration_for_text(part) or (stored_seconds if len(parts) == 1 else 0)
+                if seconds > 0:
+                    output.append(("7", seconds))
+            else:
+                output.extend(zone_durations(part, fallback_zone, 0, duration_for_text))
+        return output
     expanded = expand_time_notation(text)
     if expanded:
         output = []

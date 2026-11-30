@@ -182,11 +182,12 @@ def garmin_type_e_ayc_view(request):
                 part["ai_structure_status"] = "e_unavailable"
                 continue
             fields = part.get("training_fields") or {}
-            if part.get("alternative_label") in {"Strength Training", "Strength"} and part.get("alternative_duration_s"):
+            label = part.get("alternative_label")
+            if label in {"Strength Training", "Strength", "Pilates"} and part.get("alternative_duration_s"):
                 seconds = max(1, round(part["alternative_duration_s"]))
                 minutes, remainder = divmod(seconds, 60)
                 duration = f"{minutes}'{remainder:02d}\"" if remainder else f"{minutes}'"
-                strength = f"Strength Training {duration}"
+                strength = f"{'Pilates' if label == 'Pilates' else 'Strength Training'} {duration}"
                 part.update(training_fields={"strength": strength}, description=strength, watch_loads=[],
                             e_usable=permitted, ai_structure_status="e_validated" if permitted else "e_unavailable")
                 part.pop("analysis_note", None)

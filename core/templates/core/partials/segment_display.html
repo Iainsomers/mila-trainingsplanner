@@ -1,4 +1,4 @@
-{% if seg.type == "CORE2" %}
+{% if seg.type == "CORE2" or seg.pilates_strength %}
   <span class="pill strength-text" data-flex-segment data-flex-type="CORE2">{{ seg.text|linebreaksbr }}</span>
 {% elif seg.standard_strength_program %}
   <span
