@@ -7,6 +7,7 @@ function renderWatchAlternativeLaps(button, body) {
   const cell = (row, value) => {
     row.insertCell().textContent = value ?? "—";
   };
+  const bpm = value => Number.isFinite(value) ? Math.round(value) : null;
   for (const block of blocks) {
     const details = document.createElement("details");
     details.className = "border rounded p-2 mb-2";
@@ -33,7 +34,7 @@ function renderWatchAlternativeLaps(button, body) {
       const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
         + (fraction ? "." + String(fraction).padStart(3, "0").replace(/0+$/, "") : "");
       for (const value of [lap.lap, lap.rep, lap.role || block.role, time,
-        lap.zone ? "Z" + lap.zone : null, lap.average_hr, lap.end_hr]) cell(row, value);
+        lap.zone ? "Z" + lap.zone : null, bpm(lap.average_hr), bpm(lap.end_hr)]) cell(row, value);
     }
     const scroll = document.createElement("div");
     scroll.className = "table-responsive";
