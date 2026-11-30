@@ -13,7 +13,7 @@ from django.db.models import Q, Prefetch
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 
-from core.alternative import split_alternative_segments
+from core.alternative import split_alternative_segments, watch_alternative_blocks
 from core.access import evaluation_visibility_for_request
 
 from core.models import (
@@ -913,6 +913,7 @@ def _clone_slot_for_display(slot):
             standard_strength_program=getattr(seg, "standard_strength_program", None),
         )
         clone.display_text = getattr(seg, "display_text", clone.text) or clone.text
+        clone.watch_alternative_data = getattr(seg, "watch_alternative_data", {})
         clone.photo_ids = list(getattr(seg, "photo_ids", []) or [])
         clone.photo_items = getattr(seg, "photo_items", [])
         segments.append(clone)
@@ -1574,6 +1575,7 @@ def flex_planner_view(request):
                         "watch_main_reps_json": json.dumps(
                             getattr(slot, "watch_main_reps", []) or [], separators=(",", ":")
                         ),
+                        "watch_alt_blocks_json": json.dumps(watch_alternative_blocks(slot), separators=(",", ":")),
                         "whereabouts": whereabouts_dots.get((athlete.id, day), []),
                     })
 
@@ -4430,6 +4432,7 @@ def athlete_year_calendar_view(request):
                 "plan_id": slot1.plan_id if slot1 and getattr(slot1, "plan_id", None) else (plan1.id if plan1 else ""),
                 "modal_prefill": _slot_modal_prefill_texts(slot1),
                 "watch_main_reps_json": json.dumps(getattr(slot1, "watch_main_reps", []) or [], separators=(",", ":")),
+                "watch_alt_blocks_json": json.dumps(watch_alternative_blocks(slot1), separators=(",", ":")),
                 "lactate_values_json": lactate_values.get((day, 1), ""),
                 "session_km": _ayc_slot_session_km(slot1, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_km", True) else "",
                 "session_zones": _ayc_slot_session_zones(slot1, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_zones", True) else [],
@@ -4445,6 +4448,7 @@ def athlete_year_calendar_view(request):
                 "plan_id": slot2.plan_id if slot2 and getattr(slot2, "plan_id", None) else (plan2.id if plan2 else ""),
                 "modal_prefill": _slot_modal_prefill_texts(slot2),
                 "watch_main_reps_json": json.dumps(getattr(slot2, "watch_main_reps", []) or [], separators=(",", ":")),
+                "watch_alt_blocks_json": json.dumps(watch_alternative_blocks(slot2), separators=(",", ":")),
                 "lactate_values_json": lactate_values.get((day, 2), ""),
                 "session_km": _ayc_slot_session_km(slot2, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_km", True) else "",
                 "session_zones": _ayc_slot_session_zones(slot2, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_zones", True) else [],

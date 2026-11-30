@@ -1524,6 +1524,10 @@ def checked_alternative_sections(part, facts, sections, athlete, *, final_target
             laps.append(dict(lap=offset + 1, seconds=duration, zone=zone, zone_source="hr",
                              average_hr=raw.get("average_hr") if whole_lap else None,
                              end_hr=raw.get("end_hr") if whole_lap else None))
+            if index == 0:
+                laps[-1]["role"] = "Warm-up"
+            elif index == len(sections) - 1:
+                laps[-1]["role"] = "Cooldown"
         text = f"{part.get('alternative_label', 'Alternative')} {section}"
         loads.append(dict(segment="ALT", meters=0, seconds=sum(lap["seconds"] for lap in laps),
                           alt_text=text, alt_laps=laps))
@@ -1672,7 +1676,8 @@ def compact_alternative(part, result, entries, presentation):
                 raw = part["alternative_laps"][lap_id-1]
                 measured.append(dict(lap=lap_id,seconds=raw["seconds"],zone=entry["zone"],
                     zone_source="user" if entry.get("explicit_zone") else "hr",
-                    average_hr=raw.get("average_hr"),end_hr=raw.get("end_hr")))
+                    average_hr=raw.get("average_hr"),end_hr=raw.get("end_hr"),
+                    role="Warm-up" if entry["role"] == "Warmup" else entry["role"]))
         return dict(segment="ALT",meters=0,seconds=sum(lap["seconds"] for lap in measured),
                     alt_text=text,alt_laps=measured)
 
@@ -1708,7 +1713,8 @@ def compact_alternative(part, result, entries, presentation):
                 source = cooldown["alt_laps"][0]
                 if len(cooldown["alt_laps"]) != 1:
                     raise ValueError("The transfer requires a single final cooldown lap.")
-                main_load["alt_laps"].append({**source, "seconds": transfer, "average_hr": None, "end_hr": None})
+                main_load["alt_laps"].append({**source, "seconds": transfer, "average_hr": None, "end_hr": None,
+                                              "role": "Recovery"})
                 source.update(seconds=source["seconds"] - transfer, average_hr=None, end_hr=None)
                 main_load["seconds"] += transfer
                 cooldown["seconds"] -= transfer

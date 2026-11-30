@@ -4175,6 +4175,7 @@
     if (event.key === "Escape") watchVersionPopup.style.display = "none";
   });
 
+  {% include "core/partials/watch_alternative_laps.js.html" %}
   function showStoredWatchMainReps(button) {
     var popup = document.getElementById("watchMainRepsPopup");
     var title = document.getElementById("watchMainRepsTitle");
@@ -4200,7 +4201,10 @@
       });
       reps = splitRows;
     }
-    if (!Array.isArray(reps) || !reps.length) {
+    const hasAlternative = button.hasAttribute?.("data-alt-blocks") && renderWatchAlternativeLaps(button, body);
+    if (hasAlternative && !reps.length) {
+      title.textContent = "Alternative laps — " + (button.getAttribute("data-watch-model") || "Watch");
+    } else if (!Array.isArray(reps) || !reps.length) {
       var empty = document.createElement("div");
       empty.className = "text-muted";
       empty.textContent = "No processed Main rep data is available for this training.";

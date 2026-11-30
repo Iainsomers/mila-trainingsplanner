@@ -1696,6 +1696,7 @@
     document.getElementById("flexWatchRepsPopup").style.display = "none";
   }
 
+  {% include "core/partials/watch_alternative_laps.js.html" %}
   document.addEventListener("click", function(event) {
     var button = event.target.closest("[data-flex-watch-reps-btn]");
     if (!button) return;
@@ -1716,7 +1717,10 @@
     document.getElementById("flexWatchRepsTitle").textContent = (hasSplits ? "Recorded splits — " : "Measured Main reps — ") + model;
     var body = document.getElementById("flexWatchRepsBody");
     body.replaceChildren();
-    if (!Array.isArray(reps) || !reps.length) {
+    const hasAlternative = renderWatchAlternativeLaps(button, body);
+    if (hasAlternative && (!Array.isArray(reps) || !reps.length)) {
+      document.getElementById("flexWatchRepsTitle").textContent = "Alternative laps — " + model;
+    } else if (!Array.isArray(reps) || !reps.length) {
       var empty = document.createElement("div");
       empty.className = "text-muted";
       empty.textContent = "No processed Main rep data is available for this training.";

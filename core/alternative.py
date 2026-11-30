@@ -139,6 +139,52 @@ def segment_zone_durations(seg, duration_for_text):
                           float(getattr(seg,"duration_s",None) or 0),duration_for_text)
 
 
+def watch_alternative_blocks(slot):
+    """Keep lap order and infer roles only for a matching compact interval block."""
+    blocks = []
+    if not slot:
+        return blocks
+    for segment in slot.display_segments:
+        measured = getattr(segment, "watch_alternative_data", None)
+        if segment.type != "ALT" or not isinstance(measured, dict) or measured.get("text") != segment.text:
+            continue
+        laps = measured.get("laps")
+        if not isinstance(laps, list) or not laps or any(
+            not isinstance(lap, dict) or not isinstance(lap.get("seconds"), (int, float))
+            or not math.isfinite(lap["seconds"]) or lap["seconds"] <= 0 for lap in laps
+        ):
+            continue
+        text = segment.text
+        pair = re.search(r"\b(\d+)\s*[×x*]\s*\(([^()]*)\)\s*$", text)
+        atoms = expand_time_notation(text) if pair else None
+        rows = [dict(lap) for lap in laps]
+        if (atoms and len(atoms) == len(rows) == 2 * int(pair[1])
+                and all(lap.get("role") in (None, "Work" if index % 2 == 0 else "Recovery")
+                        for index, lap in enumerate(rows))
+                and all(abs(lap["seconds"] - target) <= max(2, target * .06)
+                        for lap, (_, target) in zip(rows[:-1], atoms[:-1]))
+                and abs(rows[-1]["seconds"] - atoms[-1][1]) <= max(2, sum(lap["seconds"] for lap in rows) * .01)):
+            for index, lap in enumerate(rows):
+                lap.update(role="Work" if index % 2 == 0 else "Recovery", rep=index // 2 + 1)
+        blocks.append(dict(label=text, laps=rows))
+    for index, block in enumerate(blocks):
+        stored_roles = {lap.get("role") for lap in block["laps"]}
+        if stored_roles in ({"Warm-up"}, {"Cooldown"}):
+            block["role"] = next(iter(stored_roles))
+            continue
+        explicit = re.search(r"\b(warm[ -]?up|cool[ -]?down|WU|CD)\b", block["label"], re.I)
+        if explicit:
+            block["role"] = "Warm-up" if explicit[1].lower().startswith("w") else "Cooldown"
+        elif index == 0 and len(blocks) > 1 and blocks[1]["laps"][0].get("rep") and len(block["laps"]) == 1:
+            lap = block["laps"][0]
+            pace = expand_time_notation(block["label"])
+            sport = re.split(r"\d", block["label"], maxsplit=1)[0].strip().lower()
+            next_sport = re.split(r"\d", blocks[1]["label"], maxsplit=1)[0].strip().lower()
+            if pace and len(pace) == 1 and pace[0][0] == "1" and sport == next_sport and lap["seconds"] >= 120:
+                block["role"] = "Warm-up"
+    return blocks
+
+
 def split_alternative_segments(text):
     """Accept Main's top-level plus notation alongside existing double slashes."""
     return split_main_segments(text, split_hyphens=False)

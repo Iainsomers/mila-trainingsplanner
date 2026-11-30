@@ -31,6 +31,33 @@ class WatchOriginalPlanTests(TestCase):
             self.assertIn('data-watch-model="Garmin E"', html)
             self.assertIn('measured_seconds', html)
 
+    def test_alternative_clock_uses_saved_laps_and_starts_reps_after_warmup(self):
+        from core.alternative import watch_alternative_blocks
+
+        slot = TrainingSlot.objects.create(plan=self.plan, athlete=self.athlete,
+                                           source="watch_e", date=self.day, slot_index=1)
+        for order, (label, durations) in enumerate((
+            ("Elliptical 5' Z1", [300]),
+            ("Elliptical 39×(45s Z3 - 15s Z1)", [45, 15] * 38 + [45, 9]),
+            ("Elliptical 3' Z1", [180]),
+        )):
+            laps = [{"lap": i + (1, 2, 80)[order], "seconds": seconds, "end_hr": 145}
+                    for i, seconds in enumerate(durations)]
+            slot.segments.create(type="ALT", order=order, text=label,
+                                 watch_alternative_data={"text": label, "laps": laps})
+        clone = _clone_slot_for_display(slot)
+        warmup, intervals, cooldown = watch_alternative_blocks(clone)
+        self.assertEqual(warmup["role"], "Warm-up")
+        self.assertEqual(intervals["laps"][0]["lap"], 2)
+        self.assertEqual(intervals["laps"][0]["rep"], 1)
+        self.assertEqual(intervals["laps"][-1], {"lap": 79, "rep": 39, "seconds": 9,
+                                              "role": "Recovery", "end_hr": 145})
+        self.assertNotIn("role", cooldown)
+        response = self.client.get("/athlete/year/", {"athlete": self.athlete.pk, "start": self.day.isoformat()})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'data-alt-blocks="[{', response.content)
+        self.assertIn(b"&quot;rep&quot;:39", response.content)
+
     def test_athlete_watch_save_resolves_existing_base_training_without_prefill(self):
         user = get_user_model().objects.create_user(username="Original_Runner")
         block = AthleteBasePlanningBlock.objects.create(athlete=self.athlete,

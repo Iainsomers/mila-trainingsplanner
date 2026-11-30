@@ -515,3 +515,5 @@ De compacte knop **Adjust speed** staat rechts naast het Main-label op dezelfde 
 De tempopopup toont Z- en T-codes uit Main als pills met de bestaande kalenderkleuren.
 
 In de Main-sectie van Individual Plans en General Plans opent **Adjust speed** een compacte tabel met zones uit de training. Elke correctie kan direct worden ingetypt als `+0:10` of `-0:05`. De pijlen stappen per vijf seconden per kilometer. **Apply** neemt de correctie mee in de trainingseditor. **Save** slaat de training en de correctie op.
+
+Het klokje in Diary en Individual Plans toont gemeten Alternative-rondes per uitklapbaar blok, met bronrondenummer, tijd, zone en hartslag. Bij passende compacte intervallen begint de herhalingsteller bij het eerste werkblok. Een oudere aanloop kan als warming-up worden herkend wanneer dezelfde sport met één rustige Z1-lap begint en direct doorgaat naar een herkenbare intervalreeks.
