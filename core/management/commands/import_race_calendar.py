@@ -36,7 +36,8 @@ class Command(BaseCommand):
         if not options["all_rows"]:
             meetings = meetings[:options["limit"]]
 
-        tiers = {"gold": "race_gold", "silver": "race_silver", "bronze": "race_bronze", "other": "race_other"}
+        tiers = {"gold": "race_gold", "silver": "race_silver", "bronze": "race_bronze",
+                 "other": "race_other", "championship": "championship"}
         presets = {value for value, _ in RaceEventDistance.DISTANCE_CHOICES if value.isdecimal()}
         events = distances = 0
         with transaction.atomic():
@@ -44,16 +45,17 @@ class Command(BaseCommand):
             for row_number, row in enumerate(meetings, 2):
                 try:
                     day = date.fromisoformat(row["date"])
+                    end_day = date.fromisoformat(row["end_date"]) if row.get("end_date") else None
                     name = row["name"].strip()
                     tier = tiers[row["tier"].strip().lower()]
                     women, men = ({int(value) for value in (row[column] or "").split(";") if value.strip()}
                                   for column in ("women", "men"))
-                    if not name or len(name) > 160 or any(meters < 1 for meters in women | men):
+                    if not name or len(name) > 160 or (end_day and end_day < day) or any(meters < 1 for meters in women | men):
                         raise ValueError
                 except (KeyError, TypeError, ValueError, AttributeError) as exc:
                     raise CommandError(f"Invalid event or distance on CSV row {row_number}.") from exc
                 race, created = RaceEvent.objects.get_or_create(
-                    owner=owner, date=day, name=name, defaults={"race_type": tier},
+                    owner=owner, date=day, name=name, defaults={"race_type": tier, "end_date": end_day},
                 )
                 events += created
                 labels = []
@@ -69,7 +71,8 @@ class Command(BaseCommand):
                     distances += created
                     labels.append(distance.display_category_distance)
                 note = f" [{row['note']}]" if row.get("note") else ""
-                self.stdout.write(f"{day} {name} | {', '.join(labels) or 'Distances TBC'}{note}")
+                date_label = f"{day} to {end_day}" if end_day else str(day)
+                self.stdout.write(f"{date_label} {name} | {', '.join(labels) or 'Distances TBC'}{note}")
             if not options["apply"]:
                 transaction.set_rollback(True)
         mode = "Imported" if options["apply"] else "Preview only"
