@@ -52,7 +52,7 @@ Bij ingeschakelde Whereabouts-toegang toont de eigen Year Planner de whereabouts
 - Het klokje bij een gemeten training heeft in Athlete Diary en Individual Planner dezelfde betekenis en popup-inhoud. In Individual Planner staat het compact in de sessiekop naast de totalen; aanklikken mag niet tegelijk het trainingsformulier openen.
 
 - De mobiele Athlete Diary opent standaard in Week op de huidige week. Week toont zeven aanklikbare regels met zichtbare AM/PM-sessiekilometers, gekleurde pillen voor loopkilometers vanaf Z2 en Alternative-minuten per zone als `A Z1 30'`, plus evaluatiestatus. Day / Week behoudt de actieve week en dag. Weektotalen en het weekrapport verschijnen uitsluitend in Week.
-- De Athlete Info-voorkeur **See whole training in week** staat standaard uit. Als de voorkeur aanstaat, toont de mobiele weekweergave de volledige tekst van de AM- en PM-training in de aanklikbare dagregel. Evalueren gaat via de dagweergave.
+- De Athlete Info-voorkeur **See whole training in week** staat standaard uit. Als de voorkeur aanstaat, toont de mobiele weekweergave de volledige tekst van de AM- en PM-training in aparte kaders binnen de aanklikbare dagregel. Evalueren gaat via de dagweergave.
 
 Bijgewerkt: 20 oktober 2026.
 
