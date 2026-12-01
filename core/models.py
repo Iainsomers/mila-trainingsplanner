@@ -483,6 +483,7 @@ class Athlete(models.Model):
     mobile_diary_week_view = models.BooleanField(default=False)
     see_session_km = models.BooleanField(default=True)
     see_session_zones = models.BooleanField(default=True)
+    see_whole_training_in_week = models.BooleanField(default=False)
     # Coach-only opt-in for the athlete's own Desired Improvements view.
     see_desired_improvement_points = models.BooleanField(default=False)
     # Coach-controlled visibility of the Plan column in that view.

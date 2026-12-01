@@ -8904,6 +8904,22 @@ class SlotModalSaveTests(TestCase):
         self.assertContains(response, ".ayc-mobile:not(.is-week-view) .ayc-mobile-week-report { display: none; }")
         self.assertContains(response, ".ayc-mobile:not(.is-week-view) .ayc-mobile-summary,")
 
+    def test_mobile_diary_can_show_full_training_inside_week_day_button(self):
+        _, plan, athlete = self._user_plan_and_athlete()
+        day = date.today()
+        slot = TrainingSlot.objects.create(plan=plan, athlete=athlete, date=day, slot_index=1)
+        slot.segments.create(type="CORE", text="5000m Z2 Test mobile week", order=0)
+        url = f"/athlete/year/?start={day.isoformat()}&athlete={athlete.pk}"
+        self.assertNotContains(self.client.get(url), 'class="ayc-mobile-overview-training"')
+        athlete.see_whole_training_in_week = True
+        athlete.save(update_fields=["see_whole_training_in_week"])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        overview = response.content.decode().split(f'data-overview-day="{day.isoformat()}"', 1)[1].split("</button>", 1)[0]
+        self.assertIn('class="ayc-mobile-overview-training"', overview)
+        self.assertIn("5000m Z2 Test mobile week", overview)
+        self.assertNotIn("comment-display", overview)
+
     def test_simple_diary_view_is_staff_only_and_keeps_evaluations(self):
         coach, plan, athlete = self._user_plan_and_athlete()
         day = date.today()

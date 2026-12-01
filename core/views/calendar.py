@@ -4658,6 +4658,7 @@ def athlete_year_calendar_view(request):
                 "summary_slots": [
                     {
                         "label": label,
+                        "training": cell["slot"],
                         "km": f"{cell['session_km']} km" if cell["session_km"] else "",
                         "zones": [zone for zone in cell["session_zones"] if zone["zone"] != "1"],
                         "alt_zones": cell["session_alt_zones"],

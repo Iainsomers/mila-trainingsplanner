@@ -11780,6 +11780,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         "start_on_ayc": getattr(athlete, "start_on_ayc", False),
         "see_session_km": getattr(athlete, "see_session_km", True),
         "see_session_zones": getattr(athlete, "see_session_zones", True),
+        "see_whole_training_in_week": athlete.see_whole_training_in_week,
         "see_desired_improvement_points": getattr(athlete, "see_desired_improvement_points", False),
         "garmin_fit_upload_enabled": getattr(athlete, "garmin_fit_upload_enabled", False),
         "garmin_connection_enabled": getattr(athlete, "garmin_connection_enabled", False),
@@ -11843,6 +11844,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         form["is_private"] = (request.POST.get("is_private") == "on")
         form["see_session_km"] = (request.POST.get("see_session_km") == "on")
         form["see_session_zones"] = (request.POST.get("see_session_zones") == "on")
+        form["see_whole_training_in_week"] = request.POST.get("see_whole_training_in_week") == "on"
         form["start_on_ayc"] = (request.POST.get("start_on_ayc") == "on")
         form["oura_auto_import_enabled"] = request.POST.get("oura_auto_import_enabled") == "on"
         if self_view:
@@ -12076,6 +12078,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             athlete.training_reports_enabled = form["training_reports_enabled"]
             athlete.see_session_km = form["see_session_km"]
             athlete.see_session_zones = form["see_session_zones"]
+            athlete.see_whole_training_in_week = form["see_whole_training_in_week"]
             athlete.start_on_ayc = form["start_on_ayc"]
             if athlete.oura_auto_import_enabled != form["oura_auto_import_enabled"]:
                 athlete.oura_next_check_at = None
