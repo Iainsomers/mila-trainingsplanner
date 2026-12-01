@@ -93,6 +93,8 @@ Bij modelwijzigingen:
 
 ## Teststrategie
 
+Een wedstrijdkalender importeren kan met `manage.py import_race_calendar bestand.csv --owner COACH_USERNAME --limit 3`. De CSV bevat `date,name,tier,women,men` en optioneel `note`. Gebruik ISO-datums, Gold/Silver/Bronze en puntkomma's tussen afstanden in meters. De opdracht toont standaard een preview en schrijft uitsluitend met `--apply`. Gebruik na controle `--all` voor het volledige bestand. Gedeelde afstanden krijgen Everyone. Bestaande wedstrijden worden op coach, datum en naam herkend en hun gegevens of selecties worden behouden. Overlappende bestaande afstandscategorieën stoppen de transactie.
+
 - Begin met gerichte tests voor het gewijzigde gedrag.
 - Draai daarna `manage.py check`.
 - Draai waar haalbaar de volledige `core`-testset.
