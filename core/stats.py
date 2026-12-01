@@ -419,7 +419,7 @@ def _compound_rep_loads(seg, default_zone: str, speeds: dict):
         return None
 
     inner = match.group(2) or ""
-    parts = [p.strip() for p in re.split(r"\s*-\s*", inner) if p.strip()]
+    parts = [p.strip() for p in re.split(r"\s*[-+]\s*", inner) if p.strip()]
     if len(parts) < 2:
         return None
 

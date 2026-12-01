@@ -655,7 +655,7 @@
 
       const reps = Number(match[1]);
       const inner = match[2] || "";
-      const parts = inner.split(/\s*-\s*/).filter(Boolean);
+      const parts = inner.split(/\s*[-+]\s*/).filter(Boolean);
       if (parts.length < 2) return null;
 
       const loads = [];

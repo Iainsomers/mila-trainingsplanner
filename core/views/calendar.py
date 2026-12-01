@@ -2076,12 +2076,12 @@ def _segment_rep_distance_m(seg):
 
 def _segment_compound_rep_parts(seg):
     text = getattr(seg, "text", "") or ""
-    compound_match = re.search(r"\b\d+\s*(?:x|\*)\s*\(\s*([^)]+?)\s*\)", text, re.IGNORECASE)
+    compound_match = re.search(r"\b\d+\s*[x*×]\s*\(\s*([^)]+?)\s*\)", text, re.IGNORECASE)
     if not compound_match:
         return []
 
     parts = []
-    for part in [p.strip() for p in re.split(r"\s*-\s*", compound_match.group(1) or "") if p.strip()]:
+    for part in [p.strip() for p in re.split(r"\s*[-+]\s*", compound_match.group(1) or "") if p.strip()]:
         distance_match = re.search(r"\b(\d+(?:[.,]\d+)?)\s*(km|k|m)\b", part, re.IGNORECASE)
         if not distance_match:
             return []
@@ -2824,11 +2824,11 @@ def _ayc_base_distance_m(text):
 
 def _ayc_compound_loads(text, fallback_zone):
     s = text or ""
-    match = re.search(r"\b(\d+)\s*(?:x|\*)\s*\(([^)]+)\)", s, re.I)
+    match = re.search(r"\b(\d+)\s*[x*×]\s*\(([^)]+)\)", s, re.I)
     if not match:
         return None
     reps = float(match.group(1))
-    parts = [part for part in re.split(r"\s*-\s*", match.group(2) or "") if part]
+    parts = [part for part in re.split(r"\s*[-+]\s*", match.group(2) or "") if part]
     if len(parts) < 2:
         return None
 

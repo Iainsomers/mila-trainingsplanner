@@ -1,5 +1,7 @@
 # Data-, invoer- en rekenregels
 
+- Binnen een samengestelde afstandsreeks geven zowel `+` als `-` de scheiding tussen onderdelen aan. Diary, Individual Plans en Stats vermenigvuldigen iedere deelafstand met het aantal buitenste herhalingen en rekenen de afstand toe aan de zone van dat onderdeel.
+
 - Pilates telt als Strength (Z7), ook waar het eerder als Alternative met Z1 is opgeslagen. Garmin E zet een als Pilates herkende opname bij Strength. Bij oudere Alternative-rondes gebruikt het overzicht de gemeten duur wanneer die beschikbaar is.
 
 - Adjust speed in Individual Plans en General Plans bewaart per Main-zone een getekende correctie in seconden per kilometer op de trainingsslot. Een positieve waarde vertraagt het indicatieve tempo. Afstandsreps gebruiken het aangepaste tempo voor de richttijd per rep. General Plans gebruikt het tempobereik van de gekoppelde atleten voor die slot. Gemeten horlogetijden hebben voorrang in de kalender.
