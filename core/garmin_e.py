@@ -1592,7 +1592,7 @@ def _matching_alternative_sections(durations, labels, groups, *, start=None):
 
 
 def alternative_final_recovery_proposal(facts, proposal):
-    """Suggest splitting a long cooldown when minute recoveries stop at the last rep."""
+    """Derive a cooldown split from consistent measured between-rep recoveries."""
     if not isinstance(proposal, dict):
         return None
     prior_presentation = proposal.get("presentation")
@@ -1609,20 +1609,21 @@ def alternative_final_recovery_proposal(facts, proposal):
     ):
         return None
     last = reps[-1]["laps"][-1]
-    if cooldown[0] != last + 1 or facts[last]["duration_s"] < 120:
+    if cooldown[0] != last + 1:
+        return None
+    pause_seconds = [facts[pause - 1]["duration_s"] for pause in recovery]
+    transfer = round(median(pause_seconds))
+    if transfer < 1 or facts[last]["duration_s"] < 2 * transfer:
         return None
     for rep, pause, following in zip(reps, recovery, reps[1:]):
         if (rep["laps"][-1] + 1 != pause or pause + 1 != following["laps"][0]
-                or abs(facts[pause - 1]["duration_s"] - 60) > 2):
+                or abs(facts[pause - 1]["duration_s"] - transfer) > 2):
             return None
     updated = deepcopy(proposal)
     updated["format"] = "compact"
     presentation = updated["presentation"] = dict(prior_presentation) if isinstance(prior_presentation, dict) else {}
-    nominal = presentation.get("cooldown_seconds", facts[last]["duration_s"])
-    if not isinstance(nominal, (int, float)) or not math.isfinite(nominal):
-        nominal = facts[last]["duration_s"]
-    presentation.update(recovery_seconds=60, cooldown_transfer=60,
-                        cooldown_after_transfer=max(1, round((nominal - 60) / 60) * 60))
+    presentation.update(recovery_seconds=transfer, cooldown_transfer=transfer,
+                        cooldown_after_transfer=facts[last]["duration_s"] - transfer)
     return updated
 
 

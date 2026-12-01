@@ -1080,6 +1080,31 @@ class GarminEEndpointTests(TestCase):
         self.assertEqual(sum(load["seconds"] for load in updated["watch_loads"]), sum(durations))
         model.assert_called_once()
 
+    @patch("core.views.garmin_e.localize_garmin_e_notice", side_effect=lambda text, message: text)
+    @patch("core.views.garmin_e.ask_model")
+    def test_equal_alternative_reps_automatically_split_final_90_second_recovery(self, model, translate):
+        durations = [900, 480, 90, 480, 89, 480, 90, 480, 91, 480, 603]
+        self.record.distance_m = None
+        self.record.duration_s = sum(durations)
+        self.record.analysis_data = {
+            "activity_metrics": {"sport": "ELLIPTICAL", "average_hr": 110},
+            "laps": [{"elapsed_time": value, "avg_heart_rate": 100, "hr_tail": 100} for value in durations],
+        }
+        self.record.save()
+        model.return_value = {"reply": "Five intervals.", "intent": "update", "zone_basis": "hr",
+                              "proposal": {"warmup_laps": [1], "cooldown_laps": [11],
+                                           "recovery_laps": [3, 5, 7, 9],
+                                           "reps": [{"laps": [lap], "target_seconds": 480}
+                                                    for lap in [2, 4, 6, 8, 10]]}}
+        preview = self.chat("Analyze the intervals.").json()["results"][0]["parts"][0]
+        self.assertTrue(preview["e_usable"], preview["chat_reply"])
+        self.assertFalse(preview["e_final_recovery_pending"])
+        self.assertIn("5×(8'", preview["training_fields"]["alt"])
+        self.assertIn("8'33", preview["training_fields"]["alt"])
+        last_lap = [lap for load in preview["watch_loads"] for lap in load["alt_laps"] if lap["lap"] == 11]
+        self.assertEqual([lap["seconds"] for lap in last_lap], [90, 513])
+        self.assertEqual(sum(load["seconds"] for load in preview["watch_loads"]), sum(durations))
+
     @patch("core.views.garmin_e.ask_model")
     def test_running_laps_without_recognized_main_still_offer_chat(self, model):
         self.record.distance_m = 349

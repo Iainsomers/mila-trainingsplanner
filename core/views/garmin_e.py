@@ -577,11 +577,21 @@ def garmin_type_e_ayc_view(request):
                         final_recovery = alternative_final_recovery_proposal(facts, base)
                         if final_recovery:
                             try:
-                                checked_proposal(part, final_recovery, athlete=athlete, zone_basis=basis)
+                                split_candidate = checked_proposal(part, final_recovery, athlete=athlete, zone_basis=basis)
                             except (ValueError, TypeError, KeyError, OverflowError):
                                 final_recovery = None
+                            else:
+                                targets = {rep["target_seconds"] for rep in base["reps"]}
+                                if candidate and not explicit_compact and len(targets) == 1 and len(base["reps"]) >= 3:
+                                    seconds = final_recovery["presentation"]["cooldown_transfer"]
+                                    candidate, proposal = split_candidate, final_recovery
+                                    final_recovery = None
+                                    reply = (f"The checked preview uses {seconds} seconds from the start of cooldown "
+                                             f"as the final recovery.\n\n{candidate['training_fields']['alt']}")
                     if final_recovery:
-                        reply += ("\n\nI can use the first minute of the cooldown as the final Z1 recovery. "
+                        seconds = final_recovery["presentation"]["cooldown_transfer"]
+                        period = "first minute" if seconds == 60 else f"first {seconds} seconds"
+                        reply += (f"\n\nI can use the {period} of the cooldown as the final Z1 recovery. "
                                   "The remaining time stays in cooldown, and the total measured time stays the same. "
                                   "Reply yes to apply this split.")
                 updated = candidate or deepcopy(state["part"])
