@@ -351,7 +351,11 @@ def garmin_type_e_ayc_view(request):
                             if earlier.get("role") == "user" and (explicit_compact := explicit_alternative_compact_proposal(
                                     facts, earlier["content"], cooldown_transfer=int(transfer[1]) * 60)):
                                 break
-                literal_plan = explicit_running_plan(facts, message) if not is_alternative else None
+                cooldown_laps = (state["proposal"] or {}).get("cooldown_laps")
+                if cooldown_laps is None:
+                    cooldown_laps = [index for index, load in enumerate(part.get("watch_loads") or [], 1)
+                                     if load.get("segment") == "CD"]
+                literal_plan = explicit_running_plan(facts, message, cooldown_laps=cooldown_laps) if not is_alternative else None
                 explicit_distance = literal_plan
                 explanation_only = bool(message and re.match(
                     r"\s*(?:waarom|hoe komt het|why|how come)\b", message, re.I,
@@ -359,6 +363,9 @@ def garmin_type_e_ayc_view(request):
                 local_basis = state["basis"]
                 local_reply = "The checked proposal shows the corrected sprint distance."
                 set_request = distance_set_notation(message or "") if not is_alternative else None
+                full_mixed_request = set_request and re.match(
+                    r"^\s*\d+\s*m\s*(?:z1|(?:wu|warm[ -]?up)(?:\s*z[12])?)\s*//", message, re.I,
+                )
                 if not set_request and message and not is_alternative and re.search(
                     r"\b(?:probeer|opnieuw|try again|(?:zegt|zeg) het maar je doet het niet|dat zeg je maar doe je niet)\b",
                     message, re.I,
@@ -370,7 +377,7 @@ def garmin_type_e_ayc_view(request):
                 if literal_plan:
                     local_reply = "The checked preview uses your warmup and work blocks in the order you supplied."
                     local_basis = state["basis"] if state["proposal"] else "pace"
-                elif message and not is_alternative and not explanation_only:
+                elif message and not is_alternative and not explanation_only and not full_mixed_request:
                     base = state["proposal"] or complete_partial_running_proposal(part, {
                         "warmup_laps": [i for i, load in enumerate(part["watch_loads"], 1)
                                         if load.get("segment") == "WU"],

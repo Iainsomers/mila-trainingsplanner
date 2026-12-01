@@ -107,6 +107,23 @@ class GarminEValidationTests(SimpleTestCase):
         self.assertEqual(main, "120 m Z2 // 1×(1800 m Z2 - 1300 m Z2 - 800 m Z2) // 1×(1500 m Z2 - 1300 m Z2 - 800 m Z2) // 2×800 m Z2")
         self.assertTrue(parse_segment_text(main).ok)
 
+    def test_literal_mixed_sets_match_chronological_work_laps(self):
+        from core.garmin_e import distance_set_notation, explicit_running_plan, lap_facts
+
+        measured = [(4461, 1500)] + [(distance, distance / 6) for distance in [47] * 5 + [200, 150, 200, 150] * 3] + [(2250, 900)]
+        loads = [{"meters": meters, "seconds": seconds, "zone": "1" if index in {0, 18} else "5"}
+                 for index, (meters, seconds) in enumerate(measured)]
+        facts = lap_facts({"watch_loads": loads})
+        command = "4450m z1//5*50m z6//3*(200m-150m-200m-150m) z5"
+        proposal = explicit_running_plan(facts, command, cooldown_laps=[19])
+        self.assertEqual(proposal["cooldown_laps"], [19])
+        self.assertEqual([rep["target_meters"] for rep in proposal["reps"]], [50] * 5 + [200, 150, 200, 150] * 3)
+        checked = checked_proposal({"watch_loads": loads}, proposal, zone_basis="pace")
+        self.assertTrue(checked["e_usable"])
+        self.assertIn("3×(200 m Z5 - 150 m Z5 - 200 m Z5 - 150 m Z5)", checked["training_fields"]["main"])
+        self.assertEqual(distance_set_notation("3*(200m-150m-200m-150m)"), "3*(200m-150m-200m-150m)")
+        self.assertIsNone(explicit_running_plan(facts, command.replace("150m", "100m"), cooldown_laps=[19]))
+
     def test_retarget_short_reps_in_mixed_main(self):
         proposal = {"reps": [{"laps": [lap], "target_meters": 50} for lap in (3, 5, 7, 9)]
                     + [{"laps": [11], "target_meters": 1500}], "recovery_laps": [4, 6, 8, 10]}

@@ -179,28 +179,33 @@ def localize_garmin_e_notice(text, message):
 
 def distance_set_notation(message):
     atom = r"\d+\s*m"
-    mixed = rf"1\s*[×x*]\s*\(\s*{atom}(?:\s*[-–]\s*{atom})+\s*\)"
+    mixed = rf"\d+\s*[×x*]\s*\(\s*{atom}(?:\s*[-–+]\s*{atom})+\s*\)"
     single = rf"\d+\s*[×x*]\s*{atom}"
     match = re.search(rf"{mixed}(?:\s*//\s*(?:{mixed}|{single}))*", message, re.I)
+    if match and not re.match(r"1\s*[×x*]", match[0]) and "?" in message:
+        return None
     return match[0] if match and not message[match.end():].lstrip().startswith("//") else None
 
 
-def explicit_running_plan(facts, message):
+def explicit_running_plan(facts, message, *, cooldown_laps=()):
     """Resolve a literal warmup and ordered distance sets against the source laps."""
     sections = [section.strip() for section in (message or "").split("//")]
-    warmup = re.fullmatch(r"(\d+)\s*m\s*(?:wu|warm[ -]?up)(?:\s*z([12]))?", sections[0], re.I)
+    warmup = re.fullmatch(r"(\d+)\s*m\s*(?:(?:wu|warm[ -]?up)(?:\s*z([12]))?|z(1))", sections[0], re.I)
     if not warmup or len(sections) < 2:
         return None
-    sets = [re.fullmatch(r"(\d+)\s*[×x*]\s*(\d+)\s*m\s*z([1-6])", section, re.I)
-            for section in sections[1:]]
-    if not all(sets):
+    groups = []
+    for section in sections[1:]:
+        match = re.fullmatch(r"(\d+)\s*[×x*]\s*(?:(\d+\s*m)|\((\d+\s*m(?:\s*[-–+]\s*\d+\s*m)+)\))\s*z([1-6])", section, re.I)
+        if not match:
+            return None
+        count = int(match[1])
+        distances = [int(value) for value in re.findall(r"\d+", match[2] or match[3])]
+        if not 1 <= count <= len(facts) or any(not 25 <= meters <= 100000 for meters in distances):
+            return None
+        groups.append((count, distances, match[4]))
+    if sum(count * len(distances) for count, distances, _ in groups) > len(facts):
         return None
-    groups = [(int(item[1]), int(item[2]), item[3]) for item in sets]
-    if any(count < 1 or not 25 <= meters <= 100000 for count, meters, _ in groups):
-        return None
-    if sum(count for count, _, _ in groups) > len(facts):
-        return None
-    targets = [meters for count, meters, _ in groups for _ in range(count)]
+    targets = [target for count, distances, _ in groups for target in distances * count]
     warmup_meters = int(warmup[1])
     warmup_ends = []
     distance = 0
@@ -213,8 +218,9 @@ def explicit_running_plan(facts, message):
     if not warmup_ends:
         return None
     _, end = min(warmup_ends)
+    cooldown = set(cooldown_laps)
     eligible = [[row["lap"] for row in facts[end:]
-                 if row["distance_m"] / row["duration_s"] >= 2
+                 if row["lap"] not in cooldown and row["distance_m"] / row["duration_s"] >= 2
                  and abs(row["distance_m"] - target) <= max(30, target * .08)]
                 for target in targets]
     earliest, latest = [], []
@@ -230,13 +236,24 @@ def explicit_running_plan(facts, message):
         latest.append(match)
     if earliest != latest[::-1]:
         return None
+    cooldown = {lap for lap in cooldown if lap > earliest[-1]}
+    zones = [zone if len(distances) > 1 else None
+             for count, distances, zone in groups for _ in range(count * len(distances))]
+    sizes = [size for count, distances, _ in groups
+             for size in ([len(distances)] * count if len(distances) > 1 else [count])]
+    explicit_zones = {str(lap): zone for lap, zone in zip(earliest, zones) if zone}
+    if warmup_zone := warmup[2] or warmup[3]:
+        explicit_zones.update({str(lap): warmup_zone for lap in range(1, end + 1)})
     return {
         "warmup_laps": list(range(1, end + 1)),
         "reps": [{"laps": [lap], "target_meters": target} for lap, target in zip(earliest, targets)],
-        "recovery_laps": [row["lap"] for row in facts[end:] if row["lap"] not in earliest],
-        "zone_labels": [{"count": count, "target_meters": meters, "label": "Z" + zone}
-                        for count, meters, zone in groups],
-        "explicit_lap_zones": {str(lap): warmup[2] for lap in range(1, end + 1)} if warmup[2] else {},
+        "cooldown_laps": sorted(cooldown),
+        "recovery_laps": [row["lap"] for row in facts[end:] if row["lap"] not in earliest and row["lap"] not in cooldown],
+        "presentation_sets": [0, sizes] if any(len(distances) > 1 for _, distances, _ in groups) else None,
+        "compact_repeated_sets": True,
+        "zone_labels": [{"count": count, "target_meters": distances[0], "label": "Z" + zone}
+                        for count, distances, zone in groups if len(distances) == 1],
+        "explicit_lap_zones": explicit_zones,
     }
 
 
@@ -246,11 +263,16 @@ def explicit_distance_sets(proposal, message):
     if not isinstance(proposal, dict) or not notation:
         return None
     sets = []
+    compact_repeats = False
     for token in notation.split("//"):
         count, *distances = map(int, re.findall(r"\d+", token))
         if not 1 <= count <= 200:
             return None
-        sets.append(distances * count)
+        if len(distances) > 1:
+            sets.extend([distances] * count)
+            compact_repeats |= count > 1
+        else:
+            sets.append(distances * count)
     targets = [rep.get("target_meters") for rep in proposal.get("reps", [])]
     sequence = [distance for group in sets for distance in group]
     matches = [i for i in range(len(targets)) if targets[i:i+len(sequence)] == sequence]
@@ -258,6 +280,7 @@ def explicit_distance_sets(proposal, message):
         return None
     updated = deepcopy(proposal)
     updated["presentation_sets"] = [matches[0], [len(group) for group in sets]]
+    updated["compact_repeated_sets"] = compact_repeats
     return updated
 
 
@@ -1157,6 +1180,17 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
                 end = cuts[cuts.index(position) + 1]
                 items = texts[index:next((i for i, value in enumerate(group_positions) if value == end), len(texts))]
                 rendered.append(items[0] if len(items) == 1 else "1×(" + " - ".join(items) + ")")
+        if proposal.get("compact_repeated_sets"):
+            from itertools import groupby
+
+            compact = []
+            for item, group in groupby(rendered):
+                count = sum(1 for _ in group)
+                if count > 1 and item.startswith("1×("):
+                    compact.append(f"{count}{item[1:]}")
+                else:
+                    compact.extend([item] * count)
+            rendered = compact
         main = " // ".join(rendered)
     result["training_fields"] = {"wu":boundary(wu),"main":main,"cd":boundary(cd)}
     result["description"] = description(result["training_fields"])
