@@ -650,7 +650,7 @@
 
     function flexCompoundLoads(text, fallbackZone) {
       const s = text || "";
-      const match = s.match(/\b(\d+)\s*(?:x|\*|×)\s*\(([^)]+)\)/i);
+      const match = s.match(/\b(\d+)\s*[x*×]\s*\(([^()]+)(?:\)|$)/i);
       if (!match) return null;
 
       const reps = Number(match[1]);

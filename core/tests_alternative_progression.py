@@ -5,16 +5,18 @@ from core.stats import _alt_zone_durations
 
 
 class AlternativeProgressionTests(SimpleTestCase):
-    def test_compound_main_with_plus_counts_each_distance_in_its_zone(self):
+    def test_compound_main_counts_each_distance_in_its_zone(self):
         from core.stats import _compound_rep_loads
 
         text = "3x (200m Z2 + 150m Z3 + 200m Z3 + 150m Z4 p2 sp5)"
-        segment = _virtual_segment_from_text("CORE", text)
         expected = [("2", 600), ("3", 450), ("3", 600), ("4", 450)]
-        diary = _ayc_slot_loads_for_totals(_VirtualSlot([segment]))
-        self.assertEqual([(row["zone"], row["meters"]) for row in diary], expected)
-        stats = _compound_rep_loads(segment, "2", {"2": 4, "3": 5, "4": 6})
-        self.assertEqual([(row["zone"], row["distance_m"]) for row in stats], expected)
+        for notation in (text, text.replace(" + ", "-"), text.replace(" + ", "-").rstrip(")")):
+            with self.subTest(notation=notation):
+                segment = _virtual_segment_from_text("CORE", notation)
+                diary = _ayc_slot_loads_for_totals(_VirtualSlot([segment]))
+                self.assertEqual([(row["zone"], row["meters"]) for row in diary], expected)
+                stats = _compound_rep_loads(segment, "2", {"2": 4, "3": 5, "4": 6})
+                self.assertEqual([(row["zone"], row["distance_m"]) for row in stats], expected)
 
     def test_pilates_counts_as_strength_in_stats_and_diary(self):
         segment = SimpleNamespace(type="ALT", text="Bike 30' Z1 // 53'30\" Pilates Z1", zone="1")

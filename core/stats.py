@@ -242,7 +242,7 @@ def _dur_s(seg, nm: int, speed_mps: float) -> int:
 
 
 
-_COMPOUND_SET_RE = re.compile(r"\b(\d+)\s*(?:x|\*|×)\s*\(\s*([^)]+?)\s*\)", re.IGNORECASE)
+_COMPOUND_SET_RE = re.compile(r"\b(\d+)\s*[x*×]\s*\(\s*([^()]+)(?:\)|$)", re.IGNORECASE)
 _COMPOUND_DISTANCE_RE = re.compile(r"\b(\d+(?:[.,]\d+)?)\s*(km|k|m)\b", re.IGNORECASE)
 _COMPOUND_ZONE_RE = re.compile(r"\bZ\s*([1-6])\b", re.IGNORECASE)
 _COMPOUND_T_RE = re.compile(r"\b(T\s*(?:600|800|1000|1500|3000|5000|10000|6|8|1|15|3|5|10|4)|TM|THM)\b", re.IGNORECASE)

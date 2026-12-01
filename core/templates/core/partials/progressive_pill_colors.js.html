@@ -91,7 +91,7 @@
     }
 
     function flexCompoundZones(text) {
-      const matches = (text || "").matchAll(/\b\d+\s*(?:x|\*|×)\s*\(([^)]*)\)/gi);
+      const matches = (text || "").matchAll(/\b\d+\s*[x*×]\s*\(([^()]+)(?:\)|$)/gi);
       const zones = new Set();
       for (const match of matches) {
         for (const zoneMatch of match[1].matchAll(/\bz\s*([1-6])\b/gi)) {
@@ -102,7 +102,7 @@
     }
 
     function flexCompoundZoneParts(text) {
-      const setMatch = (text || "").match(/\b\d+\s*(?:x|\*|×)\s*\(([^)]*)\)/i);
+      const setMatch = (text || "").match(/\b\d+\s*[x*×]\s*\(([^()]+)(?:\)|$)/i);
       if (!setMatch) return [];
 
       const parts = setMatch[1].split(/\s*(?:-|\+)\s*/).map((part) => part.trim()).filter(Boolean);

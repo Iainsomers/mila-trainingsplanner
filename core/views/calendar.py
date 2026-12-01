@@ -2076,7 +2076,7 @@ def _segment_rep_distance_m(seg):
 
 def _segment_compound_rep_parts(seg):
     text = getattr(seg, "text", "") or ""
-    compound_match = re.search(r"\b\d+\s*[x*×]\s*\(\s*([^)]+?)\s*\)", text, re.IGNORECASE)
+    compound_match = re.search(r"\b\d+\s*[x*×]\s*\(\s*([^()]+)(?:\)|$)", text, re.IGNORECASE)
     if not compound_match:
         return []
 
@@ -2824,7 +2824,7 @@ def _ayc_base_distance_m(text):
 
 def _ayc_compound_loads(text, fallback_zone):
     s = text or ""
-    match = re.search(r"\b(\d+)\s*[x*×]\s*\(([^)]+)\)", s, re.I)
+    match = re.search(r"\b(\d+)\s*[x*×]\s*\(([^()]+)(?:\)|$)", s, re.I)
     if not match:
         return None
     reps = float(match.group(1))
