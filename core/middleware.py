@@ -94,7 +94,8 @@ class CoachViewEditAccessMiddleware:
             user = getattr(request, "user", None)
             if user and user.is_authenticated and (user.is_staff or user.is_superuser):
                 path = request.path_info or request.path or ""
-                if path not in self.ALLOWED_PATHS and not path.startswith(self.ALLOWED_PREFIXES):
+                own_race_preference = path == "/race-calendar/" and request.POST.get("action") == "save_hide_past_events"
+                if path not in self.ALLOWED_PATHS and not path.startswith(self.ALLOWED_PREFIXES) and not own_race_preference:
                     active_owner = _active_coach_user(request)
                     if active_owner.id != user.id and not _active_coach_can_edit(request):
                         return HttpResponse("View-only coach access.", status=403)

@@ -10375,6 +10375,28 @@ class SegmentRepTimeDisplayTests(TestCase):
 
 
 class RaceSelectDisplayTests(TestCase):
+    def test_hide_past_events_is_a_persistent_user_preference(self):
+        from unittest.mock import patch
+
+        coach = get_user_model().objects.create_user(username="hide-past-coach", is_staff=True)
+        RaceEvent.objects.create(owner=coach, name="Yesterday race", date=date(2026, 11, 30))
+        RaceEvent.objects.create(owner=coach, name="Today race", date=date(2026, 12, 1))
+        RaceEvent.objects.create(owner=coach, name="Ongoing race", date=date(2026, 11, 30), end_date=date(2026, 12, 2))
+        self.client.force_login(coach)
+        url = reverse("race_calendar")
+        with patch("core.views.coach.timezone.localdate", return_value=date(2026, 12, 1)):
+            self.assertContains(self.client.get(url, {"year": 2026}), "Yesterday race")
+            save = {"action": "save_hide_past_events", "year": 2026, "show_all": "1"}
+            self.assertEqual(self.client.post(url, {**save, "hide_past_events": "1"}).status_code, 302)
+            for period in ("full", "indoor"):
+                page = self.client.get(url, {"year": 2026, "period": period, "view": "year_list"})
+                self.assertTrue(page.context["hide_past_events"])
+                self.assertNotContains(page, "Yesterday race")
+                self.assertContains(page, "Today race")
+                self.assertContains(page, "Ongoing race")
+            self.assertEqual(self.client.post(url, save).status_code, 302)
+            self.assertContains(self.client.get(url, {"year": 2026}), "Yesterday race")
+
     def test_distance_categories_are_editable_and_enforced_per_athlete(self):
         coach = get_user_model().objects.create_user(username="race-category-coach", is_staff=True)
         athlete = Athlete.objects.create(owner=coach, name="Test runner", birth_year=2000, gender="V")

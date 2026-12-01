@@ -9814,7 +9814,7 @@ def _race_calendar_month_sequence(start_date, end_date):
 @login_required
 @require_http_methods(["GET", "POST"])
 def race_calendar_view(request):
-    today = date.today()
+    today = timezone.localdate()
     current_athlete = _athlete_for_user(request.user)
     is_athlete_user = bool(current_athlete and not request.user.is_staff and not request.user.is_superuser)
 
@@ -9846,10 +9846,20 @@ def race_calendar_view(request):
     show_all_raw = request.GET.get("show_all") if request.method == "GET" else request.POST.get("show_all")
     filter_was_supplied = any(key in request.GET or key in request.POST for key in ("race_scope", "race_group", "race_athlete"))
     show_all_races = True if not filter_was_supplied else show_all_raw == "1"
+    if request.method == "POST" and request.POST.get("action") == "save_hide_past_events":
+        CoachSettings.objects.update_or_create(
+            user=request.user, defaults={"race_calendar_hide_past": request.POST.get("hide_past_events") == "1"},
+        )
+        return _race_calendar_redirect_for_year(
+            year, view_mode, period_mode, show_all_races=show_all_races,
+            race_group=race_group, race_athlete=race_athlete, race_type_filter=race_type_filter,
+        )
+    hide_past_events = CoachSettings.objects.filter(user=request.user, race_calendar_hide_past=True).exists()
 
     period = _race_calendar_period_bounds(year, period_mode, today)
     start_date = period["start_date"]
     end_date = period["end_date"]
+    first_visible_day = max(start_date, today) if hide_past_events else start_date
 
     errors = []
 
@@ -9910,7 +9920,7 @@ def race_calendar_view(request):
     races = list(
         RaceEvent.objects
         .filter(owner_id__in=race_owner_ids, date__lte=end_date)
-        .filter(Q(end_date__gte=start_date) | Q(end_date__isnull=True, date__gte=start_date))
+        .filter(Q(end_date__gte=first_visible_day) | Q(end_date__isnull=True, date__gte=first_visible_day))
         .prefetch_related("distances")
         .order_by("date", "name", "id")
     )
@@ -10087,7 +10097,7 @@ def race_calendar_view(request):
     races_by_date = {}
     for row in race_rows:
         race = row["race"]
-        first_day, last_day = max(race.date, start_date), min(race.last_date, end_date)
+        first_day, last_day = max(race.date, first_visible_day), min(race.last_date, end_date)
         for offset in range((last_day - first_day).days + 1):
             races_by_date.setdefault(first_day + timedelta(days=offset), []).append(row)
 
@@ -10161,6 +10171,7 @@ def race_calendar_view(request):
         "race_athlete": race_athlete,
         "popup_initial_filter": popup_initial_filter,
         "show_all_races": show_all_races,
+        "hide_past_events": hide_past_events,
         "is_athlete_user": is_athlete_user,
         "current_athlete": current_athlete,
         "errors": errors,

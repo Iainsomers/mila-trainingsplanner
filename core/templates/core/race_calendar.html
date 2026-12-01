@@ -106,7 +106,6 @@
       </div>
     </div>
   </details>
-  {% if not is_athlete_user %}
   <details class="race-filter-panel mb-3" open>
     <summary>Filters</summary>
     <div class="race-filter-bar">
@@ -114,6 +113,7 @@
         <input type="hidden" name="year" value="{{ year }}">
         <input type="hidden" name="view" value="{{ view_mode }}">
         <input type="hidden" name="period" value="{{ period_mode }}">
+        {% if not is_athlete_user %}
         <div class="race-filter-field">
           <label class="form-label small mb-1" for="raceGroup">Group</label>
           <select class="form-select form-select-sm" id="raceGroup" name="race_group" onchange="this.form.race_athlete.value='all'; this.form.querySelector('[name=show_all]').checked=false; this.form.submit()">
@@ -147,10 +147,27 @@
             <span class="form-check-label small">Show all races</span>
           </label>
         </div>
+        {% endif %}
+        <div class="race-filter-check">
+          <label class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" name="hide_past_events" form="raceHidePastForm" value="1" {% if hide_past_events %}checked{% endif %} onchange="this.form.submit()">
+            <span class="form-check-label small">Hide past events</span>
+          </label>
+        </div>
+      </form>
+      <form method="post" id="raceHidePastForm" action="{% url 'race_calendar' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_hide_past_events">
+        <input type="hidden" name="year" value="{{ year }}">
+        <input type="hidden" name="view" value="{{ view_mode }}">
+        <input type="hidden" name="period" value="{{ period_mode }}">
+        <input type="hidden" name="race_group" value="{{ race_group }}">
+        <input type="hidden" name="race_athlete" value="{{ race_athlete }}">
+        <input type="hidden" name="race_type_filter" value="{{ race_type_filter }}">
+        <input type="hidden" name="show_all" value="{% if show_all_races %}1{% else %}0{% endif %}">
       </form>
     </div>
   </details>
-  {% endif %}
 
   {% if view_mode == "calendar" %}
     <div class="year-calendar-grid">
@@ -764,7 +781,7 @@
   .race-filter-bar { padding: .65rem .75rem; }
   .race-filter-form {
     display: grid;
-    grid-template-columns: repeat(3, minmax(150px, 1fr)) auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(2, auto);
     align-items: end;
     gap: .65rem;
   }
