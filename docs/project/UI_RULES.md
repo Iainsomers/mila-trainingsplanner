@@ -510,6 +510,8 @@ De mobiele Week-kaart kleurt alleen de kop met het kilometertotaal volgens de tr
 De horlogeknoppen in de Athlete Diary-evaluatie zijn Polar A, Polar B en Garmin E. Eerder opgeslagen Garmin C/D-resultaten blijven beschikbaar via het klokje.
 # Adjust speed
 
+Mob / Tech krijgt in Athlete Diary en Individual Plans geen automatische hartslagindicatie.
+
 De compacte knop **Adjust speed** staat rechts naast het Main-label op dezelfde regel.
 
 De tempopopup toont Z- en T-codes uit Main als pills met de bestaande kalenderkleuren.

@@ -2429,7 +2429,7 @@ def _segment_rep_time_label(athlete, seg, adjustments=None):
 
 def _segment_hr_label(athlete, seg):
     """Return configured heart-rate labels for the segment's Z1-Z5 zones."""
-    if not athlete or not seg:
+    if not athlete or not seg or getattr(seg, "type", "") == "MOB":
         return ""
 
     text = getattr(seg, "text", "") or ""
