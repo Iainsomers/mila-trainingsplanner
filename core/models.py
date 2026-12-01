@@ -1348,6 +1348,11 @@ class RaceEvent(models.Model):
 
 
 class RaceEventDistance(models.Model):
+    class Category(models.TextChoices):
+        EVERYONE = "", "Everyone"
+        MEN = "M", "Men"
+        WOMEN = "V", "Women"
+
     DISTANCE_CHOICES = [
         ("300", "300m"),
         ("400", "400m"),
@@ -1373,6 +1378,7 @@ class RaceEventDistance(models.Model):
     )
     distance = models.CharField(max_length=20, choices=DISTANCE_CHOICES)
     custom_distance_m = models.PositiveIntegerField(null=True, blank=True)
+    category = models.CharField(max_length=1, choices=Category.choices, default=Category.EVERYONE, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1381,8 +1387,8 @@ class RaceEventDistance(models.Model):
         ordering = ["race__date", "id"]
         constraints = [
             models.UniqueConstraint(
-                fields=["race", "distance", "custom_distance_m"],
-                name="unique_race_event_distance",
+                fields=["race", "distance", "custom_distance_m", "category"],
+                name="unique_race_distance_category",
             )
         ]
 
@@ -1394,6 +1400,13 @@ class RaceEventDistance(models.Model):
 
     def __str__(self) -> str:
         return f"{self.race} · {self.display_distance}"
+
+    @property
+    def display_category_distance(self):
+        return f"{self.display_distance} · {self.get_category_display()}" if self.category else self.display_distance
+
+    def allows_athlete(self, athlete):
+        return not self.category or self.category == athlete.gender
 
 class RaceAttendance(models.Model):
     """Attendance without a selected distance; displayed as a race without kilometres."""

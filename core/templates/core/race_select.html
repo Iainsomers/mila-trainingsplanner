@@ -148,8 +148,8 @@
                       <h6>{{ cell.athlete.name }}</h6>
                       <div class="race-modal-distance-list race-athlete-cell" data-max="3" data-race-id="{{ row.race.id }}">
                         {% for distance_cell in cell.distance_cells %}
-                          <div class="race-distance-line">
-                            <span class="race-distance-label">{{ distance_cell.distance.display_distance }}</span>
+                          {% if distance_cell.available %}<div class="race-distance-line">
+                            <span class="race-distance-label">{{ distance_cell.distance.display_category_distance }}</span>
                             <label class="race-check" title="Coach selected">
                               <input type="checkbox"
                                      class="race-select-counted"
@@ -166,7 +166,7 @@
                                      value="{{ distance_cell.distance.id }}"
                                      {% if distance_cell.target_selected %}checked{% endif %}>
                             </label>
-                          </div>
+                          </div>{% endif %}
                         {% empty %}
                           <span class="text-muted small">No distances yet.</span>
                         {% endfor %}
@@ -179,7 +179,7 @@
                           <tr>
                             <th class="race-sticky-col">Athlete</th>
                             {% for distance in row.distances %}
-                              <th class="text-center race-athlete-header">{{ distance.display_distance }}</th>
+                              <th class="text-center race-athlete-header">{{ distance.display_category_distance }}</th>
                             {% endfor %}
                           </tr>
                         </thead>
@@ -189,8 +189,8 @@
                               <td class="race-sticky-col"><strong>{{ cell.athlete.name }}</strong></td>
                               {% for distance_cell in cell.distance_cells %}
                                 <td class="race-athlete-cell" data-max="3" data-race-id="{{ row.race.id }}">
-                                  <div class="race-distance-line">
-                                    <span class="race-distance-label d-none">{{ distance_cell.distance.display_distance }}</span>
+                                  {% if distance_cell.available %}<div class="race-distance-line">
+                                    <span class="race-distance-label d-none">{{ distance_cell.distance.display_category_distance }}</span>
                                     <label class="race-check" title="Coach selected">
                                      <input type="checkbox"
                                              class="race-select-counted"
@@ -207,7 +207,7 @@
                                              value="{{ distance_cell.distance.id }}"
                                              {% if distance_cell.target_selected %}checked{% endif %}>
                                     </label>
-                                  </div>
+                                  </div>{% else %}<span class="text-muted" aria-label="Unavailable">—</span>{% endif %}
                                 </td>
                               {% endfor %}
                             </tr>
@@ -239,8 +239,8 @@
                   {% for cell in row.cells %}
                     <div class="race-athlete-cell" data-max="3" data-race-id="{{ row.race.id }}">
                       {% for distance_cell in cell.distance_cells %}
-                        <div class="race-distance-line">
-                          <span class="race-distance-label">{{ distance_cell.distance.display_distance }}</span>
+                        {% if distance_cell.available %}<div class="race-distance-line">
+                          <span class="race-distance-label">{{ distance_cell.distance.display_category_distance }}</span>
                           <label class="race-check" title="Coach selected">
                             <input type="checkbox"
                                    class="race-select-counted"
@@ -257,7 +257,7 @@
                                    value="{{ distance_cell.distance.id }}"
                                    {% if distance_cell.target_selected %}checked{% endif %}>
                           </label>
-                        </div>
+                        </div>{% endif %}
                       {% empty %}
                         <span class="text-muted small">No distances yet.</span>
                       {% endfor %}
@@ -289,8 +289,8 @@
                       <td class="race-athlete-cell" data-max="3" data-race-id="{{ row.race.id }}">
                         {% if cell.distance_cells %}
                           {% for distance_cell in cell.distance_cells %}
-                            <div class="race-distance-line">
-                              <span class="race-distance-label">{{ distance_cell.distance.display_distance }}</span>
+                            {% if distance_cell.available %}<div class="race-distance-line">
+                              <span class="race-distance-label">{{ distance_cell.distance.display_category_distance }}</span>
                               <label class="race-check" title="Coach selected">
                                 <input type="checkbox"
                                        class="race-select-counted"
@@ -307,7 +307,7 @@
                                        value="{{ distance_cell.distance.id }}"
                                        {% if distance_cell.target_selected %}checked{% endif %}>
                               </label>
-                            </div>
+                            </div>{% endif %}
                           {% endfor %}
                         {% else %}
                           <span class="text-muted small">—</span>

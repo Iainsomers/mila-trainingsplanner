@@ -9993,6 +9993,8 @@ def race_calendar_view(request):
             attend = (race.id, athlete.id) in attending
             participating = attend
             for distance in distances:
+                if not distance.allows_athlete(athlete):
+                    continue
                 entry = entry_map.get((distance.id, athlete.id))
                 participating = participating or bool(
                     entry and (entry.coach_selected or entry.athlete_selected or entry.target_selected)
@@ -10025,6 +10027,8 @@ def race_calendar_view(request):
         )
         distance_rows = []
         for distance in distances:
+            if is_athlete_user and not distance.allows_athlete(current_athlete):
+                continue
             scoped_entry = None
             if is_athlete_user:
                 scoped_entry = entry_map.get((distance.id, current_athlete.id))
@@ -10041,7 +10045,7 @@ def race_calendar_view(request):
             })
         race_rows.append({
             "race": race,
-            "distances": distances,
+            "distances": [distance for distance in distances if not is_athlete_user or distance.allows_athlete(current_athlete)],
             "distance_rows": distance_rows,
             "attendance_only_count": attendance_only_count,
             "participant_count": scoped_participant_count,
@@ -10146,6 +10150,7 @@ def race_calendar_view(request):
         "race_rows_by_id": race_rows_by_id,
         "month_rows": month_rows,
         "distance_choices": RaceEventDistance.DISTANCE_CHOICES,
+        "distance_categories": RaceEventDistance.Category.choices,
         "race_type_choices": RaceEvent.RACE_TYPE_CHOICES,
         "race_type_filter": race_type_filter,
         "trainer_plans": trainer_plans,
@@ -10205,32 +10210,69 @@ def race_calendar_delete_view(request, race_id: int):
 
 @login_required
 @require_http_methods(["POST"])
+@transaction.atomic
 def race_calendar_distance_add_view(request, race_id: int):
     current_athlete = _athlete_for_user(request.user)
     is_athlete_user = bool(current_athlete and not request.user.is_staff and not request.user.is_superuser)
     if is_athlete_user:
         race = get_object_or_404(
-            RaceEvent.objects.filter(owner_id=current_athlete.owner_id), id=race_id
+            RaceEvent.objects.select_for_update().filter(owner_id=current_athlete.owner_id), id=race_id
         )
     else:
-        race = get_object_or_404(RaceEvent.objects.filter(owner=_active_coach_user(request)), id=race_id)
+        race = get_object_or_404(RaceEvent.objects.select_for_update().filter(owner=_active_coach_user(request)), id=race_id)
     selected_distances = request.POST.getlist("distances")
-    remove_distance_ids = request.POST.getlist("remove_distances")
+    remove_distance_ids = [value for value in request.POST.getlist("remove_distances") if value.isascii() and value.isdigit()]
     custom_raw = (request.POST.get("custom_distance_m") or "").strip()
     allowed = {value for value, _ in RaceEventDistance.DISTANCE_CHOICES}
+    category = "" if is_athlete_user else request.POST.get("new_category", "")
+    valid_categories = RaceEventDistance.Category.values
+    if category not in valid_categories:
+        return HttpResponse("Invalid distance category.", status=400)
+    if not is_athlete_user:
+        edits = []
+        reserved_categories = set()
+        for distance in race.distances.all():
+            new_category = request.POST.get(f"category_{distance.pk}", distance.category)
+            if new_category == distance.category or str(distance.pk) in remove_distance_ids:
+                continue
+            if new_category not in valid_categories:
+                return HttpResponse("Invalid distance category.", status=400)
+            key = (distance.distance, distance.custom_distance_m, new_category)
+            if key in reserved_categories:
+                return HttpResponse("This distance already exists for that category.", status=400)
+            if race.distances.filter(distance=distance.distance, custom_distance_m=distance.custom_distance_m,
+                                     category=new_category).exclude(pk__in=[distance.pk, *remove_distance_ids]).exists():
+                return HttpResponse("This distance already exists for that category.", status=400)
+            if new_category and RaceEntry.objects.filter(race_distance=distance).filter(
+                Q(coach_selected=True) | Q(athlete_selected=True) | Q(target_selected=True)
+            ).exclude(athlete__gender=new_category).exists():
+                return HttpResponse("Clear incompatible athlete selections before restricting this distance.", status=400)
+            edits.append((distance, new_category))
+            reserved_categories.add(key)
 
     if remove_distance_ids and not is_athlete_user:
         RaceEventDistance.objects.filter(race=race, id__in=remove_distance_ids).delete()
+    if not is_athlete_user:
+        for distance, new_category in edits:
+            distance.category = new_category
+            distance.save(update_fields=["category", "updated_at"])
 
     for distance in selected_distances:
         distance = (distance or "").strip()
         if not distance or distance == "custom" or distance not in allowed:
             continue
+        if is_athlete_user:
+            same_distance = Q(distance=distance)
+            if distance.isdecimal():
+                same_distance |= Q(custom_distance_m=int(distance))
+            if race.distances.filter(same_distance).exclude(category="").exists():
+                continue
 
         RaceEventDistance.objects.get_or_create(
             race=race,
             distance=distance,
             custom_distance_m=None,
+            category=category,
         )
 
     if custom_raw:
@@ -10239,11 +10281,16 @@ def race_calendar_distance_add_view(request, race_id: int):
         except ValueError:
             custom_distance_m = None
 
-        if custom_distance_m and custom_distance_m > 0:
+        if custom_distance_m and custom_distance_m > 0 and not (
+            is_athlete_user and race.distances.filter(
+                Q(custom_distance_m=custom_distance_m) | Q(distance=str(custom_distance_m))
+            ).exclude(category="").exists()
+        ):
             RaceEventDistance.objects.get_or_create(
                 race=race,
                 distance="custom",
                 custom_distance_m=custom_distance_m,
+                category=category,
             )
 
     view_mode = (request.POST.get("view") or request.GET.get("view") or "list").strip().lower()
@@ -10301,6 +10348,8 @@ def race_calendar_entries_save_view(request, race_id: int):
         for athlete in athletes:
             states = []
             for distance in distances:
+                if not distance.allows_athlete(athlete):
+                    continue
                 entry = RaceEntry.objects.filter(race_distance=distance, athlete=athlete).first()
                 coach_selected = bool(entry and entry.coach_selected)
                 athlete_selected = bool(entry and entry.athlete_selected)
@@ -10495,7 +10544,7 @@ def race_select_view(request):
             for athlete in athletes:
                 for race in races:
                     distances = distances_by_race_id.get(race.id, [])
-                    allowed_distance_ids = {str(distance.id) for distance in distances}
+                    allowed_distance_ids = {str(distance.id) for distance in distances if distance.allows_athlete(athlete)}
                     coach_selected_ids = {
                         value for value in request.POST.getlist(f"coach_distances_{race.id}_{athlete.id}")
                         if value in allowed_distance_ids
@@ -10507,6 +10556,8 @@ def race_select_view(request):
                     posted_selected_id_set = set(list(coach_selected_ids | target_selected_ids)[:3])
 
                     for distance in distances:
+                        if not distance.allows_athlete(athlete):
+                            continue
                         distance_id = str(distance.id)
                         existing_entry = existing_entries.get((distance.id, athlete.id))
 
@@ -10577,6 +10628,7 @@ def race_select_view(request):
                 entry = entries.get((distance.id, athlete.id))
                 distance_cells.append({
                     "distance": distance,
+                    "available": distance.allows_athlete(athlete),
                     "coach_selected": bool(entry and (entry.coach_selected or getattr(entry, "athlete_selected", False))),
                     "athlete_selected": bool(entry and getattr(entry, "athlete_selected", False)),
                     "target_selected": bool(entry and entry.target_selected),

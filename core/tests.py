@@ -10375,6 +10375,33 @@ class SegmentRepTimeDisplayTests(TestCase):
 
 
 class RaceSelectDisplayTests(TestCase):
+    def test_distance_categories_are_editable_and_enforced_per_athlete(self):
+        coach = get_user_model().objects.create_user(username="race-category-coach", is_staff=True)
+        athlete = Athlete.objects.create(owner=coach, name="Test runner", birth_year=2000, gender="V")
+        race = RaceEvent.objects.create(owner=coach, name="Cross country", date="2026-12-10")
+        original = race.distances.create(distance="custom", custom_distance_m=8500)
+        self.assertEqual(original.category, "")
+        self.client.force_login(coach)
+        response = self.client.post(reverse("race_calendar_distance_add", args=[race.pk]), {
+            f"category_{original.pk}": "M", "custom_distance_m": 8500, "new_category": "V",
+        })
+        self.assertEqual(response.status_code, 302)
+        original.refresh_from_db()
+        women = race.distances.get(category="V")
+        self.assertEqual(original.display_category_distance, "8500m · Men")
+        self.assertEqual(women.display_category_distance, "8500m · Women")
+        page = self.client.get("/race-calendar/?year=2026&show_all=1")
+        self.assertContains(page, f'name="category_{original.pk}"')
+        row = next(row for row in page.context["race_rows"] if row["race"] == race)
+        cells = next(row["distance_entries"] for row in row["athlete_rows"] if row["athlete"] == athlete)
+        self.assertEqual([cell["distance"] for cell in cells], [women])
+        response = self.client.post(reverse("race_calendar_entries_save", args=[race.pk]), {
+            "athletes": [athlete.pk], f"coach_{athlete.pk}_{original.pk}": "1",
+            f"coach_{athlete.pk}_{women.pk}": "1",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(RaceEntry.objects.filter(athlete=athlete).values_list("race_distance_id", flat=True)), [women.pk])
+
     def test_save_distances_keeps_indoor_season_anchor_year(self):
         coach = get_user_model().objects.create_user(username="indoorreturncoach", is_staff=True)
         race = RaceEvent.objects.create(owner=coach, name="January indoor meeting", date="2027-01-16")
