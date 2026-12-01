@@ -36,7 +36,7 @@ class Command(BaseCommand):
         if not options["all_rows"]:
             meetings = meetings[:options["limit"]]
 
-        tiers = {"gold": "race_gold", "silver": "race_silver", "bronze": "race_bronze"}
+        tiers = {"gold": "race_gold", "silver": "race_silver", "bronze": "race_bronze", "other": "race_other"}
         presets = {value for value, _ in RaceEventDistance.DISTANCE_CHOICES if value.isdecimal()}
         events = distances = 0
         with transaction.atomic():
