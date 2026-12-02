@@ -20,8 +20,8 @@
         #slotModal .compact-actions { padding-top: .35rem; }
         @media (max-width: 768px) {
           #slotModal .slot-modal-dialog {
-            width: 100vw;
-            max-width: 100vw;
+            width: 100%;
+            max-width: 100%;
             height: 100dvh;
             margin: 0;
           }
@@ -41,8 +41,12 @@
             padding-left: .75rem;
             padding-right: .75rem;
           }
-          #slotModal .compact-main-grid { grid-template-columns: 1fr; }
-          #slotModal .compact-template-grid { grid-template-columns: 1fr; }
+          #slotModal .compact-main-grid { grid-template-columns: minmax(0, 1fr); }
+          #slotModal .compact-template-grid { grid-template-columns: minmax(0, 1fr); }
+          #slotModal .compact-template-action { grid-template-columns: minmax(0, 1fr) auto; }
+          #slotModal textarea.form-control,
+          #slotModal input.form-control,
+          #slotModal select.form-select { font-size: 16px; }
           #slotModal .compact-field-wide { grid-column: auto; }
           #slotModal .compact-actions {
             position: sticky;
@@ -71,6 +75,11 @@
         #slotModal .strength-photo-upload { font-size:.75rem; padding:.1rem .4rem; }
         #slotModal .main-field-heading { display:flex; align-items:center; gap:.4rem; padding-right:100px; min-height:26px; margin-bottom:.2rem; }
         #slotModal .main-field-heading .btn { font-size:.75rem; padding:.1rem .4rem; white-space:nowrap; }
+        @media (max-width: 768px) {
+          #slotModal .modal-content { max-height: 100dvh; }
+          #slotModal .slot-main-actions .compact-actions { flex-wrap: wrap; }
+          #slotModal .slot-training-form > .compact-template-box { max-height: 30dvh; overflow-y: auto; }
+        }
         @media(max-width:575.98px) { #slotModal .strength-field-heading .text-muted { display:none; } }
       </style>
 
