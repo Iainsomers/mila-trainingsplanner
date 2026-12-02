@@ -10751,7 +10751,7 @@ def settings_view(request):
         return HttpResponse("Forbidden", status=403)
 
     if request.method == "POST" and request.POST.get("action") == "save_mobile_layout":
-        layout = request.POST.get("individual_plans_mobile_layout")
+        layout = request.POST.get("individual_plans_mobile_layout", "week_grid")
         if layout not in {"week_grid", "day_cards"}:
             return HttpResponse("Invalid mobile layout.", status=400)
         CoachSettings.objects.update_or_create(
