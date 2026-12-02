@@ -26,11 +26,11 @@ class SegmentOrderTests(TestCase):
         query = {"athletes": self.athlete.pk, "start": self.day.isoformat()}
         self.assertNotContains(self.client.get("/flex-planner/", query), "data-flex-mobile-planner")
         self.assertContains(self.client.get("/settings/"), 'value="week_grid" selected')
-        self.assertEqual(self.client.post("/settings/", {"individual_plans_mobile_layout": "day_cards"}).status_code, 302)
+        self.assertEqual(self.client.post("/settings/", {"action": "save_mobile_layout", "individual_plans_mobile_layout": "day_cards"}).status_code, 302)
         planner = self.client.get("/flex-planner/", query)
         self.assertContains(planner, "data-flex-mobile-planner")
         self.assertContains(planner, 'class="flex-table"')
-        self.assertEqual(self.client.post("/settings/", {"individual_plans_mobile_layout": "week_grid"}).status_code, 302)
+        self.assertEqual(self.client.post("/settings/", {"action": "save_mobile_layout", "individual_plans_mobile_layout": "week_grid"}).status_code, 302)
         self.assertNotContains(self.client.get("/flex-planner/", query), "data-flex-mobile-planner")
 
     def test_default_order_in_form_and_existing_display_without_metadata(self):
@@ -170,6 +170,23 @@ class SegmentOrderTests(TestCase):
         self.assertEqual(response.status_code,403)
         slot.refresh_from_db()
         self.assertEqual(slot.segment_order,[])
+
+    def test_view_only_coach_can_save_own_mobile_layout(self):
+        from core.models import CoachSettings
+
+        viewer = get_user_model().objects.create_user(username="layout-viewer", is_staff=True)
+        CoachAccess.objects.create(owner=self.coach, grantee=viewer, can_edit=False)
+        self.client.force_login(viewer)
+        session = self.client.session
+        session["active_coach_owner_id"] = self.coach.id
+        session.save()
+        response = self.client.post("/settings/", {
+            "action": "save_mobile_layout", "individual_plans_mobile_layout": "day_cards",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(CoachSettings.objects.get(user=viewer).individual_plans_day_cards)
+        self.assertFalse(CoachSettings.objects.filter(user=self.coach, individual_plans_day_cards=True).exists())
+        self.assertContains(self.client.get("/settings/"), 'value="day_cards" selected')
 
     def test_week_copy_paste_retains_order_in_trainer_planner(self):
         self.client.post(self.url(),{**self.data,'segment_order':','.join(self.custom)})

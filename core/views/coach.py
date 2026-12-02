@@ -10750,6 +10750,15 @@ def settings_view(request):
     ):
         return HttpResponse("Forbidden", status=403)
 
+    if request.method == "POST" and request.POST.get("action") == "save_mobile_layout":
+        layout = request.POST.get("individual_plans_mobile_layout")
+        if layout not in {"week_grid", "day_cards"}:
+            return HttpResponse("Invalid mobile layout.", status=400)
+        CoachSettings.objects.update_or_create(
+            user=request.user, defaults={"individual_plans_day_cards": layout == "day_cards"},
+        )
+        return redirect("settings")
+
     # Settings follow the currently selected coach view, just like planning data.
     # This matters for an admin who is working in another coach's account.
     settings_owner = _active_coach_user(request)
@@ -10770,8 +10779,6 @@ def settings_view(request):
         coach_settings.focus_points_enabled = (request.POST.get("focus_points_enabled") == "on")
         coach_settings.live_sharing_training_schedules = (request.POST.get("live_sharing_training_schedules") == "on")
         coach_settings.see_session_km = (request.POST.get("see_session_km") == "on")
-        if request.POST.get("individual_plans_mobile_layout") in {"week_grid", "day_cards"}:
-            coach_settings.individual_plans_day_cards = request.POST["individual_plans_mobile_layout"] == "day_cards"
         pause_mode = request.POST.get("pause_mode")
         if pause_mode in dict(CoachSettings.PAUSE_MODE_CHOICES):
             coach_settings.pause_mode = pause_mode
@@ -10790,7 +10797,6 @@ def settings_view(request):
             "focus_points_enabled",
             "live_sharing_training_schedules",
             "see_session_km",
-            "individual_plans_day_cards",
             "pause_mode",
             "updated_at",
         ])
@@ -10838,7 +10844,9 @@ def settings_view(request):
         "focus_points_enabled": coach_settings.focus_points_enabled,
         "live_sharing_training_schedules": coach_settings.live_sharing_training_schedules,
         "see_session_km": coach_settings.see_session_km,
-        "individual_plans_day_cards": coach_settings.individual_plans_day_cards,
+        "individual_plans_day_cards": CoachSettings.objects.filter(
+            user=request.user, individual_plans_day_cards=True,
+        ).exists(),
         "pause_mode": coach_settings.pause_mode,
         "pause_mode_choices": CoachSettings.PAUSE_MODE_CHOICES,
         "can_edit_settings": can_edit_settings,
