@@ -1683,6 +1683,11 @@ def flex_planner_view(request):
             "max_weeks": max(week_options),
             "show_session_km": coach_settings.see_session_km,
             "pause_mode": coach_settings.pause_mode,
+            "individual_plans_day_cards": (coach_settings.individual_plans_day_cards
+                if coach_settings.user_id == request.user.id else CoachSettings.objects.filter(
+                    user=request.user, individual_plans_day_cards=True,
+                ).exists()),
+            "today": today,
         },
     )
 

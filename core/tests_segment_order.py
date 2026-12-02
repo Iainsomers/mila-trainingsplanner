@@ -22,6 +22,17 @@ class SegmentOrderTests(TestCase):
     def url(self,index=1):
         return f'/slot-modal/{self.day.year}/{self.day.month}/{self.day.day}/{index}/'
 
+    def test_mobile_individual_plans_layout_is_opt_in(self):
+        query = {"athletes": self.athlete.pk, "start": self.day.isoformat()}
+        self.assertNotContains(self.client.get("/flex-planner/", query), "data-flex-mobile-planner")
+        self.assertContains(self.client.get("/settings/"), 'value="week_grid" selected')
+        self.assertEqual(self.client.post("/settings/", {"individual_plans_mobile_layout": "day_cards"}).status_code, 302)
+        planner = self.client.get("/flex-planner/", query)
+        self.assertContains(planner, "data-flex-mobile-planner")
+        self.assertContains(planner, 'class="flex-table"')
+        self.assertEqual(self.client.post("/settings/", {"individual_plans_mobile_layout": "week_grid"}).status_code, 302)
+        self.assertNotContains(self.client.get("/flex-planner/", query), "data-flex-mobile-planner")
+
     def test_default_order_in_form_and_existing_display_without_metadata(self):
         response=self.client.get(self.url(),{'plan':self.plan.id})
         self.assertEqual(response.context['segment_order_value'],','.join(DEFAULT_SEGMENT_ORDER))

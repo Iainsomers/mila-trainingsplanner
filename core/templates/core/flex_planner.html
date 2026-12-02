@@ -1062,8 +1062,9 @@
         .catch(() => alert("Paste week failed."));
     }
 
-    function initFlexReportAndDeleteButtons() {
-      document.querySelectorAll("[data-flex-report-btn]").forEach((btn) => {
+    function initFlexReportAndDeleteButtons(root = document) {
+      root.querySelectorAll("[data-flex-report-btn]:not([data-flex-report-bound])").forEach((btn) => {
+        btn.dataset.flexReportBound = "1";
         btn.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -1092,7 +1093,8 @@
         });
       });
 
-      document.querySelectorAll("[data-flex-delete-btn]").forEach((btn) => {
+      root.querySelectorAll("[data-flex-delete-btn]:not([data-flex-delete-bound])").forEach((btn) => {
+        btn.dataset.flexDeleteBound = "1";
         btn.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -1317,6 +1319,10 @@
   </div>
 </div>
 
+{% if individual_plans_day_cards %}
+  <details class="flex-mobile-filters" open>
+    <summary class="mb-2">Filters <span class="text-secondary">· {{ selected_athletes|length }} selected</span></summary>
+{% endif %}
 <form method="get" class="mb-3" onsubmit="return limitAthleteSelection({{ max_athletes }});">
   <div class="flex-toolbar">
     <div>
@@ -1373,8 +1379,24 @@
     {% endfor %}
   </div>
 </form>
+{% if individual_plans_day_cards %}</details>{% endif %}
 
 {% if selected_athletes %}
+  {% if individual_plans_day_cards %}
+    <div class="flex-mobile-planner" data-flex-mobile-planner data-today="{{ today|date:'Y-m-d' }}">
+      <nav class="flex-mobile-week-bar" aria-label="Week">
+        <a href="{{ prev_url }}" class="btn btn-sm btn-outline-secondary" aria-label="Previous week">‹</a>
+        <strong data-flex-mobile-week-label></strong>
+        <a href="{{ next_url }}" class="btn btn-sm btn-outline-secondary" aria-label="Next week">›</a>
+      </nav>
+      <div class="btn-group btn-group-sm my-2" role="group" aria-label="Calendar view">
+        <button type="button" class="btn btn-outline-primary" data-flex-mobile-mode="day">Day</button>
+        <button type="button" class="btn btn-outline-primary" data-flex-mobile-mode="week">Week</button>
+      </div>
+      <div class="flex-mobile-days mb-2" aria-label="Days in the week"></div>
+      <div data-flex-mobile-cards></div>
+    </div>
+  {% endif %}
   {% for week in week_rows %}
     <section class="flex-week {% if week.is_current_week %}flex-week-current{% endif %}">
       <div class="flex-week-title">
@@ -1395,7 +1417,7 @@
               <th class="flex-total-col">Total</th>
               <th class="flex-slot-label">Slot</th>
               {% for day in week.days %}
-                <th class="flex-day-head">
+                <th class="flex-day-head" data-flex-day="{{ day|date:'Y-m-d' }}" data-flex-day-label="{{ day|date:'D d-m' }}">
                   {{ day|date:"D" }}<br>
                   <span class="text-secondary">{{ day|date:"d-m" }}</span>
                 </th>
@@ -1647,6 +1669,9 @@
   {% endfor %}
 {% else %}
   <div class="alert alert-info">Select one or more athletes.</div>
+{% endif %}
+{% if individual_plans_day_cards %}
+  {% include "core/partials/flex_mobile_planner.html" %}
 {% endif %}
 
 <div class="modal fade" id="flexReportModal" tabindex="-1" aria-hidden="true">

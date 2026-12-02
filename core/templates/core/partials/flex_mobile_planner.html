@@ -1,0 +1,130 @@
+<style>
+  .flex-mobile-planner, .flex-mobile-filters > summary { display: none; }
+  @media (max-width: 767.98px) {
+    .flex-mobile-filters > summary { display: list-item; cursor: pointer; font-weight: 600; }
+    .flex-mobile-filters .flex-toolbar > div:last-child { display: none; }
+    .flex-mobile-filters .flex-athlete-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .flex-mobile-ready .flex-mobile-planner { display: block; }
+    .flex-mobile-ready .flex-week { display: none; }
+    .flex-mobile-week-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .flex-mobile-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; }
+    .flex-mobile-days[hidden] { display: none; }
+    .flex-mobile-days button { padding: .3rem .1rem; font-size: .72rem; white-space: normal; }
+    .flex-mobile-athlete-card { border: 1px solid #d5dee7; border-radius: .5rem; padding: .55rem; margin-bottom: .6rem; }
+    .flex-mobile-slot { border: 1px solid #e0e6ec; border-radius: .35rem; padding: .35rem; min-width: 0; }
+    .flex-mobile-slot + .flex-mobile-slot { margin-top: .35rem; }
+    .flex-mobile-slot .flex-day-cell { min-width: 0; }
+    .flex-mobile-slot .flex-cell { min-height: 2rem; }
+    .flex-mobile-week-day { width: 100%; text-align: left; white-space: normal; }
+    .flex-mobile-week-day [data-flex-segment] { overflow-wrap: anywhere; }
+  }
+</style>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const filters = document.querySelector(".flex-mobile-filters");
+    const planner = document.querySelector("[data-flex-mobile-planner]");
+    const media = window.matchMedia("(max-width: 767.98px)");
+    const week = document.querySelector(".flex-week");
+    if (!planner || !week) {
+      return;
+    }
+
+    const days = Array.from(week.querySelectorAll("[data-flex-day]"));
+    if (!days.length) return;
+    const tabs = planner.querySelector(".flex-mobile-days");
+    const cards = planner.querySelector("[data-flex-mobile-cards]");
+    const viewButtons = Array.from(planner.querySelectorAll("[data-flex-mobile-mode]"));
+    const weekLabel = week.querySelector(".flex-week-title h5").textContent.trim().replace(/\s+/g, " ").replace("t/m", "–");
+    planner.querySelector("[data-flex-mobile-week-label]").textContent = weekLabel;
+    const rows = Array.from(week.querySelectorAll(".flex-athlete-row-start")).map(row => ({
+      name: row.querySelector(".flex-athlete-name-row > span").textContent,
+      totals: row.querySelector("[data-flex-total-cell]"),
+      am: row.querySelectorAll(".flex-day-cell"),
+      pm: row.nextElementSibling.querySelectorAll(".flex-day-cell"),
+    }));
+    const stateKey = "mila-individual-plans-mobile-" + days[0].dataset.flexDay;
+    let stored = {};
+    try { stored = JSON.parse(sessionStorage.getItem(stateKey) || "{}"); } catch (_) {}
+    let selectedDay = Math.max(0, days.findIndex(day => day.dataset.flexDay === (stored.day || planner.dataset.today)));
+    let mode = stored.mode === "week" ? "week" : "day";
+    const create = (tag, className, value) => {
+      const element = document.createElement(tag);
+      element.className = className;
+      if (value) element.textContent = value;
+      return element;
+    };
+
+    function render() {
+      try { sessionStorage.setItem(stateKey, JSON.stringify({day: days[selectedDay].dataset.flexDay, mode})); } catch (_) {}
+      tabs.hidden = mode === "week";
+      viewButtons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.flexMobileMode === mode)));
+      Array.from(tabs.children).forEach((button, index) => {
+        button.classList.toggle("active", index === selectedDay);
+        button.setAttribute("aria-pressed", String(index === selectedDay));
+      });
+      cards.replaceChildren();
+      for (const row of rows) {
+        const card = create("article", "flex-mobile-athlete-card");
+        card.append(create("h6", "mb-2", row.name));
+        if (mode === "week") {
+          card.append(row.totals.firstElementChild.cloneNode(true));
+          days.forEach((day, index) => {
+            const summaries = [row.am[index], row.pm[index]].map((cell, slot) => {
+              const label = slot === 0 ? "AM" : "PM";
+              const km = cell.querySelector(".flex-session-km-label")?.textContent.trim();
+              const hasTraining = Boolean(cell.querySelector("[data-flex-segment]"));
+              return label + " " + (km || (hasTraining ? "Training" : "—"));
+            });
+            const button = create("button", "btn btn-sm btn-outline-secondary flex-mobile-week-day mt-1",
+              day.dataset.flexDayLabel + " · " + summaries.join(" · "));
+            button.type = "button";
+            button.addEventListener("click", () => {
+              selectedDay = index;
+              mode = "day";
+              render();
+              tabs.children[index].focus();
+            });
+            card.append(button);
+          });
+        } else {
+          [row.am[selectedDay], row.pm[selectedDay]].forEach((cell, index) => {
+            const slot = create("div", "flex-mobile-slot");
+            slot.append(create("strong", "small", index === 0 ? "AM" : "PM"));
+            const content = create("div", "flex-day-cell");
+            for (const child of cell.children) content.append(child.cloneNode(true));
+            content.querySelectorAll("[data-flex-copy-bound], [data-flex-paste-bound], [data-flex-report-bound], [data-flex-delete-bound]").forEach(button => {
+              for (const key of ["flexCopyBound", "flexPasteBound", "flexReportBound", "flexDeleteBound"]) delete button.dataset[key];
+            });
+            const link = content.querySelector(".flex-cell");
+            link.removeAttribute("draggable");
+            if (!link.querySelector("[data-flex-segment]")) link.append(create("span", "small text-secondary", "Plan training"));
+            slot.append(content);
+            card.append(slot);
+          });
+        }
+        cards.append(card);
+      }
+      initFlexReportAndDeleteButtons(cards);
+      initFlexCopyPasteButtons();
+      applyFlexProgressivePillColors();
+    }
+    days.forEach((day, index) => {
+      const button = create("button", "btn btn-sm btn-outline-secondary", day.dataset.flexDayLabel);
+      button.type = "button";
+      button.addEventListener("click", () => { selectedDay = index; render(); });
+      tabs.append(button);
+    });
+    viewButtons.forEach(button => button.addEventListener("click", () => {
+      mode = button.dataset.flexMobileMode;
+      render();
+    }));
+    function syncLayout() {
+      filters.open = !media.matches;
+      document.body.classList.toggle("flex-mobile-ready", media.matches);
+      if (media.matches) render();
+      else cards.replaceChildren();
+    }
+    media.addEventListener("change", syncLayout);
+    syncLayout();
+  });
+</script>
