@@ -542,3 +542,5 @@ De klokpopup toont Counted zone bij de gemeten herhalingen van Model E en F. Als
 Naast Recovery laps staat Zone determination. De schakelaar begint per geopende Model F-opname op Speed. Wisselen naar HR vereist een nieuwe controle van de koppeling voordat opslaan weer mogelijk is.
 
 Model F kan bij openen een bewerkbaar Model E-voorstel tonen met bronrondes. Handmatige invoer krijgt voorrang op een laat antwoord. Meer dan drie Main-blokken verschijnen als melding bij de opname.
+
+Een gecontroleerd Alternative-voorstel in Model F toont een afzonderlijk previewblok per opgeslagen segment, met de bijbehorende bronrondes. Dit geldt ook voor tweede en volgende opnames van dezelfde dag.

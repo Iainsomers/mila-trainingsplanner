@@ -43,11 +43,35 @@
         var box = element("div",host); box.style.cssText="border:1px solid #ddd;padding:10px;margin-bottom:12px;border-radius:6px";
         element("strong",box,session.start);
         if(part.f_is_alternative){
-          var preview=element("p",box,part.alternative_label||"Alternative");
+          element("p",box,part.alternative_label||"Alternative");
+          var preview=element("div",box);
+          preview.className="d-flex flex-wrap gap-2 mb-2";
           var notice=element("p",box,session.f_ai_allowed?"":"AI permission is required for a checked Alternative proposal.");
           notice.setAttribute("role","status");
           var actions=element("div",box);actions.className="d-flex flex-wrap gap-2 mb-2";
           var checkedAlternative=null, alternativeBusy=false;
+          function showAlternativeBlocks(loads){
+            preview.replaceChildren();
+            var main=0;
+            loads.forEach(function(load){
+              var laps=load.alt_laps||[];
+              var role=laps[0]?.role;
+              var uniform=laps.length && laps.every(lap=>lap.role===role);
+              var label=uniform && (role==="Warm-up" || role==="Warmup")?"WU":
+                uniform && role==="Cooldown"?"CD":uniform && role==="Recovery"?"Recovery":"Main "+(++main);
+              var color=label==="WU"?"#1976d2":label==="CD"?"#228348":label==="Recovery"?"#687078":"#cf3030";
+              var block=element("div",preview);
+              block.className="border rounded p-2 flex-fill";
+              block.style.borderTop="4px solid "+color;
+              element("strong",block,label);
+              element("div",block,load.alt_text);
+              var sourceLaps=[...new Set(laps.map(lap=>lap.lap).filter(Number.isInteger))];
+              if(sourceLaps.length){
+                var source=element("div",block,"Source laps: "+sourceLaps.join(", "));
+                source.className="text-muted small";
+              }
+            });
+          }
           function getAlternative(action){
             if(alternativeBusy) return;
             alternativeBusy=true;retry.disabled=true;
@@ -59,7 +83,7 @@
                 if(!current(box)) return;
                 if(result.ok){
                   checkedAlternative=result;
-                  preview.textContent=result.fields.alt;
+                  showAlternativeBlocks(result.watch_loads);
                   notice.textContent="Checked Alternative preview";
                   useButtons.forEach(function(button){button.disabled=false;});
                 }else notice.textContent=result.message;
