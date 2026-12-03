@@ -56,11 +56,60 @@
         }); return result;
       });
     }
-    fetch(endpoint, {credentials:"same-origin"}).then(function(r) { return r.json(); }).then(function(data) {
+    function render(data, original) {
       if (sequence !== watchPreviewSequence || date !== activeDate || athlete !== activeAthlete || !host.isConnected) return;
       host.textContent = "";
       if (!data.ok) { host.textContent = data.message || "Could not load laps."; return; }
       if (!(data.results || []).length) { host.textContent = "No recordings for this date."; return; }
+      if(data.combine_token){
+        var back=element("button",host,"Back to sessions");
+        back.type="button";back.className="btn btn-sm btn-outline-secondary mb-2";
+        back.onclick=function(){render(original,original);};
+      }else if(data.results.length>1){
+        var toolbar=element("div",host);
+        toolbar.className="d-flex flex-wrap gap-2 align-items-center mb-2";
+        var choices=data.results.map(function(session,index){
+          var label=element("label",toolbar);
+          label.className="d-inline-flex gap-1 align-items-center";
+          var input=element("input",label);input.type="checkbox";input.className="form-check-input m-0";
+          element("span",label,"Session "+(index+1));
+          input.addEventListener("change",function(){
+            combine.disabled=choices.filter(choice=>choice.input.checked).length<2;
+          });
+          return {input:input,start:session.start};
+        });
+        var combine=element("button",toolbar,"Combine");
+        combine.type="button";combine.className="btn btn-sm btn-outline-primary";combine.disabled=true;
+        var combineStatus=element("div",host);combineStatus.setAttribute("role","status");
+        combine.onclick=function(){
+          var selection=choices.filter(choice=>choice.input.checked).map(choice=>choice.start);
+          if(selection.length<2) return;
+          combine.disabled=true;
+          choices.forEach(choice=>choice.input.disabled=true);
+          combineStatus.textContent="Combining selected sessions...";
+          var payload=new FormData();
+          payload.append("action","combine");payload.append("sessions",JSON.stringify(selection));
+          fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
+            .then(r=>r.json()).then(function(result){
+              if(!current(toolbar)) return;
+              if(result.ok) render(result,original);
+              else combineStatus.textContent=result.message;
+            }).catch(function(){
+              if(current(toolbar)) combineStatus.textContent="Could not combine the selected sessions.";
+            }).finally(function(){
+              if(current(toolbar)){
+                combine.disabled=false;
+                choices.forEach(choice=>choice.input.disabled=false);
+              }
+            });
+        };
+      }
+      function recordingPayload(action,session,partIndex){
+        var payload=new FormData();
+        payload.append("action",action);payload.append("start",session.start);payload.append("part",String(partIndex));
+        if(data.combine_token) payload.append("combine_token",data.combine_token);
+        return payload;
+      }
       var suggestionQueue=Promise.resolve();
       function current(box) {
         return sequence===watchPreviewSequence && date===activeDate && athlete===activeAthlete &&
@@ -69,9 +118,12 @@
       function queueSuggestion(box, run) {
         suggestionQueue=suggestionQueue.then(function(){if(current(box)) return run();});
       }
-      data.results.forEach(function(session) { (session.parts || []).forEach(function(part, partIndex) {
+      data.results.forEach(function(session, sessionIndex) { (session.parts || []).forEach(function(part, partIndex) {
         var box = element("div",host); box.style.cssText="border:1px solid #ddd;padding:10px;margin-bottom:12px;border-radius:6px";
-        element("strong",box,session.start);
+        var sessionLabel="Session "+(sessionIndex+1)+" · "+session.start;
+        if(data.combine_token) sessionLabel="Combined training · Sessions "+session.f_combined_starts.map(
+          start=>original.results.findIndex(source=>source.start===start)+1).join(", ");
+        element("strong",box,sessionLabel);
         if(part.f_is_alternative){
           element("p",box,part.alternative_label||"Alternative");
           var preview=element("div",box);
@@ -114,7 +166,7 @@
           }
           function getAlternative(action){
             if(alternativeBusy) return;
-            var payload=new FormData();
+            var payload=recordingPayload(action,session,partIndex);
             var checking=action==="check_alternative";
             if(checking){
               try{
@@ -126,7 +178,6 @@
             var version=alternativeVersion;
             alternativeBusy=true;retry.disabled=true;check.disabled=true;
             notice.textContent=checking?"Checking recorded laps...":"Getting an Alternative suggestion from Model E...";
-            payload.append("action",action);payload.append("start",session.start);payload.append("part",String(partIndex));
             return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
               .then(function(r){return r.json();}).then(function(result){
                 if(!current(box) || version!==alternativeVersion) return;
@@ -210,7 +261,7 @@
         }
         function submit(action) {
           if(busy)return;
-          var payload=new FormData(),template={},mapping={},recovery;
+          var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery;
           try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(action==="match"?entered[k]||"":sources[k].value);});
             recovery=[].concat.apply([],groups(action==="match"?enteredRecovery:recoveryInput.value));
             payload.append("recovery",JSON.stringify(recovery));
@@ -218,7 +269,6 @@
           invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;
           payload.append("template",JSON.stringify(template));payload.append("mapping",JSON.stringify(mapping));
           payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
-          payload.append("action",action);payload.append("start",session.start);payload.append("part",String(partIndex));
           status.textContent=action==="suggest"?"Getting a suggestion from Model E...":"Matching recorded laps...";
           return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
           .then(function(r){return r.json();}).then(function(result){
@@ -273,6 +323,8 @@
           if(!generation) return submit("suggest");
         });
       });});
-    }).catch(function(){if(sequence===watchPreviewSequence)host.textContent="Could not load recorded laps.";});
+    }
+    fetch(endpoint,{credentials:"same-origin"}).then(r=>r.json()).then(data=>render(data,data))
+      .catch(function(){if(sequence===watchPreviewSequence)host.textContent="Could not load recorded laps.";});
   }
   if(document.getElementById("suggestInputBtnF")) document.getElementById("suggestInputBtnF").addEventListener("click",showGarminF);

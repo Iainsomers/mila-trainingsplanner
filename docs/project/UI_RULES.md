@@ -550,3 +550,5 @@ In Model F zijn de tekst en bronrondes van Alternative-blokken bewerkbaar. Wijzi
 Bij Use AM/PM vraagt Model F om Yes of No als een gecontroleerde zone afwijkt van het Model E-voorstel voor dezelfde opname. Een wijziging in afstand of duur geeft op zichzelf geen waarschuwing. No laat de ingevulde template open. Yes bewaart de gecontroleerde handmatige indeling.
 
 In de klokpopup staat een meegetelde Main-zone rood als die bij opslaan afweek van dezelfde ronde in het gecontroleerde Model E-voorstel. Die markering zit in de gevalideerde rondedata en wordt bij oudere trainingen niet achteraf ingevuld.
+
+Model F nummert de sessies. Selecteer bovenaan twee of meer sessies en kies Combine voor één nieuwe preview. Back to sessions opent de oorspronkelijke opnames opnieuw.

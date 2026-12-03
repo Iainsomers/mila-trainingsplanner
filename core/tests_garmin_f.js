@@ -17,7 +17,7 @@ class Element {
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 async function main(){
   const nodes={}, calls=[], saved=[];
-  let finish, autoSuggest=false, alternative=false;
+  let finish, autoSuggest=false, alternative=false, twoRuns=false;
   const context={activeDate:'2026-11-14',activeAthlete:42,watchPreviewSequence:0,
     document:{getElementById(id){return nodes[id] ||= new Element();},createElement(tag){return new Element(tag);}},
     FormData:class {constructor(){this.data={};}append(k,v){this.data[k]=v;}},
@@ -25,10 +25,11 @@ async function main(){
     useWatchTraining(...args){saved.push(args);},
     fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
       Promise.resolve({json:()=>Promise.resolve({ok:true,results:[
-        {start:'10:00',f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative,watch_loads:[{meters:1000,seconds:241}]}]},
+        {start:'10:00',f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative&&!twoRuns,watch_loads:[{meters:1000,seconds:241}]}]},
         ...(alternative?[{start:'16:00',f_ai_allowed:true,parts:[
           {f_is_alternative:true,f_auto_suggest:true,alternative_label:'Elliptical',alternative_laps:[{seconds:300,end_hr:126}]}
-        ]}]:[])
+        ]}]:[]),
+        ...(twoRuns?[{start:'16:00',f_ai_allowed:true,parts:[{watch_loads:[{meters:400,seconds:100}]}]}]:[])
       ]})});}
   };
   vm.createContext(context);vm.runInContext(source,context);context.showGarminF();await tick();
@@ -110,7 +111,7 @@ async function main(){
   alternative=true;
   delete nodes.suggestInputPlaceholderBody;
   context.showGarminF();await tick();
-  const altBox=nodes.suggestInputPlaceholderBody.children[1];
+  const altBox=nodes.suggestInputPlaceholderBody.children.find(n=>n.children[0]?.textContent==='Session 2 · 16:00');
   const altDom=all(altBox);
   assert.equal(altDom.filter(n=>n.tag==='textarea').length,0);
   assert(altDom.some(n=>n.tag==='td' && n.textContent==='5:00.00'));
@@ -137,6 +138,24 @@ async function main(){
   altTexts[1].value="Elliptical 8'01\" Z3";
   altTexts[1].listeners.input();
   assert.equal(useAlt.disabled,true);
+  alternative=false;twoRuns=true;
+  delete nodes.suggestInputPlaceholderBody;
+  context.showGarminF();await tick();
+  const toolbar=nodes.suggestInputPlaceholderBody.children[0];
+  const combine=all(toolbar).find(n=>n.textContent==='Combine');
+  assert.equal(combine.disabled,true);
+  const checkboxes=all(toolbar).filter(n=>n.type==='checkbox');
+  assert.equal(checkboxes.length,2);
+  checkboxes.forEach(input=>{input.checked=true;input.listeners.change();});
+  assert.equal(combine.disabled,false);
+  combine.onclick();
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.sessions),['10:00','16:00']);
+  finish({ok:true,combine_token:'combined-token',results:[{
+    start:'10:00',f_combined_starts:['10:00','16:00'],f_ai_allowed:true,
+    parts:[{f_auto_suggest:true,watch_loads:[{meters:1000,seconds:241},{meters:400,seconds:100}]}]
+  }]});await tick();
+  assert.equal(calls.at(-1).body.data.combine_token,'combined-token');
+  assert(all(nodes.suggestInputPlaceholderBody).some(n=>n.textContent==='Combined training · Sessions 1, 2'));
   altPreview.find(n=>n.textContent==='Check assigned laps').onclick();
   assert.equal(calls.at(-1).body.data.action,'check_alternative');
   const edits=JSON.parse(calls.at(-1).body.data.blocks);

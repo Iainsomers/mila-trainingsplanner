@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete, GarminEConversation
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, distance_tolerance, find_laps, model_e_suggestion, segment_targets, template_fields
+from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, model_e_suggestion, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import conversation_identity, garmin_type_e_ayc_view, preview_digest
@@ -20,6 +20,13 @@ def alternative_response(request, athlete, fields, loads):
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
         preview_digest(fields, loads)], salt="garmin-f-save")
     return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
+
+
+def session_ai_allowed(athlete, session):
+    if session.get("f_combined_starts"):
+        return ((not session["e_requires_fit"] or fit_ai_allowed(athlete))
+                and (not session["e_requires_push"] or ai_allowed(athlete)))
+    return fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
 
 
 def mark_overwritten_zones(user, athlete, session, part, loads, zone_basis):
@@ -65,16 +72,39 @@ def garmin_type_f_ayc_view(request):
     if response.status_code != 200:
         return response
     data = json.loads(response.content)
+    action = request.POST.get("action")
+    combined_session = None
+    combine_token = request.POST.get("combine_token")
+    if request.method == "POST" and (action == "combine" or combine_token):
+        context = [request.user.pk, athlete.pk, request.GET.get("date")]
+        try:
+            if action == "combine":
+                selection = json.loads(request.POST.get("sessions", "[]"))
+            else:
+                token_context, selection = signing.loads(combine_token, salt="garmin-f-combine", max_age=3600)
+                if token_context != context:
+                    raise signing.BadSignature
+            combined_session = combine_sessions(data.get("results", []), selection)
+        except signing.BadSignature:
+            return JsonResponse({"ok": False, "message": "Open Model F opnieuw om deze sessies te combineren."}, status=400)
+        except json.JSONDecodeError:
+            return JsonResponse({"ok": False, "message": "De sessiekeuze kon niet worden gelezen."}, status=400)
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "message": str(exc)}, status=400)
+        data["results"] = [combined_session]
+        if action == "combine":
+            data["combine_token"] = signing.dumps(
+                [context, combined_session["f_combined_starts"]], salt="garmin-f-combine")
     for session in data.get("results", []):
         for part in session.get("parts", []):
             for load in part.get("watch_loads") or []:
                 load["pace_zone"] = lap_zone_paces(load["meters"], load["seconds"] * 1000, athlete)[0]
                 zone = hr_zone(athlete, load.get("hr_tail"))
                 load["hr_zone"] = f"Z{zone}" if zone else None
-    if request.method == "GET":
+    if request.method == "GET" or action == "combine":
         # Never initialize F from C's inferred training text.
         for session in data.get("results", []):
-            session["f_ai_allowed"] = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
+            session["f_ai_allowed"] = session_ai_allowed(athlete, session)
             for part in session.get("parts", []):
                 part["f_is_alternative"] = bool((part.get("training_fields") or {}).get("alt"))
                 part["f_auto_suggest"] = (
@@ -91,10 +121,9 @@ def garmin_type_f_ayc_view(request):
         part = session["parts"][index]
     except (ValueError, KeyError, IndexError, StopIteration):
         return JsonResponse({"ok": False, "message": "De gekozen opname of het trainingsdeel is niet gevonden. Open de opname opnieuw."}, status=400)
-    action = request.POST.get("action")
     is_alternative = bool((part.get("training_fields") or {}).get("alt"))
     if action == "suggest" or (action == "retry_alternative" and is_alternative):
-        permitted = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
+        permitted = session_ai_allowed(athlete, session)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt."}, status=403)
         laps = part.get("alternative_laps" if is_alternative else "watch_loads") or []
@@ -105,7 +134,7 @@ def garmin_type_f_ayc_view(request):
         suggestion_request.GET["suggestion_session"] = session["start"]
         suggestion_request.GET["consumer"] = "model_f"
         suggestion_request.POST = QueryDict("analyze=1" if action == "retry_alternative" else "analyze=auto")
-        suggestion = garmin_type_e_ayc_view(suggestion_request)
+        suggestion = garmin_type_e_ayc_view(suggestion_request, model_f_session=combined_session)
         if suggestion.status_code == 409:
             return JsonResponse({"ok": False, "message": "Model E is nog bezig. Je kunt de template intussen zelf invullen."}, status=409)
         if suggestion.status_code != 200:
@@ -143,7 +172,7 @@ def garmin_type_f_ayc_view(request):
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
     if action == "match":
-        permitted = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
+        permitted = session_ai_allowed(athlete, session)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt. Je kunt de rondes handmatig koppelen."}, status=403)
         if not isinstance(mapping, dict) or set(mapping) - set(FIELDS) or not isinstance(recovery, list):

@@ -62,7 +62,7 @@ def visible_history(history):
 
 @login_required
 @require_http_methods(["GET","POST"])
-def garmin_type_e_ayc_view(request):
+def garmin_type_e_ayc_view(request, *, model_f_session=None):
     from core.views.coach import _filter_owned, _athlete_for_user, garmin_type_c_ayc_view
     athlete_id = request.GET.get("athlete","")
     if request.user.is_staff or request.user.is_superuser:
@@ -82,10 +82,13 @@ def garmin_type_e_ayc_view(request):
         measured_request.GET[key] = request.GET.get(key,"")
     measured_request.GET["preview"] = "measured"
     measured_request.POST = QueryDict("")
-    response = garmin_type_c_ayc_view(measured_request)
-    if response.status_code != 200:
-        return response
-    data = json.loads(response.content)
+    if model_f_session is None:
+        response = garmin_type_c_ayc_view(measured_request)
+        if response.status_code != 200:
+            return response
+        data = json.loads(response.content)
+    else:
+        data = {"results": [deepcopy(model_f_session)]}
     results = data.get("results",[])
     selection_text = request.POST.get("combine")
     combine_token = request.POST.get("combine_token") or request.GET.get("combine_token")
@@ -171,7 +174,7 @@ def garmin_type_e_ayc_view(request):
     push_permission, fit_permission = ai_allowed(athlete), fit_ai_allowed(athlete)
     for session in results:
         permitted = fit_permission if session.get("is_fit_upload") else push_permission
-        if session.get("e_combine_token"):
+        if session.get("e_combine_token") or model_f_session is not None:
             permitted = ((not session["e_requires_fit"] or fit_permission) and
                          (not session["e_requires_push"] or push_permission))
         for part in session.get("parts",[]):

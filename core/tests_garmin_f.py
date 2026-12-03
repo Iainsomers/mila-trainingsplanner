@@ -112,6 +112,10 @@ class GarminFMappingTests(SimpleTestCase):
             with self.assertRaises(ValueError):
                 template_fields(value)
 
+    def test_combined_mixed_set_accepts_zone_range_after_parentheses(self):
+        reps = targets("2×(3000 m - 2000 m - 1000 m) Z2>Z3")
+        self.assertEqual(reps, [(3000, 0, None), (2000, 0, None), (1000, 0, None)] * 2)
+
 
 class GarminFEndpointTests(TestCase):
     def setUp(self):
@@ -142,6 +146,54 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code,403)
         self.assertEqual(self.client.post(self.url,{}).status_code,403)
         self.assertFalse(Athlete().garmin_model_f_enabled)
+
+    def test_combine_keeps_source_order_and_uses_normal_model_f_workflow(self):
+        first = GarminActivitySummary.objects.get(athlete=self.athlete)
+        first.analysis_data["laps"][0]["elapsed_time"] = 380
+        first.save(update_fields=["analysis_data"])
+        GarminActivitySummary.objects.create(athlete=self.athlete, activity_id="f-second",
+            activity_start=datetime(2026, 11, 14, 11, tzinfo=timezone.utc), activity_date="2026-11-14",
+            distance_m=500, duration_s=230, analysis_data={"laps":[{"distance":500, "elapsed_time":230}]})
+        sessions = self.client.get(self.url).json()["results"]
+        starts = [session["start"] for session in sessions]
+        data = self.client.post(self.url, {"action":"combine", "sessions":json.dumps(starts[::-1])}).json()
+        self.assertTrue(data["ok"], data)
+        combined = data["results"][0]
+        self.assertEqual(combined["f_combined_starts"], sorted(starts))
+        self.assertEqual([lap["meters"] for lap in combined["parts"][0]["watch_loads"]],
+                         [1000, 1000, 100, 1000, 100, 500, 1000, 500])
+        request = {"start":combined["start"], "combine_token":data["combine_token"]}
+        answer = {"reply":"Checked workout", "intent":"update", "zone_basis":"pace", "proposal":{
+            "warmup_laps":[1], "recovery_laps":[3, 5], "cooldown_laps":[7, 8],
+            "reps":[{"laps":[2], "target_meters":1000}, {"laps":[4], "target_meters":1000},
+                    {"laps":[6], "target_meters":500}],
+        }}
+        with patch("core.views.garmin_e.ask_model", return_value=answer) as model:
+            suggestion = self.client.post(self.url, {**request, "action":"suggest"}).json()
+            self.assertEqual(len(model.call_args.args[0]), 8)
+        self.assertTrue(suggestion["ok"], suggestion)
+        self.assertEqual(suggestion["mapping"]["cd"], [[7, 8]])
+        checked = self.client.post(self.url, {**request, "action":"manual",
+            "template":json.dumps(suggestion["template"]), "mapping":json.dumps(suggestion["mapping"]),
+            "recovery":json.dumps(suggestion["recovery"])}).json()
+        self.assertTrue(checked["ok"], checked)
+        self.assertEqual(len(checked["watch_loads"]), 8)
+        self.assertIn("validation", checked)
+        save_url = reverse("slot_modal", args=[2026, 11, 14, 1]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, source="athlete_year"))
+        fields = checked["fields"]
+        response = self.client.post(save_url, {
+            "watch_origin":"watch_f", "watch_validation":checked["validation"],
+            "watch_loads":json.dumps(checked["watch_loads"]),
+            "wu_text":fields["wu"], "core_text":fields["main"], "cd_text":fields["cd"],
+        })
+        self.assertEqual(response.status_code, 200)
+        slot = TrainingSlot.objects.get(athlete=self.athlete, slot_index=1)
+        self.assertEqual(slot.source, "watch_f")
+        self.assertEqual(len(slot.watch_loads), 8)
+        self.assertEqual(self.client.post(self.url, {**request, "action":"suggest",
+            "combine_token":"invalid"}).status_code, 400)
+        self.assertEqual(GarminActivitySummary.objects.filter(athlete=self.athlete).count(), 2)
 
     def test_auto_suggestion_uses_model_e_assignments_and_model_f_validation(self):
         activity = GarminActivitySummary.objects.get(athlete=self.athlete)
