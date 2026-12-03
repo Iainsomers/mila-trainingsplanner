@@ -2622,7 +2622,7 @@
       <h5 id="watchMainRepsTitle" class="mb-0">Measured Main reps</h5>
       <button type="button" id="watchMainRepsClose" class="btn btn-sm btn-outline-secondary" aria-label="Close">×</button>
     </div>
-    <div id="watchMainRepsBody" class="small"></div>
+    <div id="watchMainRepsBody" class="small overflow-auto"></div>
   </div>
 </div>
 
@@ -4245,6 +4245,8 @@
       var header = document.createElement("tr");
       const headers = [hasSplits ? "Lap" : "Rep", "Distance", "Time", "min/km", "Avg HR",
                        useEndHr ? "HR last 10%" : "Last 15s HR"];
+      const showCountedZones = reps.some(rep => rep.counted_zones?.length);
+      if (showCountedZones) headers.push("Counted zone");
       const columns = [["lactate", "Lac"], ["rpe", "RPE"]].filter(([field]) =>
         reps.some(rep => rep.measurements?.[field]));
       headers.push(...columns.map(([, label]) => label));
@@ -4266,8 +4268,13 @@
           Number(rep.average_hr) > 0 ? String(Math.round(Number(rep.average_hr))) : "NA",
           Number(useEndHr ? rep.hr_tail : rep.average_hr_last_15) > 0 ? String(Math.round(Number(useEndHr ? rep.hr_tail : rep.average_hr_last_15))) : "NA"
         ];
+        if (showCountedZones) values.push(rep.counted_zones?.map(zone => "Z" + zone).join(" / ") || "—");
         values.push(...columns.map(([field]) => rep.measurements?.[field] || "—"));
-        values.forEach(function(value) { var td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
+        values.forEach(function(value) {
+          var td = document.createElement("td"); td.textContent = value;
+          if (/^Z[1-7]$/.test(value)) td.className = "session-zone-" + value.toLowerCase();
+          tr.appendChild(td);
+        });
         tbody.appendChild(tr);
       });
       table.appendChild(tbody); body.appendChild(table);

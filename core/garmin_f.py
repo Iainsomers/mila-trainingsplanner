@@ -51,6 +51,19 @@ def targets(text, depth=0):
     return [(meters, seconds, zone)] * count
 
 
+def segment_targets(key, text):
+    if not text:
+        return []
+    if key not in {"wu", "cd"}:
+        return targets(text)
+    if not re.search(r"\bz\s*[1-6]\b", text, re.I):
+        text += " Z1"
+    reps = targets(text)
+    if any(zone != "1" for _, _, zone in reps):
+        raise ValueError("WU en CD tellen als Z1. Vul alleen de afstand of duur in.")
+    return reps
+
+
 def template_fields(value):
     if not isinstance(value, dict) or set(value) != set(FIELDS):
         raise ValueError("Vul de vijf templatevelden in.")
@@ -61,7 +74,7 @@ def template_fields(value):
         result[key] = value[key].strip()
         if result[key]:
             try:
-                targets(result[key])
+                segment_targets(key, result[key])
             except ValueError as exc:
                 raise ValueError(LABELS[key] + ": " + str(exc)) from exc
     if not any(result.values()):
@@ -127,7 +140,7 @@ def checked_mapping(part, template, mapping, recovery):
         seen.update(ids)
     for key in FIELDS:
         groups = mapping.get(key, [])
-        expected = targets(template[key]) if template[key] else []
+        expected = segment_targets(key, template[key])
         if not isinstance(groups, list):
             raise ValueError(f"{LABELS[key]}: de bronrondes zijn niet als groepen aangeleverd.")
         if len(groups) != len(expected):

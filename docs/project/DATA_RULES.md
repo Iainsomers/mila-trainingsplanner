@@ -495,3 +495,5 @@ F verandert nooit de ingevoerde vijf templatevelden via AI. Afstands- en tijdher
 Bij een F-zonebereik zoals Z1>Z2 blijven de afzonderlijke gemeten lapzones behouden; het bereik wordt niet als één uniforme zone geteld. Niet-eindige/ontbrekende meetwaarden worden afgewezen.
 
 Garmin F koppelt resterende rondes automatisch aan herstel zodra alle templategroepen kloppen. Een ronde met tempo- of eindhartslagzone Z3 of hoger wordt geweigerd als herstel, ook bij handmatige invoer. Ontbrekende zones worden niet geschat. Eindhartslag gebruikt het bestaande horlogevenster voor de laatste 10%, met minimaal 15 seconden.
+
+In Model F mogen WU en CD zonder zone worden ingevoerd. Beide tellen als Z1 en behouden de ingevoerde tekst. Bij een afwijkende expliciete zone geeft het veld een foutmelding.

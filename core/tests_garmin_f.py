@@ -183,9 +183,12 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(data["recovery"], [3, 5])
 
     def test_manual_save_clock_diary_and_tamper(self):
+        self.template.update(wu="1000m", cd="1000m")
         data=self.assign().json()
         self.assertTrue(data["ok"],data)
         fields=data["fields"]
+        self.assertEqual((fields["wu"], fields["cd"]), ("1000m", "1000m"))
+        self.assertEqual([lap["zone"] for lap in data["watch_loads"] if lap["f_field"] in {"wu", "cd"}], ["1", "1"])
         url=reverse("slot_modal",args=[2026,11,14,1])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
         payload=dict(watch_origin="watch_f",watch_validation=data["validation"],watch_loads=json.dumps(data["watch_loads"]),
                      wu_text=fields["wu"],core_text=fields["main"],cd_text=fields["cd"])
@@ -206,6 +209,7 @@ class GarminFEndpointTests(TestCase):
         for seg in display_slot.segments.all():
             self.assertTrue(seg.display_text.startswith(seg.text),seg.display_text)
         self.assertEqual([r["measured_seconds"] for r in slot.watch_main_reps],[240,230,100])
+        self.assertEqual([r["counted_zones"] for r in display_slot.watch_main_reps], [["2"], ["2"], ["3"]])
         from core.views.calendar import _watch_segment_loads, _ayc_slot_loads_for_totals
         first=slot.segments.filter(type="CORE").order_by("order").first()
         self.assertEqual([l["seconds"] for l in _watch_segment_loads(first)],[240,230])

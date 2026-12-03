@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_mapping, distance_tolerance, find_laps, targets, template_fields
+from core.garmin_f import FIELDS, SYSTEM, checked_mapping, distance_tolerance, find_laps, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import preview_digest
@@ -89,7 +89,7 @@ def garmin_type_f_ayc_view(request):
             return JsonResponse({"ok": False, "message": "De opname bevat onvolledige rondemetingen."}, status=400)
         if not facts:
             return JsonResponse({"ok": False, "message": "Geen bruikbare hardlooprondes beschikbaar."}, status=400)
-        expected = {key: targets(value) if value else [] for key, value in template.items()}
+        expected = {key: segment_targets(key, value) for key, value in template.items()}
         mapping = find_laps(facts, expected, mapping, set(recovery))
         context = {
             "immutable_template": template,

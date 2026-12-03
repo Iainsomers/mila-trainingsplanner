@@ -1697,7 +1697,7 @@
       <h5 id="flexWatchRepsTitle" class="mb-0">Measured Main reps</h5>
       <button type="button" id="flexWatchRepsClose" class="btn btn-sm btn-outline-secondary" aria-label="Close">×</button>
     </div>
-    <div id="flexWatchRepsBody" class="small"></div>
+    <div id="flexWatchRepsBody" class="small overflow-auto"></div>
   </div>
 </div>
 
@@ -1762,7 +1762,10 @@
       table.className = "table table-sm table-striped mb-0";
       var thead = document.createElement("thead");
       var header = document.createElement("tr");
-      [hasSplits ? "Lap" : "Rep", "Distance", "Time", "min/km", "Avg HR", useEndHr ? "HR last 10%" : "Last 15s HR"].forEach(function(label) {
+      var headers = [hasSplits ? "Lap" : "Rep", "Distance", "Time", "min/km", "Avg HR", useEndHr ? "HR last 10%" : "Last 15s HR"];
+      var showCountedZones = reps.some(rep => rep.counted_zones?.length);
+      if (showCountedZones) headers.push("Counted zone");
+      headers.forEach(function(label) {
         var th = document.createElement("th"); th.scope = "col"; th.textContent = label; header.appendChild(th);
       });
       thead.appendChild(header); table.appendChild(thead);
@@ -1778,7 +1781,12 @@
           Number(rep.average_hr) > 0 ? String(Math.round(Number(rep.average_hr))) : "NA",
           Number(useEndHr ? rep.hr_tail : rep.average_hr_last_15) > 0 ? String(Math.round(Number(useEndHr ? rep.hr_tail : rep.average_hr_last_15))) : "NA"
         ];
-        values.forEach(function(value) { var td = document.createElement("td"); td.textContent = value; tr.appendChild(td); });
+        if (showCountedZones) values.push(rep.counted_zones?.map(zone => "Z" + zone).join(" / ") || "—");
+        values.forEach(function(value) {
+          var td = document.createElement("td"); td.textContent = value;
+          if (/^Z[1-7]$/.test(value)) td.className = "flex-session-zone-z" + value.slice(1);
+          tr.appendChild(td);
+        });
         tbody.appendChild(tr);
       });
       table.appendChild(tbody); body.appendChild(table);

@@ -536,3 +536,5 @@ Bij opnieuw koppelen houdt Garmin F de handmatig ingevulde bron- en herstelronde
 De Garmin F-rondetabel toont Pace Zx, HR last 10% en HR Zx. Zonecellen gebruiken de standaardzonekleuren. Alle tekst- en rondevelden openen zonder voorbeeldtekst.
 
 In de evaluatie staat Model E vóór Model F. De meetpopup van het klokje toont in Diary en Individual Plans de bron van de opgeslagen rondes, ook bij het bekijken van de Plan-versie.
+
+De klokpopup toont Counted zone bij de gemeten herhalingen van Model E en F. Als één herhaling bronrondes uit meerdere zones bevat, toont de rij alle meegetelde zones.
