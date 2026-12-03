@@ -27,9 +27,67 @@
       if (!data.ok) { host.textContent = data.message || "Could not load laps."; return; }
       if (!(data.results || []).length) { host.textContent = "No recordings for this date."; return; }
       var suggestionQueue=Promise.resolve();
+      function current(box) {
+        return sequence===watchPreviewSequence && date===activeDate && athlete===activeAthlete &&
+          box.isConnected && popup.style.display!=="none";
+      }
+      function queueSuggestion(box, run) {
+        suggestionQueue=suggestionQueue.then(function(){if(current(box)) return run();});
+      }
       data.results.forEach(function(session) { (session.parts || []).forEach(function(part, partIndex) {
         var box = element("div",host); box.style.cssText="border:1px solid #ddd;padding:10px;margin-bottom:12px;border-radius:6px";
         element("strong",box,session.start);
+        if(part.f_is_alternative){
+          var preview=element("p",box,part.alternative_label||"Alternative");
+          var notice=element("p",box,session.f_ai_allowed?"":"AI permission is required for a checked Alternative proposal.");
+          notice.setAttribute("role","status");
+          var actions=element("div",box);actions.className="d-flex flex-wrap gap-2 mb-2";
+          var checkedAlternative=null, alternativeBusy=false;
+          function getAlternative(action){
+            if(alternativeBusy) return;
+            alternativeBusy=true;retry.disabled=true;
+            notice.textContent="Getting an Alternative suggestion from Model E...";
+            var payload=new FormData();
+            payload.append("action",action);payload.append("start",session.start);payload.append("part",String(partIndex));
+            return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
+              .then(function(r){return r.json();}).then(function(result){
+                if(!current(box)) return;
+                if(result.ok){
+                  checkedAlternative=result;
+                  preview.textContent=result.fields.alt;
+                  notice.textContent="Checked Alternative preview";
+                  useButtons.forEach(function(button){button.disabled=false;});
+                }else notice.textContent=result.message;
+              }).catch(function(){
+                if(current(box)) notice.textContent="Could not load the Alternative suggestion.";
+              }).finally(function(){alternativeBusy=false;retry.disabled=!session.f_ai_allowed;});
+          }
+          var retry=element("button",actions,"Analyze training");
+          retry.type="button";retry.className="btn btn-sm btn-outline-primary";retry.disabled=!session.f_ai_allowed;
+          retry.onclick=function(){getAlternative("retry_alternative");};
+          var useButtons=[1,2].map(function(slot){
+            var button=element("button",actions,slot===1?"Use AM":"Use PM");
+            button.type="button";button.className="btn btn-sm btn-outline-primary";button.disabled=true;
+            button.onclick=function(){
+              if(current(box) && checkedAlternative && !alternativeBusy)
+                useWatchTraining(checkedAlternative.fields,checkedAlternative.watch_loads,slot,button,"F",false,checkedAlternative.validation);
+            };
+            return button;
+          });
+          var lapScroll=element("div",box);lapScroll.className="table-responsive";
+          var lapTable=element("table",lapScroll);
+          lapTable.className="table table-sm mb-0";
+          var header=element("tr",element("thead",lapTable));
+          ["Lap","Time","Avg HR","HR last 10%"].forEach(function(label){element("th",header,label);});
+          var lapBody=element("tbody",lapTable);
+          (part.alternative_laps||[]).forEach(function(lap,index){
+            var row=element("tr",lapBody);
+            [index+1,formatWatchDuration(lap.seconds),+lap.average_hr>0?Math.round(lap.average_hr):"—",
+              +lap.end_hr>0?Math.round(lap.end_hr):"—"].forEach(function(value){element("td",row,String(value));});
+          });
+          if(part.f_auto_suggest) queueSuggestion(box,function(){return getAlternative("suggest");});
+          return;
+        }
         element("p",box,"Review the Model E suggestion or enter your own training. Empty fields are skipped.");
         var grid = element("div",box); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
         var keys=["wu","main1","main2","main3","cd"], labels=["WU","Main 1","Main 2","Main 3","CD"];
@@ -120,9 +178,8 @@
             if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
         });
-        if(part.f_auto_suggest) suggestionQueue=suggestionQueue.then(function(){
-          if(!generation && sequence===watchPreviewSequence && date===activeDate && athlete===activeAthlete &&
-             box.isConnected && popup.style.display!=="none") return submit("suggest");
+        if(part.f_auto_suggest) queueSuggestion(box,function(){
+          if(!generation) return submit("suggest");
         });
       });});
     }).catch(function(){if(sequence===watchPreviewSequence)host.textContent="Could not load recorded laps.";});

@@ -266,8 +266,16 @@ def garmin_type_e_ayc_view(request):
                     part["e_auto_analyze"] = True
                 continue
             if message is None and state["history"] and (not analyzing or auto_analysis):
-                session["parts"] = [state["part"]]
-                session["parts"][0]["e_history"] = visible_history(state["history"])
+                cached = {**state["part"], "e_history": visible_history(state["history"])}
+                if (request.GET.get("consumer") == "model_f" and is_alternative and cached.get("e_usable")
+                        and not cached.get("watch_loads") and not cached.get("alternative_measured_loads")):
+                    try:
+                        refreshed = checked_proposal(part, state["proposal"], athlete=athlete,
+                                                     zone_basis=state["basis"])
+                        cached["alternative_measured_loads"] = refreshed.get("alternative_measured_loads", [])
+                    except (ValueError, KeyError, TypeError):
+                        pass
+                session["parts"] = [cached]
                 continue
             acquired = GarminEConversation.objects.filter(pk=conversation.pk).filter(
                 Q(busy_until__isnull=True)|Q(busy_until__lt=timezone.now())).update(

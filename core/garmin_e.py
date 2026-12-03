@@ -1262,6 +1262,19 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
     return result
 
 
+def alternative_measured_load(part, entries, text):
+    measured = []
+    for entry in entries:
+        for lap_id in entry["ids"]:
+            raw = part["alternative_laps"][lap_id-1]
+            measured.append(dict(lap=lap_id, seconds=raw["seconds"], zone=entry["zone"],
+                zone_source="user" if entry.get("explicit_zone") else "hr",
+                average_hr=raw.get("average_hr"), end_hr=raw.get("end_hr"),
+                role="Warm-up" if entry["role"] == "Warmup" else entry["role"]))
+    return dict(segment="ALT", meters=0, seconds=sum(lap["seconds"] for lap in measured),
+                alt_text=text, alt_laps=measured)
+
+
 def checked_alternative(part, proposal, *, athlete=None, zone_basis="auto", confirmed_overrun=False):
     """Bind duration-only Alternative proposals, preserving every recorded second."""
     if not isinstance(proposal,dict):
@@ -1370,6 +1383,10 @@ def checked_alternative(part, proposal, *, athlete=None, zone_basis="auto", conf
         entries[0]["target"] = round(entries[0]["seconds"])
     if proposal.get("format") == "compact" or single_work_display:
         result = compact_alternative(part,result,entries,proposal.get("presentation") or {})
+    else:
+        result["alternative_measured_loads"] = [
+            alternative_measured_load(part, [entry], label) for entry, label in zip(entries, texts)
+        ]
     return result
 
 
@@ -1749,16 +1766,7 @@ def compact_alternative(part, result, entries, presentation):
             label = f"{seconds:g}s"
         return label+(" Z"+zone if zone else "")
     def measured_load(start, end, text):
-        measured = []
-        for entry in entries[start:end]:
-            for lap_id in entry["ids"]:
-                raw = part["alternative_laps"][lap_id-1]
-                measured.append(dict(lap=lap_id,seconds=raw["seconds"],zone=entry["zone"],
-                    zone_source="user" if entry.get("explicit_zone") else "hr",
-                    average_hr=raw.get("average_hr"),end_hr=raw.get("end_hr"),
-                    role="Warm-up" if entry["role"] == "Warmup" else entry["role"]))
-        return dict(segment="ALT",meters=0,seconds=sum(lap["seconds"] for lap in measured),
-                    alt_text=text,alt_laps=measured)
+        return alternative_measured_load(part, entries[start:end], text)
 
     # A monotone or otherwise varying Work sequence with equal recoveries is
     # one compact Main block, not a repetition of "Work" and "Recovery".

@@ -10,7 +10,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.garmin_f import template_fields, checked_mapping, find_laps, matches_target, targets
-from core.models import Athlete, GarminActivitySummary, TrainingSlot
+from core.models import Athlete, GarminActivitySummary, GarminEConversation, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
 from core.watch_processing import structured_segment_loads, align_watch_loads
 
@@ -178,6 +178,50 @@ class GarminFEndpointTests(TestCase):
         self.athlete.garmin_ai_consent_at = None
         self.athlete.save(update_fields=["garmin_ai_consent_at"])
         self.assertEqual(self.assign("suggest").status_code, 403)
+
+    def test_alternative_suggestion_saves_measured_laps_as_model_f(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        activity.distance_m = None
+        activity.duration_s = 1080
+        activity.analysis_data = {
+            "activity_metrics": {"sport": "ELLIPTICAL", "average_hr": 120},
+            "laps": [{"elapsed_time": seconds, "avg_heart_rate": hr, "hr_tail": hr}
+                     for seconds, hr in ((300, 105), (480, 150), (300, 110))],
+        }
+        activity.save()
+        self.athlete.zone_hr_bpm = {"1": "130", "2": "145", "3": "160"}
+        self.athlete.save(update_fields=["zone_hr_bpm"])
+        part = self.client.get(self.url).json()["results"][0]["parts"][0]
+        self.assertTrue(part["f_is_alternative"])
+        self.assertTrue(part["f_auto_suggest"])
+        self.assertEqual([lap["seconds"] for lap in part["alternative_laps"]], [300, 480, 300])
+        answer = {"reply": "Checked elliptical workout", "intent": "update", "zone_basis": "hr",
+                  "proposal": {"warmup_laps": [1], "reps": [{"laps": [2], "target_seconds": 480}],
+                               "cooldown_laps": [3]}}
+        with patch("core.views.garmin_e.ask_model", return_value=answer):
+            data = self.assign("suggest").json()
+        self.assertTrue(data["ok"], data)
+        conversation = GarminEConversation.objects.get(athlete=self.athlete)
+        conversation.state["part"].pop("alternative_measured_loads", None)
+        conversation.save(update_fields=["state"])
+        with patch("core.views.garmin_e.ask_model") as model:
+            cached = self.assign("suggest").json()
+        model.assert_not_called()
+        self.assertEqual(cached["watch_loads"], data["watch_loads"])
+        self.assertIn("Elliptical", data["fields"]["alt"])
+        save_url = reverse("slot_modal", args=[2026, 11, 14, 2]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, source="athlete_year"))
+        self.assertEqual(sum(load["seconds"] for load in data["watch_loads"]), 1080)
+        response = self.client.post(save_url, {
+            "alt_text": data["fields"]["alt"], "watch_origin": "watch_f", "watch_fields": "alternative_replace",
+            "watch_validation": data["validation"], "watch_loads": json.dumps(data["watch_loads"]),
+        })
+        self.assertEqual(response.status_code, 200)
+        slot = TrainingSlot.objects.get(athlete=self.athlete, date="2026-11-14", slot_index=2)
+        self.assertEqual(slot.source, "watch_f")
+        laps = [lap for segment in slot.segments.filter(type="ALT").order_by("order")
+                for lap in segment.watch_alternative_data["laps"]]
+        self.assertEqual([lap["seconds"] for lap in laps], [300, 480, 300])
 
     def test_ai_cannot_rewrite_template_and_partial_cannot_save(self):
         with patch("core.views.garmin_f.ask_model",return_value=dict(reply="Done",mapping=self.mapping,recovery=self.recovery,template={"main1":"8000m z6"})):

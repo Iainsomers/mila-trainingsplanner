@@ -12,14 +12,18 @@ class Element {
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 async function main(){
   const nodes={}, calls=[], saved=[];
-  let finish, autoSuggest=false;
+  let finish, autoSuggest=false, alternative=false;
   const context={activeDate:'2026-11-14',activeAthlete:42,watchPreviewSequence:0,
     document:{getElementById(id){return nodes[id] ||= new Element();},createElement(tag){return new Element(tag);}},
     FormData:class {constructor(){this.data={};}append(k,v){this.data[k]=v;}},
     getCookie(){return 'csrf';},
+    formatWatchDuration(seconds){return String(seconds);},
     useWatchTraining(...args){saved.push(args);},
     fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
-      Promise.resolve({json:()=>Promise.resolve({ok:true,results:[{start:'10:00',f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest,watch_loads:[{meters:1000,seconds:241}]}]}]})});}
+      Promise.resolve({json:()=>Promise.resolve({ok:true,results:[{start:'10:00',f_ai_allowed:true,parts:[
+        alternative?{f_is_alternative:true,f_auto_suggest:true,alternative_label:'Elliptical',alternative_laps:[{seconds:300,end_hr:126}]}:
+          {f_auto_suggest:autoSuggest,watch_loads:[{meters:1000,seconds:241}]}
+      ]}]})});}
   };
   vm.createContext(context);vm.runInContext(source,context);context.showGarminF();await tick();
   function all(node){return [node,...node.children.flatMap(all)];}
@@ -65,6 +69,21 @@ async function main(){
   assert.equal(suggestionDom.filter(n=>n.tag==='textarea')[1].value,'1000m z2');
   assert.equal(suggestionDom.filter(n=>n.tag==='input')[1].value,'1');
   assert.equal(suggestionDom.find(n=>n.textContent==='Use AM').disabled,false);
+  alternative=true;
+  delete nodes.suggestInputPlaceholderBody;
+  context.showGarminF();await tick();
+  const altDom=all(nodes.suggestInputPlaceholderBody);
+  assert.equal(altDom.filter(n=>n.tag==='textarea').length,0);
+  assert(altDom.some(n=>n.tag==='td' && n.textContent==='126'));
+  assert.equal(calls.at(-1).body.data.action,'suggest');
+  finish({ok:true,fields:{alt:"Elliptical 5' Z1"},watch_loads:[{segment:'ALT'}],validation:'signed-alt'});
+  await tick();
+  const useAlt=altDom.find(n=>n.textContent==='Use PM');
+  assert.equal(useAlt.disabled,false);
+  useAlt.onclick();
+  assert.equal(saved.at(-1)[0].alt,"Elliptical 5' Z1");
+  assert.equal(saved.at(-1)[2],2);
+  assert.equal(saved.at(-1)[6],'signed-alt');
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

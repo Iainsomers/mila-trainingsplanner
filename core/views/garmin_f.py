@@ -51,9 +51,10 @@ def garmin_type_f_ayc_view(request):
         for session in data.get("results", []):
             session["f_ai_allowed"] = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
             for part in session.get("parts", []):
+                part["f_is_alternative"] = bool((part.get("training_fields") or {}).get("alt"))
                 part["f_auto_suggest"] = (
                     session["f_ai_allowed"] and len(session["parts"]) == 1
-                    and 1 <= len(part.get("watch_loads") or []) <= 200
+                    and 1 <= len(part.get("alternative_laps" if part["f_is_alternative"] else "watch_loads") or []) <= 200
                 )
                 part["training_fields"] = {}
         return JsonResponse(data)
@@ -66,16 +67,19 @@ def garmin_type_f_ayc_view(request):
     except (ValueError, KeyError, IndexError, StopIteration):
         return JsonResponse({"ok": False, "message": "De gekozen opname of het trainingsdeel is niet gevonden. Open de opname opnieuw."}, status=400)
     action = request.POST.get("action")
-    if action == "suggest":
+    is_alternative = bool((part.get("training_fields") or {}).get("alt"))
+    if action == "suggest" or (action == "retry_alternative" and is_alternative):
         permitted = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt."}, status=403)
-        if len(session["parts"]) != 1 or not 1 <= len(part.get("watch_loads") or []) <= 200:
+        laps = part.get("alternative_laps" if is_alternative else "watch_loads") or []
+        if len(session["parts"]) != 1 or not 1 <= len(laps) <= 200:
             return JsonResponse({"ok": False, "message": "Model E kan voor dit trainingsdeel geen voorstel genereren."}, status=400)
         suggestion_request = copy(request)
         suggestion_request.GET = measured.GET.copy()
         suggestion_request.GET["suggestion_session"] = session["start"]
-        suggestion_request.POST = QueryDict("analyze=auto")
+        suggestion_request.GET["consumer"] = "model_f"
+        suggestion_request.POST = QueryDict("analyze=1" if action == "retry_alternative" else "analyze=auto")
         suggestion = garmin_type_e_ayc_view(suggestion_request)
         if suggestion.status_code == 409:
             return JsonResponse({"ok": False, "message": "Model E is nog bezig. Je kunt de template intussen zelf invullen."}, status=409)
@@ -83,12 +87,23 @@ def garmin_type_f_ayc_view(request):
             return JsonResponse({"ok": False, "message": "Het Model E-voorstel kon niet worden opgehaald."}, status=502)
         try:
             proposal = json.loads(suggestion.content)["results"][0]["parts"][0]
+            if is_alternative:
+                text = (proposal.get("training_fields") or {}).get("alt")
+                loads = proposal.get("watch_loads") or proposal.get("alternative_measured_loads")
+                if not proposal.get("e_usable") or not text or not loads:
+                    return JsonResponse({"ok": False, "message": "Model E heeft geen gecontroleerd Alternative-voorstel."})
+                fields = {"alt": text}
+                token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
+                    preview_digest(fields, loads)], salt="garmin-f-save")
+                return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
             template, mapping = model_e_suggestion(part, proposal)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)})
         except (KeyError, IndexError, TypeError):
             return JsonResponse({"ok": False, "message": "Model E gaf geen bruikbaar voorstel."})
         recovery = []
+    elif is_alternative:
+        return JsonResponse({"ok": False, "message": "Gebruik het gecontroleerde Alternative-voorstel."}, status=400)
     else:
         try:
             template = template_fields(json.loads(request.POST.get("template", "{}")))

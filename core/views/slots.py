@@ -2430,7 +2430,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         alt_seg.special = ""
         alt_seg.zone = str(parsed.zone or "")
         alt_seg.duration_s = int(parsed.duration_s) if parsed.duration_s else None
-        if watch_origin == "watch_e":
+        if watch_origin in {"watch_e", "watch_f"}:
             measured = next((load.get("alt_laps") for load in watch_loads
                 if load.get("segment")=="ALT" and load.get("alt_text")==alt_part),None)
             if measured:
