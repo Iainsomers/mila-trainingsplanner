@@ -112,6 +112,27 @@ class GarminFEndpointTests(TestCase):
         self.assertNotIn("validation",partial)
         self.assertIn("WU",partial["message"])
 
+    def test_reports_which_template_field_is_invalid(self):
+        self.template["main2"] = "enkeldrills"
+        with patch("core.views.garmin_f.ask_model") as model:
+            response = self.assign("match")
+        model.assert_not_called()
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Main 2", response.json()["message"])
+
+    def test_reports_expected_and_measured_distance_for_rejected_rep(self):
+        self.mapping["main1"][1] = [3]
+        data = self.assign().json()
+        self.assertIn("Main 1, groep 2 (rondes 3): 1000 m verwacht, 100.0 m gemeten", data["message"])
+        self.assertNotIn("validation", data)
+
+    def test_reports_ai_timeout_without_exposing_provider_details(self):
+        with patch("core.views.garmin_f.ask_model", side_effect=TimeoutError("provider details")):
+            response = self.assign("match")
+        self.assertEqual(response.status_code, 504)
+        self.assertIn("duurde te lang", response.json()["message"])
+        self.assertNotIn("provider details", response.json()["message"])
+
     def test_manual_save_clock_diary_and_tamper(self):
         data=self.assign().json()
         self.assertTrue(data["ok"],data)
