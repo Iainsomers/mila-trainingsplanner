@@ -35,6 +35,8 @@ class EvaluationSessionTests(TestCase):
         self.assertNotContains(response, 'class="ayc-mobile-summary phase-')
 
     def test_page_contains_current_training_and_daypart_targets_on_desktop_and_mobile(self):
+        self.athlete.garmin_model_f_enabled = True
+        self.athlete.save(update_fields=["garmin_model_f_enabled"])
         TrainingSlot.objects.get(plan=self.plan, athlete=self.athlete, date=self.day, slot_index=1).segments.create(
             type="WU", text="Warmup-only label", order=0,
         )
@@ -55,7 +57,9 @@ class EvaluationSessionTests(TestCase):
         self.assertContains(response,'class="evaluation-actions"')
         self.assertContains(response, ">Polar A</button>")
         self.assertContains(response, ">Polar B</button>")
-        self.assertContains(response, ">Garmin E</button>")
+        self.assertContains(response, ">Model E</button>")
+        self.assertContains(response, ">Model F</button>")
+        self.assertLess(response.content.index(b">Model E</button>"), response.content.index(b">Model F</button>"))
         self.assertNotContains(response, 'id="suggestInputBtnC"')
         self.assertNotContains(response, 'id="suggestInputBtnD"')
         self.assertContains(response,'max-height:92dvh')
