@@ -9,11 +9,17 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_mapping, distance_tolerance, find_laps, model_e_suggestion, segment_targets, template_fields
+from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, distance_tolerance, find_laps, model_e_suggestion, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
 from core.views.polar_raw import lap_zone_paces
+
+
+def alternative_response(request, athlete, fields, loads):
+    token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
+        preview_digest(fields, loads)], salt="garmin-f-save")
+    return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
 
 
 @login_required
@@ -92,16 +98,20 @@ def garmin_type_f_ayc_view(request):
                 loads = proposal.get("watch_loads") or proposal.get("alternative_measured_loads")
                 if not proposal.get("e_usable") or not text or not loads:
                     return JsonResponse({"ok": False, "message": "Model E heeft geen gecontroleerd Alternative-voorstel."})
-                fields = {"alt": text}
-                token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
-                    preview_digest(fields, loads)], salt="garmin-f-save")
-                return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
+                return alternative_response(request, athlete, {"alt": text}, loads)
             template, mapping = model_e_suggestion(part, proposal)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)})
         except (KeyError, IndexError, TypeError):
             return JsonResponse({"ok": False, "message": "Model E gaf geen bruikbaar voorstel."})
         recovery = []
+    elif action == "check_alternative" and is_alternative:
+        try:
+            edits = json.loads(request.POST.get("blocks", "[]"))
+            fields, loads = checked_alternative_edit(part, edits, athlete)
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "message": str(exc)}, status=400)
+        return alternative_response(request, athlete, fields, loads)
     elif is_alternative:
         return JsonResponse({"ok": False, "message": "Gebruik het gecontroleerde Alternative-voorstel."}, status=400)
     else:

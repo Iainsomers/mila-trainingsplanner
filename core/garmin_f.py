@@ -132,6 +132,80 @@ def distance_tolerance(meters):
     return max(20, meters * .02)
 
 
+def checked_alternative_edit(part, edits, athlete):
+    """Check user-edited Alternative blocks against the server's original laps."""
+    from core.alternative import expand_time_notation
+    from core.garmin_d import hr_zone
+    from core.garmin_e import alternative_measured_load, checked_alternative_sections, lap_facts
+
+    facts = lap_facts(part)
+    if not isinstance(edits, list) or not 1 <= len(edits) <= 200 or not 1 <= len(facts) <= 200:
+        raise ValueError("Vul minstens één Alternative-blok met gemeten rondes in.")
+    sections, roles, assigned, targets_by_block = [], [], [], []
+    prefix = part.get("alternative_label") or "Alternative"
+    for index, edit in enumerate(edits, 1):
+        if not isinstance(edit, dict) or not isinstance(edit.get("text"), str) or not isinstance(edit.get("laps"), list):
+            raise ValueError(f"Blok {index}: ongeldige invoer.")
+        text = edit["text"].strip()
+        if not text or len(text) > 500 or "//" in text:
+            raise ValueError(f"Blok {index}: vul één tijdsblok in.")
+        start = re.search(r"\d|\(", text)
+        section = text[start.start():] if start else ""
+        atoms = expand_time_notation(section)
+        if not atoms:
+            atoms = expand_time_notation(section + " Z1")
+        if not atoms:
+            raise ValueError(f"Blok {index}: gebruik tijdnotatie zoals 8' Z3 of 5*(8' Z3 - 90s Z1).")
+        laps = edit["laps"]
+        if any(type(lap) is not int or not 1 <= lap <= len(facts) for lap in laps) or laps != sorted(set(laps)):
+            raise ValueError(f"Blok {index}: vul geldige bronrondes in oplopende volgorde in.")
+        role = edit.get("role")
+        if role not in ("Warm-up", "Work", "Recovery", "Cooldown"):
+            raise ValueError(f"Blok {index}: ongeldige rol.")
+        sections.append(section)
+        roles.append(role)
+        assigned.append(laps)
+        targets_by_block.append(atoms)
+
+    # Reuse Model E's checked split for a shared final recovery/cooldown lap.
+    if len(sections) >= 3 and roles[0] == "Warm-up" and roles[-1] == "Cooldown":
+        try:
+            candidate = checked_alternative_sections(part, facts, sections, athlete)
+        except ValueError:
+            candidate = None
+        if candidate:
+            loads = candidate["watch_loads"]
+            if len(loads) == len(assigned) and all(
+                not expected or expected == list(dict.fromkeys(lap["lap"] for lap in load["alt_laps"]))
+                for expected, load in zip(assigned, loads)
+            ):
+                return candidate["training_fields"], loads
+
+    if any(not laps for laps in assigned) or [lap for block in assigned for lap in block] != list(range(1, len(facts)+1)):
+        raise ValueError("Wijs elke gemeten ronde precies één keer toe, in volgorde, of controleer de gedeelde herstel- en CD-ronde.")
+    loads = []
+    correction = max(0, int(athlete.alternative_hr_correction or 0))
+    for index, (section, role, laps, atoms) in enumerate(zip(sections, roles, assigned, targets_by_block), 1):
+        block = [facts[lap-1] for lap in laps]
+        measured = sum(fact["duration_s"] for fact in block)
+        target = sum(seconds for _, seconds in atoms)
+        if len(atoms) == 1:
+            valid = matches_target(0, measured, 0, target)
+        else:
+            groups = first_complete_match(block, [(0, seconds, zone) for zone, seconds in atoms], set())
+            valid = groups and [lap for group in groups for lap in group] == laps
+        if not valid:
+            raise ValueError(f"Blok {index}: {target:g} s gevraagd, {measured:g} s gemeten. Controleer de tijden en bronrondes.")
+        entries = []
+        for lap in laps:
+            fact = facts[lap-1]
+            heart_rate = fact.get("end_hr") or fact.get("avg_hr")
+            zone = hr_zone(athlete, heart_rate + correction) if heart_rate else None
+            entries.append({"ids": [lap], "zone": zone, "role": role})
+        loads.append(alternative_measured_load(part, entries, f"{prefix} {section}"))
+    return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
+
+
 def matches_target(meters, seconds, target_m, target_s):
     if target_m:
         return abs(meters - target_m) <= distance_tolerance(target_m)

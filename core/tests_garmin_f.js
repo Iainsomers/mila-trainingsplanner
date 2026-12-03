@@ -88,7 +88,7 @@ async function main(){
   ],validation:'signed-alt'});
   await tick();
   const altPreview=all(altBox);
-  for(const label of ['WU','Main 1','CD','Source laps: 1','Source laps: 2']){
+  for(const label of ['WU','Main 1','CD','Source laps']){
     assert(altPreview.some(n=>n.textContent===label));
   }
   const useAlt=altDom.find(n=>n.textContent==='Use PM');
@@ -97,6 +97,17 @@ async function main(){
   assert.equal(saved.at(-1)[0].alt,"Elliptical 5' Z1 // Elliptical 8' Z3 // Elliptical 3' Z1");
   assert.equal(saved.at(-1)[2],2);
   assert.equal(saved.at(-1)[6],'signed-alt');
+  const altTexts=altPreview.filter(n=>n.tag==='textarea');
+  altTexts[1].value="Elliptical 8'01\" Z3";
+  altTexts[1].listeners.input();
+  assert.equal(useAlt.disabled,true);
+  altPreview.find(n=>n.textContent==='Check assigned laps').onclick();
+  assert.equal(calls.at(-1).body.data.action,'check_alternative');
+  const edits=JSON.parse(calls.at(-1).body.data.blocks);
+  assert.deepEqual(edits[1],{text:"Elliptical 8'01\" Z3",laps:[2],role:'Work'});
+  finish({ok:false,message:'Check the edited duration'});await tick();
+  assert.equal(altTexts[1].value,"Elliptical 8'01\" Z3");
+  assert.equal(useAlt.disabled,true);
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

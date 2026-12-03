@@ -209,6 +209,20 @@ class GarminFEndpointTests(TestCase):
         model.assert_not_called()
         self.assertEqual(cached["watch_loads"], data["watch_loads"])
         self.assertIn("Elliptical", data["fields"]["alt"])
+        session = self.client.get(self.url).json()["results"][0]
+        edits = [
+            {"text": "Elliptical 5' Z1", "laps": [1], "role": "Warm-up"},
+            {"text": "Elliptical 8'05\" Z3", "laps": [2], "role": "Work"},
+            {"text": "Elliptical 5' Z1", "laps": [3], "role": "Cooldown"},
+        ]
+        with patch("core.views.garmin_e.ask_model") as model:
+            response = self.client.post(self.url, {
+                "action": "check_alternative", "start": session["start"], "blocks": json.dumps(edits),
+            })
+        model.assert_not_called()
+        data = response.json()
+        self.assertTrue(data["ok"], data)
+        self.assertIn("8'05\"", data["fields"]["alt"])
         save_url = reverse("slot_modal", args=[2026, 11, 14, 2]) + "?" + urlencode(
             dict(athlete=self.athlete.pk, source="athlete_year"))
         self.assertEqual(sum(load["seconds"] for load in data["watch_loads"]), 1080)
