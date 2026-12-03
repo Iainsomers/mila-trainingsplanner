@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from core.garmin_f import template_fields, checked_mapping, find_main_laps, targets
+from core.garmin_f import template_fields, checked_mapping, find_laps, matches_target, targets
 from core.models import Athlete, GarminActivitySummary, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
 from core.watch_processing import structured_segment_loads, align_watch_loads
@@ -29,8 +29,17 @@ class GarminFMappingTests(SimpleTestCase):
         facts = [dict(lap=i, distance_m=distance, duration_s=120) for i, distance in enumerate(distances, 1)]
         expected = dict(wu=targets("2300m z1"), main1=targets("10*600m z3"), main2=[],
                         main3=[], cd=targets("1500m z1"))
-        mapping = find_main_laps(facts, expected, {"wu": [[1]], "cd": [[22]]}, {3, 5})
+        mapping = find_laps(facts, expected, {}, {3, 5})
+        self.assertEqual(mapping["wu"], [[1]])
         self.assertEqual(mapping["main1"], [[lap] for lap in range(2, 22, 2)])
+        self.assertEqual(mapping["cd"], [[22]])
+
+    def test_distance_tolerance_includes_both_boundaries(self):
+        for target, margin in ((600, 20), (2300, 46)):
+            for direction in (-1, 1):
+                with self.subTest(target=target, direction=direction):
+                    self.assertTrue(matches_target(target + direction * margin, 0, target, 0))
+                    self.assertFalse(matches_target(target + direction * (margin + .01), 0, target, 0))
 
     def test_exact_template_and_measurements_preserved(self):
         template,part,mapping,recovery = example()
@@ -126,7 +135,8 @@ class GarminFEndpointTests(TestCase):
             partial=self.assign("match").json()
         self.assertFalse(partial["ok"])
         self.assertNotIn("validation",partial)
-        self.assertIn("WU",partial["message"])
+        self.assertEqual(partial["mapping"]["wu"], [[1]])
+        self.assertIn("Main 2",partial["message"])
 
     def test_match_keeps_entered_laps_and_finds_main_from_measurements(self):
         self.mapping = {"wu": [[1]], "cd": [[7]]}

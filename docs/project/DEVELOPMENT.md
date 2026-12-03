@@ -246,3 +246,5 @@ Migratie `0177_garmin_model_f` voegt de coach-opt-in en `watch_f` bronkeuze toe.
 Garmin F toont servergeschreven foutdetails bij een ongeldig template, een afgewezen rondetoewijzing of een mislukte AI-aanroep. De validator vermeldt waar mogelijk segment, groep, bronrondes en gemeten versus verwachte waarden. Ruwe providermeldingen blijven buiten de browser. Geen migratie nodig. Gerichte regressie: core.tests_garmin_f.
 
 Garmin F stuurt uitgewerkte herhalingsdoelen en handmatige rondetoewijzingen mee bij AI-matching. Bij een passend aantal chronologisch passende afzonderlijke rondes herkent F een herhaalde Main lokaal met dezelfde toleranties als de validator. Nieuwe voorstellen vullen alleen vrije segmentvelden aan en voegen herstelrondes toe zonder handmatige invoer te wissen. Opslaan vereist nog steeds volledige servervalidatie. Geen migratie nodig.
+
+Garmin F zoekt WU en CD ook lokaal met max(20 m, 2% van de doelafstand) naar beide kanten. De zoeklogica, AI-afstandsgrenzen en validator gebruiken dezelfde marge. Geen migratie nodig.

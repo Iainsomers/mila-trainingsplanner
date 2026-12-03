@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_mapping, find_main_laps, targets, template_fields
+from core.garmin_f import FIELDS, SYSTEM, checked_mapping, distance_tolerance, find_laps, targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import preview_digest
@@ -90,10 +90,16 @@ def garmin_type_f_ayc_view(request):
         if not facts:
             return JsonResponse({"ok": False, "message": "Geen bruikbare hardlooprondes beschikbaar."}, status=400)
         expected = {key: targets(value) if value else [] for key, value in template.items()}
-        mapping = find_main_laps(facts, expected, mapping, set(recovery))
+        mapping = find_laps(facts, expected, mapping, set(recovery))
         context = {
             "immutable_template": template,
-            "expanded_targets": {key: [{"meters": m, "seconds": s} for m, s, _ in reps] for key, reps in expected.items()},
+            "expanded_targets": {
+                key: [
+                    {"meters": m, "min_meters": max(0, m - distance_tolerance(m)),
+                     "max_meters": m + distance_tolerance(m)} if m else {"seconds": s}
+                    for m, s, _ in reps
+                ] for key, reps in expected.items()
+            },
             "fixed_groups": {key: groups for key, groups in mapping.items() if groups},
             "fixed_recovery": recovery,
         }
