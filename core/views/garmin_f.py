@@ -8,7 +8,7 @@ from django.http import JsonResponse, QueryDict
 from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete
-from core.garmin_f import SYSTEM, template_fields, checked_mapping
+from core.garmin_f import FIELDS, SYSTEM, checked_mapping, find_main_laps, targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import preview_digest
@@ -59,25 +59,59 @@ def garmin_type_f_ayc_view(request):
         part = session["parts"][index]
     except (ValueError, KeyError, IndexError, StopIteration):
         return JsonResponse({"ok": False, "message": "De gekozen opname of het trainingsdeel is niet gevonden. Open de opname opnieuw."}, status=400)
+    try:
+        mapping = json.loads(request.POST.get("mapping", "{}"))
+        recovery = json.loads(request.POST.get("recovery", "[]"))
+    except json.JSONDecodeError:
+        return JsonResponse({"ok": False, "message": "De handmatige rondetoewijzing kon niet worden gelezen."}, status=400)
     if request.POST.get("action") == "match":
         permitted = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt. Je kunt de rondes handmatig koppelen."}, status=403)
+        if not isinstance(mapping, dict) or set(mapping) - set(FIELDS) or not isinstance(recovery, list):
+            return JsonResponse({"ok": False, "message": "Geef per segment de bronrondes aan."}, status=400)
+        if any(not isinstance(groups, list) or any(
+            not isinstance(group, list) or not group or any(type(lap) is not int for lap in group)
+            for group in groups
+        ) for groups in mapping.values()) or any(type(lap) is not int for lap in recovery):
+            return JsonResponse({"ok": False, "message": "De ingevulde rondegroepen bevatten ongeldige rondenummers."}, status=400)
         try:
-            answer = ask_model(lap_facts(part), [], {"immutable_template": template}, system_prompt=SYSTEM)
+            facts = lap_facts({"watch_loads": part.get("watch_loads")})
+        except (ValueError, KeyError, TypeError):
+            return JsonResponse({"ok": False, "message": "De opname bevat onvolledige rondemetingen."}, status=400)
+        if not facts:
+            return JsonResponse({"ok": False, "message": "Geen bruikbare hardlooprondes beschikbaar."}, status=400)
+        expected = {key: targets(value) if value else [] for key, value in template.items()}
+        mapping = find_main_laps(facts, expected, mapping, set(recovery))
+        context = {
+            "immutable_template": template,
+            "expanded_targets": {key: [{"meters": m, "seconds": s} for m, s, _ in reps] for key, reps in expected.items()},
+            "fixed_groups": {key: groups for key, groups in mapping.items() if groups},
+            "fixed_recovery": recovery,
+        }
+        partial = {"ok": False, "mapping": mapping, "recovery": recovery}
+        try:
+            answer = ask_model(facts, [], context, system_prompt=SYSTEM)
         except TimeoutError:
-            return JsonResponse({"ok": False, "message": "De AI-koppeling duurde te lang. Probeer opnieuw of wijs de bronrondes handmatig toe."}, status=504)
+            return JsonResponse({**partial, "message": "De AI-koppeling duurde te lang. Controleer de voorgestelde bronrondes of probeer opnieuw."}, status=504)
         except OSError:
-            return JsonResponse({"ok": False, "message": "De AI-service is niet bereikbaar of heeft het verzoek geweigerd. Je kunt de bronrondes handmatig koppelen."}, status=502)
+            return JsonResponse({**partial, "message": "De AI-service is niet bereikbaar of heeft het verzoek geweigerd. Je kunt de bronrondes handmatig koppelen."}, status=502)
         except (ValueError, TypeError, KeyError, IndexError):
-            return JsonResponse({"ok": False, "message": "Garmin F kon geen bruikbaar antwoord van de AI ophalen. Je kunt de bronrondes handmatig koppelen."}, status=502)
-        mapping, recovery = answer.get("mapping", {}), answer.get("recovery", [])
-    else:
-        try:
-            mapping = json.loads(request.POST.get("mapping", "{}"))
-            recovery = json.loads(request.POST.get("recovery", "[]"))
-        except json.JSONDecodeError:
-            return JsonResponse({"ok": False, "message": "De handmatige rondetoewijzing kon niet worden gelezen."}, status=400)
+            return JsonResponse({**partial, "message": "Garmin F kon geen bruikbaar antwoord van de AI ophalen. Je kunt de bronrondes handmatig koppelen."}, status=502)
+        suggested = answer.get("mapping")
+        if isinstance(suggested, dict):
+            for key in FIELDS:
+                groups = suggested.get(key)
+                if template[key] and not mapping.get(key) and isinstance(groups, list) and all(
+                    isinstance(group, list) and group and all(type(lap) is int for lap in group)
+                    for group in groups
+                ):
+                    mapping[key] = groups
+        suggested_recovery = answer.get("recovery")
+        if isinstance(suggested_recovery, list):
+            assigned = {lap for groups in mapping.values() for group in groups for lap in group}
+            new_recovery = {lap for lap in suggested_recovery if type(lap) is int and 1 <= lap <= len(facts)}
+            recovery = recovery + sorted(new_recovery - assigned - set(recovery))
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery)
     except ValueError as exc:

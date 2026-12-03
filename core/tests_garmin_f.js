@@ -37,6 +37,15 @@ async function main(){
   ai.onclick();texts[1].value='1000m z4';texts[1].listeners.input();
   finish({ok:true,message:'stale',fields:{main:'1000m z3'},validation:'old'});await tick();
   assert.equal(use.disabled,true,'Late AI response cannot reinstate old assignment');assert.equal(texts[1].value,'1000m z4');
+  const inputs=dom.filter(n=>n.tag==='input');
+  inputs[1].value='1';inputs[1].listeners.input();
+  inputs[5].value='2-3';inputs[5].listeners.input();
+  ai.onclick();
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.mapping).main1,[[1]]);
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.recovery),[2,3]);
+  finish({ok:false,message:'CD missing',mapping:{main1:[[1]]},recovery:[2,3,4]});await tick();
+  assert.equal(inputs[1].value,'1');
+  assert.equal(inputs[5].value,'2-3,4');
   assert(source.includes('minmax(min(100%,170px),1fr)'),'Fields wrap on narrow screens');
   assert(source.includes('scroll.style.overflowX="auto"'),'Lap table scrolls within mobile dialog');
   console.log('Garmin F UI checks passed');

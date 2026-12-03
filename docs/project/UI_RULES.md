@@ -530,3 +530,5 @@ Het klokje in Diary en Individual Plans toont gemeten Alternative-rondes per uit
 Garmin F: vijf templatevelden vormen zelf de preview. WU blauw, Main 1 rood, Main 2 oranje, Main 3 paars, CD groen. Dezelfde zachte achtergrondkleuren plus segmentnamen worden op de gekoppelde rondes gebruikt. AI schrijft nooit in de templatevelden. Elke tekst- of bronrondewijziging maakt de vorige koppeling ongeldig en schakelt Use AM/PM uit. Late AI-antwoorden mogen nieuwere invoer niet overschrijven. Velden lopen op smalle schermen onder elkaar; de rondetabel scrollt horizontaal binnen de dialoog. Bronrondes blijven vanaf openen zichtbaar.
 
 Garmin F toont lege trainingstekstvelden zonder voorbeeldtekst. De invoerhulp bij bronrondes en herstel blijft beschikbaar.
+
+Bij opnieuw koppelen houdt Garmin F de handmatig ingevulde bron- en herstelrondes vast. Nieuwe AI-suggesties vullen open segmentvelden aan en kunnen herstelrondes toevoegen.
