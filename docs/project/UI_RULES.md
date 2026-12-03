@@ -525,3 +525,6 @@ Het klokje in Diary en Individual Plans toont gemeten Alternative-rondes per uit
 - Individual Plans gebruikt op mobiel de toestelbreedte voor de trainingspopup. De velden staan onder elkaar en invoervelden gebruiken 16 px om automatisch inzoomen op iOS te vermijden. Lange standaardnamen mogen de popup niet verbreden.
 - In Coach Settings onder **Planning** staat **Use daycards in individual plans** standaard uit. Day cards heeft ingeklapte filters, zeven dagknoppen, AM/PM-kaarten per atleet en een weekoverzicht met totalen. Desktop gebruikt de weekmatrix.
 - Bij mobiele Day cards verbergt de trainingspopup het blok **Save standard** en **Load standard**.
+
+
+Garmin F: vijf templatevelden vormen zelf de preview. WU blauw, Main 1 rood, Main 2 oranje, Main 3 paars, CD groen. Dezelfde zachte achtergrondkleuren plus segmentnamen worden op de gekoppelde rondes gebruikt. AI schrijft nooit in de templatevelden. Elke tekst- of bronrondewijziging maakt de vorige koppeling ongeldig en schakelt Use AM/PM uit. Late AI-antwoorden mogen nieuwere invoer niet overschrijven. Velden lopen op smalle schermen onder elkaar; de rondetabel scrollt horizontaal binnen de dialoog. Bronrondes blijven vanaf openen zichtbaar.

@@ -160,3 +160,6 @@ Under Dev-module volgt actieve coachinstelling; uitsluitend coachdashboard (geen
 - Een atleet kan een standaard krachtschema uit een gekoppeld trainerplan openen via de Base Planning-versie die op de trainingsdatum geldt. Een persoonlijk slot van een andere atleet verleent geen toegang via het groepsplan.
 
 Reacties op trainingsevaluaties volgen de bestaande evaluatiezichtbaarheid en coach-bewerkrechten. Alleen de eigen atleet kan de popup bevestigen.
+
+
+Garmin F (3 december 2026): `Athlete.garmin_model_f_enabled` is standaard false. Alleen een bevoegde coach kan dit bij Athlete Info > General > Connections wijzigen. De atleet krijgt deze instelling niet en kan haar niet via POST veranderen. De F-reader, koppeling en import controleren toegankelijke atleet en opt-in server-side. Bestaande Garmin/FIT-AI-toestemming blijft vereist voor de modelaanroep; handmatige koppeling verstuurt geen AI-data.

@@ -1,0 +1,44 @@
+const assert = require('assert');
+const fs = require('fs');
+const vm = require('vm');
+const source = fs.readFileSync('core/templates/core/partials/garmin_f.js.html','utf8');
+class Element {
+  constructor(tag='div') {this.tag=tag;this.children=[];this.style={};this.listeners={};this.isConnected=true;this.value='';}
+  appendChild(child){this.children.push(child);return child;}
+  setAttribute(){}
+  addEventListener(event,fn){this.listeners[event]=fn;}
+  get lastChild(){return this.children.at(-1);}
+}
+const tick = () => new Promise(resolve=>setImmediate(resolve));
+async function main(){
+  const nodes={}, calls=[], saved=[];
+  let finish;
+  const context={activeDate:'2026-11-14',activeAthlete:42,watchPreviewSequence:0,
+    document:{getElementById(id){return nodes[id] ||= new Element();},createElement(tag){return new Element(tag);}},
+    FormData:class {constructor(){this.data={};}append(k,v){this.data[k]=v;}},
+    getCookie(){return 'csrf';},
+    useWatchTraining(...args){saved.push(args);},
+    fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
+      Promise.resolve({json:()=>Promise.resolve({ok:true,results:[{start:'10:00',f_ai_allowed:true,parts:[{watch_loads:[{meters:1000,seconds:241}]}]}]})});}
+  };
+  vm.createContext(context);vm.runInContext(source,context);context.showGarminF();await tick();
+  function all(node){return [node,...node.children.flatMap(all)];}
+  const dom=all(nodes.suggestInputPlaceholderBody),texts=dom.filter(n=>n.tag==='textarea'), buttons=dom.filter(n=>n.tag==='button');
+  assert.equal(texts.length,5,'Five fixed preview fields');
+  assert(dom.some(n=>n.tag==='table'),'Laps visible before AI');assert.equal(calls.length,1);
+  texts[1].value='1000m z2';
+  const ai=buttons.find(b=>b.textContent==='Match laps with AI'), use=buttons.find(b=>b.textContent==='Use AM');
+  ai.onclick();
+  finish({ok:true,message:'Linked',mapping:{main1:[[1]]},recovery:[],fields:{wu:'',main:'1000m z2',cd:''},watch_loads:[{seconds:241}],validation:'signed'});
+  await tick();
+  assert.equal(texts[1].value,'1000m z2','AI never replaces preview input');assert.equal(use.disabled,false);
+  use.onclick();assert.equal(saved[0][4],'F');assert.equal(saved[0][6],'signed');
+  texts[1].value='1000m z3';texts[1].listeners.input();assert.equal(use.disabled,true,'Editing invalidates signed assignment');
+  ai.onclick();texts[1].value='1000m z4';texts[1].listeners.input();
+  finish({ok:true,message:'stale',fields:{main:'1000m z3'},validation:'old'});await tick();
+  assert.equal(use.disabled,true,'Late AI response cannot reinstate old assignment');assert.equal(texts[1].value,'1000m z4');
+  assert(source.includes('minmax(min(100%,170px),1fr)'),'Fields wrap on narrow screens');
+  assert(source.includes('scroll.style.overflowX="auto"'),'Lap table scrolls within mobile dialog');
+  console.log('Garmin F UI checks passed');
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

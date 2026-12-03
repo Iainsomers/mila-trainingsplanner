@@ -237,3 +237,8 @@ Migratie0146_trainingplan_year_basis_kind voegt de interne jaarbasis-plansoort t
 Migratie 0148_yearplannerwhereabout_transport_fields hernoemt `rental_car_info` databehoudend naar `transport_airport_to_camp` en voegt `transport_camp_to_airport` toe. Render moet deze via de bestaande migratiestap uitvoeren.
 
 14 november 2026 - Garmin-logregistratie normaliseert activity_date via het Django DateField voordat de ISO-datum wordt opgeslagen. Zowel datumtekst bij create() als een date-object zijn toegestaan; de post_save-log mag de Garmin-import niet blokkeren. Gerichte regressie: core.tests_staff_activity_log en core.tests_garmin_e. Geen migratie of interfacewijziging.
+
+
+## Garmin F — 3 december 2026
+
+Migratie `0177_garmin_model_f` voegt de coach-opt-in en `watch_f` bronkeuze toe. Nieuwe logica in `core/garmin_f.py`, route `/integrations/garmin/type-f-ayc/`, view `core/views/garmin_f.py`, compacte JS-partial `core/templates/core/partials/garmin_f.js.html`. F hergebruikt de gemeten C-reader met `preview=measured`, nooit de C-tekstpreview, en de bestaande AI-client met een aparte assignment-only systeemprompt. OpenAI-configuratie volgt daardoor `OPENAI_API_KEY` / `GARMIN_E_MODEL`. Geen nieuwe externe integratie. Testen: `manage.py test core.tests_garmin_f core.tests_garmin_e core.tests_watch_plan core.tests_garmin_d core.tests_garmin_c_push`, `node core/tests_garmin_f.js`, `manage.py check` en `makemigrations --check --dry-run`. F gebruikt de bestaande Watch/Plan-snapshots. De database/Render-site wordt niet via de F-koppeling aangepast; de deployment moet migratie 0177 uitvoeren.

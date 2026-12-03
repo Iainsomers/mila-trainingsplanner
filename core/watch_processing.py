@@ -6,7 +6,7 @@ from statistics import median
 from core.watch_hr import tail_hr
 
 
-WATCH_SOURCES = {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}
+WATCH_SOURCES = {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}
 
 
 def requested_mixed_distance_sets(text):
@@ -167,6 +167,8 @@ def is_walking_load(meters, seconds):
 def align_watch_loads(loads, wu_text="", cd_text=""):
     """Match explicit WU/CD to measured boundary laps, never add distance."""
     result = [dict(load) for load in loads if isinstance(load, dict)]
+    if any(load.get("f_field") for load in result):
+        return result  # F boundaries are explicitly checked, never inferred again.
     for kind, text, reverse in (("WU", wu_text, False), ("CD", cd_text, True)):
         match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*m(?:\s+z[1-6])?(?:\s*\([^)]*\))?\s*", str(text), re.I)
         if not match:
@@ -244,6 +246,25 @@ def structured_segment_loads(segment, raw_loads):
     Reconstruct from existing raw loads too, so saved Watch slots need no
     reimport. Return None when this conservative structure does not apply.
     """
+    bound = [load for load in raw_loads if isinstance(load, dict) and load.get("f_field")]
+    if bound:
+        matched = [load for load in bound if load.get("f_text") == str(getattr(segment, "text", "") or "")
+                   and load.get("segment") == str(getattr(segment, "type", "")).upper() and load.get("work_rep")]
+        # Identical Main text can occupy two different template fields.
+        slot = getattr(segment, "slot", None)
+        if slot is not None and getattr(segment, "pk", None):
+            same = [s for s in slot.segments.all() if s.type == segment.type and s.text == segment.text]
+            same.sort(key=lambda s: (s.order, s.pk))
+            fields = list(dict.fromkeys(l["f_field"] for l in matched))
+            position = next((i for i, s in enumerate(same) if s.pk == segment.pk), 0)
+            if position < len(fields):
+                matched = [l for l in matched if l["f_field"] == fields[position]]
+        reps = {}
+        for load in matched:
+            reps.setdefault(load["ai_rep"], []).append(load)
+        return [{"matched_rep": True, "meters": sum(float(l["meters"]) for l in block),
+                 "seconds": sum(float(l["seconds"]) for l in block),
+                 "average_hr": _block_average_hr(block), "hr_tail": tail_hr(block)} for block in reps.values()]
     from core.watch_structure import short_sets_and_continuous, continuous_kilometre_run
     if str(getattr(segment, "type", "")).upper() != "CORE":
         return None
@@ -376,7 +397,7 @@ def processed_main_reps(slot):
 
     # Garmin E already validated the rep boundaries. Mixed set notation is
     # presentation and may span several different nominal distances.
-    if slot.source == "watch_e":
+    if slot.source in {"watch_e", "watch_f"}:
         work = [load for load in raw_loads if isinstance(load, dict)
                 and load.get("segment") == "CORE" and load.get("work_rep") is True
                 and not load.get("combined_outer")]
@@ -384,7 +405,7 @@ def processed_main_reps(slot):
             reps = {}
             for load in work:
                 reps.setdefault(load["ai_rep"], []).append(load)
-            if len(reps) > 1:
+            if len(reps) > 1 or slot.source == "watch_f":
                 output = []
                 for block in reps.values():
                     meters = sum(float(load["meters"]) for load in block)
@@ -397,7 +418,7 @@ def processed_main_reps(slot):
                         "distance_m": distance,
                         "measured_distance_m": round(meters, 4),
                         "measured_seconds": round(seconds, 4),
-                        "seconds": round(seconds * distance / meters, 2),
+                        "seconds": round(seconds if slot.source == "watch_f" else seconds * distance / meters, 2),
                         "pace_seconds_per_km": round(seconds * 1000 / meters, 2),
                         "average_hr": _block_average_hr(block),
                         "average_hr_last_15": block[-1].get("average_hr_last_15"),
@@ -440,7 +461,7 @@ def processed_main_reps(slot):
             if len(parts) > 1 else [segment]
         )
 
-    if len(expanded_segments) >= 4 and slot.source in {"watch_c", "watch_d", "watch_e"}:
+    if len(expanded_segments) >= 4 and slot.source in {"watch_c", "watch_d", "watch_e", "watch_f"}:
         mixed = match_repeating_distance_sets(" + ".join(seg.text for seg in expanded_segments), raw_loads)
         if mixed:
             expanded_segments = [_virtual_segment_from_text("CORE", mixed[0])]

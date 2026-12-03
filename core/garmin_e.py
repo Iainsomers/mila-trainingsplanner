@@ -66,7 +66,11 @@ proposal.zone_labels only for a user-stated correction, for example
 For equal-distance sets (2x8x500m), add proposal.set_start_laps with the first work-lap
 number of each set, including the first set. Sets must have equal sizes and measurably longer
 recovery between sets. For mixed sets use the full chronological reps sequence; never group
-all 200m reps before all 100m reps.
+all 200m reps before all 100m reps. A repeated mixed pattern such as
+2*(3000m Z2-2000m Z2-1000m Z3) does NOT require longer recovery between
+the two repetitions. Ordinary recovery after each work rep is valid.
+Keep each component zone inside the parentheses, not one overall Z2>Z3 range.
+When asked to apply it, return the complete proposal immediately, not an offer to do so.
 Use one-based original lap numbers. Every lap exactly once. Reps chronological, each containing
 consecutive laps, never recovery. Targets: either integer target_meters (25..100000) or integer
 target_seconds (30..1800), not both. Nominal meters must fit measured distance within max(30m,8%);
@@ -178,7 +182,7 @@ def localize_garmin_e_notice(text, message):
 
 
 def distance_set_notation(message):
-    atom = r"\d+\s*m"
+    atom = r"\d+\s*m(?:\s*z\s*[1-6](?:\s*>\s*z\s*[1-6])?)?"
     mixed = rf"\d+\s*[×x*]\s*\(\s*{atom}(?:\s*[-–+]\s*{atom})+\s*\)"
     single = rf"\d+\s*[×x*]\s*{atom}"
     match = re.search(rf"{mixed}(?:\s*//\s*(?:{mixed}|{single}))*", message, re.I)
@@ -265,7 +269,8 @@ def explicit_distance_sets(proposal, message):
     sets = []
     compact_repeats = False
     for token in notation.split("//"):
-        count, *distances = map(int, re.findall(r"\d+", token))
+        count = int(re.match(r"\s*(\d+)", token)[1])
+        distances = [int(value) for value in re.findall(r"(\d+)\s*m", token, re.I)]
         if not 1 <= count <= 200:
             return None
         if len(distances) > 1:
@@ -281,6 +286,32 @@ def explicit_distance_sets(proposal, message):
     updated = deepcopy(proposal)
     updated["presentation_sets"] = [matches[0], [len(group) for group in sets]]
     updated["compact_repeated_sets"] = compact_repeats
+    # Bind labels to chronological work groups, not ambiguous distance alone.
+    atoms = []
+    for token in notation.split("//"):
+        count = int(re.match(r"\s*(\d+)", token)[1])
+        parts = re.findall(r"(\d+)\s*m(?:\s*z\s*([1-6])(?:\s*>\s*z\s*([1-6]))?)?", token, re.I)
+        atoms.extend([(int(m), f"Z{z}>Z{end}" if end else f"Z{z}" if z else None)
+                      for m, z, end in parts] * count)
+    if any(label for _, label in atoms):
+        labels = []
+        offset = matches[0]
+        for group in sets:
+            end = offset + len(group)
+            while offset < end:
+                distance, label = atoms[offset - matches[0]]
+                stop = offset + 1
+                while stop < end and atoms[stop - matches[0]] == (distance, label):
+                    stop += 1
+                if label:
+                    labels.append({"target_meters": distance, "count": stop - offset,
+                                   "label": label, "first_lap": updated["reps"][offset]["laps"][0]})
+                offset = stop
+        selected = {lap for rep in updated["reps"][matches[0]:matches[0] + len(sequence)]
+                    for lap in rep["laps"]}
+        updated["zone_labels"] = [item for item in updated.get("zone_labels", [])
+                                  if item.get("first_lap") not in selected
+                                  and item.get("target_meters") not in sequence] + labels
     return updated
 
 
@@ -340,6 +371,10 @@ def apply_explicit_zone_labels(proposal, message):
     """Attach literal user-stated lap, duration or distance zone labels to a proposal."""
     if not isinstance(proposal, dict) or not isinstance(message, str):
         return proposal, False
+    mixed = (explicit_distance_sets(proposal, message)
+             if re.search(r"\([^)]*\d+\s*m\s*z", message, re.I) else None)
+    if mixed is not None:
+        return mixed, True
     corrected = correct_short_rep_distance(proposal, message)
     if corrected is not None:
         return corrected, True
@@ -984,12 +1019,20 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
             if zone_basis == "auto" and block["meters"] < 400 and block["seconds"] < 50:
                 continue
             rep_loads = [loads[i-1] for i in block["ids"]]
-            label = hr_zone(athlete,tail_hr(rep_loads))
-            if label:
-                for load in rep_loads:
-                    load["zone"] = label.removeprefix("Z")
-            else:
-                missing_hr = True
+            # A single continuous run is one display block, not one interval
+            # effort whose finishing HR should classify every kilometre.
+            continuous = len(blocks) == 1 and len(rep_loads) > 1 and not recovery
+            hr_groups = [[load] for load in rep_loads] if continuous else [rep_loads]
+            for hr_loads in hr_groups:
+                if (continuous and zone_basis == "auto"
+                        and hr_loads[0]["meters"] < 400 and hr_loads[0]["seconds"] < 50):
+                    continue
+                label = hr_zone(athlete, tail_hr(hr_loads))
+                if label:
+                    for load in hr_loads:
+                        load["zone"] = label.removeprefix("Z")
+                else:
+                    missing_hr = True
     def zone(rows):
         labels = representative_zones("Z"+str(loads[i-1].get("zone") or "") for i in rows)
         return " "+(labels[0] if len(labels)==1 else labels[0]+">"+labels[-1]) if labels else ""
@@ -1056,7 +1099,8 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
                 or not isinstance(label, str) or not re.fullmatch(r"Z[1-6](?:>Z[1-6])?", label)):
             raise ValueError("Explicit zone labels must contain distance, count and a Zx>Zy range.")
         matches = [index for index, ((distance, duration), group) in enumerate(groups)
-                   if distance == target and duration is None and len(group) == count]
+                   if distance == target and duration is None and len(group) == count
+                   and ("first_lap" not in item or group[0]["ids"][0] == item["first_lap"])]
         if len(matches) != 1 or matches[0] in manual_zone_labels:
             available = ", ".join(
                 f"{len(group)}×{meters} m (laps {', '.join(str(lap) for rep in group for lap in rep['ids'])})"

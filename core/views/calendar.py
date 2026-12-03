@@ -2233,7 +2233,7 @@ def _format_min_km_range(seconds_per_km_values):
 
 def _watch_segment_loads(seg):
     slot = getattr(seg, "slot", None)
-    if not slot or str(getattr(slot, "source", "") or "") not in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+    if not slot or str(getattr(slot, "source", "") or "") not in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         return []
     watch_loads = getattr(slot, "watch_loads", None)
     if not isinstance(watch_loads, list):
@@ -2483,7 +2483,7 @@ def _watch_actual_time_label(actual_loads, seg=None):
     if not actual_loads:
         return ""
     if (str(getattr(seg, "type", "")).upper() in {"WU", "CD"}
-            and str(getattr(getattr(seg, "slot", None), "source", "")) in {"watch_c", "watch_d", "watch_e"}):
+            and str(getattr(getattr(seg, "slot", None), "source", "")) in {"watch_c", "watch_d", "watch_e", "watch_f"}):
         meters = seconds = 0.0
         for load in actual_loads:
             try:
@@ -2540,7 +2540,7 @@ def _watch_actual_time_label(actual_loads, seg=None):
             continue
         if meters > 0 and seconds > 0:
             normalized = seconds
-            if len(expected_distances) == 1 and reps > 1:
+            if len(expected_distances) == 1 and reps > 1 and str(getattr(getattr(seg, "slot", None), "source", "")) != "watch_f":
                 normalized = seconds * expected_distances[0] / meters
             duration_values.append(normalized)
             pace_values.append(seconds / (meters / 1000.0))
@@ -2585,7 +2585,7 @@ def _annotate_slot_segment_display_times(slot, athlete):
 
     source = str(getattr(slot, "source", ""))
     ordered_rep_loads = {}
-    if source in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+    if source in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         from core.watch_processing import processed_main_reps
         slot.watch_main_reps = processed_main_reps(slot)
 
@@ -2593,7 +2593,7 @@ def _annotate_slot_segment_display_times(slot, athlete):
         # a repeated distance block followed by single efforts.
         core_segments = [seg for seg in segments if str(getattr(seg, "type", "")).upper() == "CORE"]
         rows = slot.watch_main_reps if isinstance(slot.watch_main_reps, list) else []
-        if source in {"watch_c", "watch_d", "watch_e"} and len(core_segments) >= 2:
+        if source in {"watch_c", "watch_d", "watch_e", "watch_f"} and len(core_segments) >= 2:
             pairs = []
             offset = 0
             for seg in core_segments:
@@ -2637,7 +2637,7 @@ def _annotate_slot_segment_display_times(slot, athlete):
         # (which has no measured load anymore) should still receive the normal
         # planned guidance.
         is_watch_segment = bool(matched_loads or actual_loads)
-        single_rep_display = _single_watch_rep_display(seg, actual_loads) if is_watch_segment else ""
+        single_rep_display = _single_watch_rep_display(seg, actual_loads) if is_watch_segment and source != "watch_f" else ""
         if matched_loads and len(matched_loads) > 1:
             seconds = sum(load["seconds"] for load in matched_loads)
             meters = sum(load["meters"] for load in matched_loads)
@@ -2868,7 +2868,7 @@ def _ayc_slot_loads_for_totals(slot, athlete=None, pause_mode=None):
     if not slot:
         return []
 
-    watch_source = str(getattr(slot, "source", "") or "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}
+    watch_source = str(getattr(slot, "source", "") or "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}
     actual_segment_types = set()
     if watch_source:
         watch_loads = getattr(slot, "watch_loads", None)
@@ -3117,7 +3117,7 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
             athlete=athlete,
             date=d,
             slot_index=slot_index,
-            source__in={"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"},
+            source__in={"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"},
         )
         .select_related("plan")
         .order_by("-updated_at", "-id")
@@ -3138,7 +3138,7 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
                 athlete__isnull=True,
                 date=d,
                 slot_index=slot_index,
-                source__in={"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"},
+                source__in={"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"},
             )
             .select_related("plan")
             .order_by("-updated_at", "-id")
@@ -3228,7 +3228,7 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
     prepared_strength_photos = [prepare_photo(upload) for upload in strength_uploads]
 
 
-    watch_sources = {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}
+    watch_sources = {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}
     original_source = str(getattr(source_slot, "source", "") or "")
     original_watch_loads = list(getattr(source_slot, "watch_loads", []) or [])
     original_core_text = " // ".join(
@@ -4768,6 +4768,7 @@ def athlete_year_calendar_view(request):
             "selected_athlete": selected_athlete,
             "show_polar_tools": bool(is_ayc_coach or (selected_athlete and getattr(selected_athlete, "polar_enabled", False))),
             "show_garmin_e": bool(selected_athlete),
+            "show_garmin_f": bool(selected_athlete and selected_athlete.garmin_model_f_enabled),
             "show_session_km": bool(selected_athlete and getattr(selected_athlete, "see_session_km", True)),
             "show_session_zones": bool(selected_athlete and getattr(selected_athlete, "see_session_zones", True)),
             "show_training_reports": show_training_reports,

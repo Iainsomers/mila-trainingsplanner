@@ -724,3 +724,8 @@ Opgeslagen lactaatwaarden verschijnen per rep bij het Diary-klokje. De Lactate-i
 Bij het Diary-klokje verschijnen Lac en RPE per rep als voor de betreffende kolom minstens één waarde is ingevuld.
 
 Garmin E toont opnames met Strength Training als Strength met gemeten duur. Use vervangt de Strength-tekst van het dagdeel en Add voegt de registratie toe. Main en Alternative blijven behouden.
+
+
+## Garmin F — 3 december 2026
+
+Aparte AYC-knop, zichtbaar wanneer de coach bij Athlete Info > General > Connections `Allow Garmin model F` aanzet. Standaard uit. Bij openen toont F direct de gemeten hardlooprondes, zonder AI-aanroep. Vijf vrije templatevelden zijn de preview: WU (blauw), Main 1 (rood), Main 2 (oranje), Main 3 (paars), CD (groen). Lege velden worden overgeslagen. AI mag uitsluitend bronrondes koppelen; tekst, zones en doelen blijven van de gebruiker. De tabel toont segmentnaam en kleur. Bij ontbrekende of ongeldige koppeling vraagt F om bronrondes voor het betreffende segment. Handmatige invoer: `1-3; 5-6; 8`, één herhaling per puntkomma. Herstelrondes hebben een apart veld. Use AM/PM bewaart pas een volledig gecontroleerde koppeling, inclusief klokregels en Diary-tijden. Voor AI blijft de bestaande toestemming per Garmin/FIT-bron nodig; handmatig koppelen kan zonder AI-toestemming. F is voor hardlooprondes; Alternative heeft hier geen invoerworkflow.

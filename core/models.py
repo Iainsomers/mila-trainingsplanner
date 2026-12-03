@@ -498,6 +498,7 @@ class Athlete(models.Model):
     device_time_zone = models.CharField(max_length=64, blank=True, default="")
     oura_next_check_at = models.DateTimeField(null=True, blank=True)
     oura_last_check_at = models.DateTimeField(null=True, blank=True)
+    garmin_model_f_enabled = models.BooleanField(default=False)
     garmin_connection_enabled = models.BooleanField(default=False)
     last_active_at = models.DateTimeField(null=True, blank=True)
     garmin_ai_consent_at = models.DateTimeField(null=True, blank=True)
@@ -1023,6 +1024,7 @@ class TrainingSlot(models.Model):
         ("watch_c", "Garmin C"),
         ("watch_d", "Garmin D"),
         ("watch_e", "Garmin E"),
+        ("watch_f", "Garmin F"),
     ]
 
     date = models.DateField()

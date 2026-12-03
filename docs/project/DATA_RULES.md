@@ -1,5 +1,9 @@
 # Data-, invoer- en rekenregels
 
+- Garmin E classificeert bij één doorlopende Main met meerdere bronlaps en zonder herstel de HR-zone per bronlap. De eindhartslag van de volledige duurloop mag niet alle eerdere kilometers dezelfde zone geven. Auto houdt per lap de bestaande grens van 400m of 50s; bij ontbrekende bruikbare HR blijft de bron-tempozone staan. Afzonderlijke intervalreps behouden de End HR-classificatie over hun volledige gereconstrueerde rep.
+
+- Garmin E koppelt een expliciete gemengde herhaalnotatie met zones per onderdeel, zoals `2*(3000m z2-2000m z2-1000m z3)`, chronologisch aan bestaande gecontroleerde werkreps. Dezelfde afstand op meerdere posities wordt via de eerste bronlap onderscheiden. Gewoon herstel tussen ieder werkblok is voldoende; een langere seriepauze is niet vereist voor deze presentatie. De preview houdt de zones binnen de haakjes, terwijl gemeten lapzones, meters, seconden en hersteltoewijzing ongewijzigd blijven. Onjuiste aantallen, volgorde en ambigue deelreeksen blijven afgewezen.
+
 - Garmin E controleert een letterlijke hardloopnotatie met een eerste Z1-afstand, gevolgd door herhalingen met vaste of gemengde afstanden, rechtstreeks tegen de chronologische bronrondes. Een reeds herkende cooldown blijft apart. Een gemengde reeks zonder passende rondevolgorde krijgt een validatiemelding.
 
 - Binnen een samengestelde afstandsreeks geven zowel `+` als `-` de scheiding tussen onderdelen aan. Diary, Individual Plans en Stats vermenigvuldigen iedere deelafstand met het aantal buitenste herhalingen en rekenen de afstand toe aan de zone van dat onderdeel. Een ontbrekend sluithaakje aan het einde van een verder herkenbare reeks wordt ook geaccepteerd voor de berekening en de zonekleuren.
@@ -482,3 +486,10 @@ Garmin E controleert bij Alternative ook letterlijk opgegeven WU, herhaalde tijd
 Bij een gecontroleerde Alternative-analyse met minstens drie gelijke werkreps gebruikt Garmin E automatisch het begin van de aansluitende cooldown voor het laatste herstel als de tussenpauzes hoogstens twee seconden afwijken van hun afgeronde mediaan en de cooldown minstens tweemaal zo lang is als dat herstel. De overige seconden blijven cooldown. In een letterlijk opgegeven of aflopende reeks stelt Garmin E de splitsing ter bevestiging voor.
 
 Bij compacte Alternative-tekst met p-pauze telt tekstberekening één Z1-pauze tussen opeenvolgende werkreps. Negen werkreps met p1 leveren acht minuten Z1 op. Volledige gekoppelde meetgegevens blijven leidend.
+
+
+## Garmin F: vaste template en bronkoppeling
+
+F verandert nooit de ingevoerde vijf templatevelden via AI. Afstands- en tijdherhalingen worden server-side ontleed, inclusief gemengde herhaalblokken. Iedere herhaling krijgt een chronologische groep aaneengesloten gehele bronrondes. Iedere bronronde wordt precies eenmaal gekoppeld: WU, één van drie Main-velden, CD of herstel. Afstandstolerantie: max(30 m, 8%); tijdtolerantie voor tijdreps: max(15 s, 6%). AI levert alleen mappings. Bij onvolledige/ongeldige mapping is opslaan uitgeschakeld. Een ondertekende, uur geldige serverpreview bindt gebruiker, atleet, datum, tekst en meetloads. Opslaan controleert de F-opt-in opnieuw. `watch_f` bewaart originele meters/seconden en de expliciete templatezone per werkherhaling; herstel behoudt de gemeten zone. Segmentkleur is uitsluitend de template-identiteit, geen zonekleur. `f_field`, `f_text`, `ai_rep` binden klok en Diary aan dezelfde bronrondes, ook bij identieke Main-teksten. Bestaande WU/CD-herkenning interpreteert deze expliciete grenzen niet opnieuw. F-kloktijden gebruiken de gemeten repduur, zonder normaliseren naar nominale afstand.
+
+Bij een F-zonebereik zoals Z1>Z2 blijven de afzonderlijke gemeten lapzones behouden; het bereik wordt niet als één uniforme zone geteld. Niet-eindige/ontbrekende meetwaarden worden afgewezen.

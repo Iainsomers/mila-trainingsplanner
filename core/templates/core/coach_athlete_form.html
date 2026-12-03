@@ -732,6 +732,7 @@
                   <div class="connection-settings-body">
                     {% if not self_view %}
                       <div class="form-check"><input class="form-check-input" type="checkbox" id="garmin_fit_upload_enabled" name="garmin_fit_upload_enabled" {% if form.garmin_fit_upload_enabled %}checked{% endif %}><label class="form-check-label" for="garmin_fit_upload_enabled">Allow Garmin FIT uploads</label></div>
+                      <div class="form-check"><input class="form-check-input" type="checkbox" id="garmin_model_f_enabled" name="garmin_model_f_enabled" {% if form.garmin_model_f_enabled %}checked{% endif %}><label class="form-check-label" for="garmin_model_f_enabled">Allow Garmin model F</label></div>
                       <div class="form-check"><input class="form-check-input" type="checkbox" id="garmin_connection_enabled" name="garmin_connection_enabled" {% if form.garmin_connection_enabled %}checked{% endif %}><label class="form-check-label" for="garmin_connection_enabled">Allow Garmin Connection</label></div>
                       <div class="form-check"><input class="form-check-input" type="checkbox" id="oura_connection_enabled" name="oura_connection_enabled" {% if form.oura_connection_enabled %}checked{% endif %}><label class="form-check-label" for="oura_connection_enabled">Allow Oura connection</label></div>
                     {% endif %}

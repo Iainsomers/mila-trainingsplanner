@@ -1167,14 +1167,14 @@ def slot_paste(request, yyyy, mm, dd, slot_index):
     slot.segments.all().delete()
     watch_origin = (request.POST.get("watch_origin") or "").strip().lower()
     watch_loads = []
-    if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+    if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         try:
             decoded_loads = json.loads(request.POST.get("watch_loads") or "[]")
             if isinstance(decoded_loads, list):
                 watch_loads = [item for item in decoded_loads if isinstance(item, dict)]
         except (TypeError, ValueError):
             watch_loads = []
-    slot.source = watch_origin if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"} else "planned"
+    slot.source = watch_origin if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"} else "planned"
     slot.watch_loads = watch_loads
     slot.save(update_fields=["source", "watch_loads", "updated_at"])
 
@@ -1459,11 +1459,14 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     if not athlete:
         athlete = _get_flex_athlete_from_request(request, selected_plan)
 
-    if request.method == "POST" and request.POST.get("watch_origin","").strip().lower() == "watch_e":
+    if request.method == "POST" and request.POST.get("watch_origin","").strip().lower() in {"watch_e", "watch_f"}:
         from django.core import signing
         from core.views.garmin_e import preview_digest
         if not athlete:
             return HttpResponse("Athlete not found.",status=403)
+        signed_origin = request.POST.get("watch_origin", "").strip().lower()
+        if signed_origin == "watch_f" and not athlete.garmin_model_f_enabled:
+            return HttpResponse("Model F is disabled.", status=403)
         try:
             fields = {"wu":request.POST.get("wu_text",""),"main":request.POST.get("core_text",""),
                       "cd":request.POST.get("cd_text","")}
@@ -1482,11 +1485,11 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             loads = json.loads(request.POST.get("watch_loads","[]"))
             expected = [request.user.pk,athlete.pk,date_cls(int(yyyy),int(mm),int(dd)).isoformat(),
                         preview_digest(fields,loads)]
-            verified = signing.loads(request.POST.get("watch_validation",""),salt="garmin-e-save",max_age=3600)
+            verified = signing.loads(request.POST.get("watch_validation",""),salt="garmin-f-save" if signed_origin == "watch_f" else "garmin-e-save",max_age=3600)
             if verified != expected:
                 raise ValueError
         except (signing.BadSignature,ValueError,TypeError):
-            return HttpResponse("Reopen Garmin E and review the measured proposal before saving.",status=400)
+            return HttpResponse("Reopen the Garmin preview and review the measured proposal before saving.",status=400)
 
     if athlete and requested_plan_id.isdigit() and not selected_plan:
         requested_plan = _filter_owned(TrainingPlan.objects.all(), request).filter(id=int(requested_plan_id)).first()
@@ -1534,7 +1537,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     if is_athlete_year_calendar and not athlete_year_can_edit_training and request.method == "POST":
         return HttpResponse("Future training can only be edited by a coach.", status=403)
 
-    preserve_watch_fields = (request.POST.get('watch_origin') or '').strip().lower() in {'watch_a','watch_b','watch_c','watch_d','watch_e'}
+    preserve_watch_fields = (request.POST.get('watch_origin') or '').strip().lower() in {'watch_a','watch_b','watch_c','watch_d','watch_e','watch_f'}
     strength_only = (request.POST.get('watch_origin') or '').strip().lower() == 'watch_e' and bool(request.POST.get("watch_strength_text"))
     alternative_only = preserve_watch_fields and request.POST.get('watch_fields') == 'alternative'
     alternative_replace = preserve_watch_fields and request.POST.get('watch_fields') == 'alternative_replace'
@@ -1557,6 +1560,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     tb_show_sprint = _tb_flag(request, "tb_show_sprint", True)
     tb_show_core2 = _tb_flag(request, "tb_show_core2", True)
     tb_show_cd = _tb_flag(request, "tb_show_cd", True)
+    if request.POST.get("watch_origin", "").strip().lower() == "watch_f":
+        tb_show_wu = tb_show_cd = True
 
     eff = _get_effective_slot(selected_plan, athlete, d, slot_index, prefetch_segments=True)
     visible_slot = eff["visible_slot"]
@@ -1653,7 +1658,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         sprint_seg = visible_slot.segments.filter(type="SPR").order_by("order", "id").first() if visible_slot else None
         core_segs = list(visible_slot.segments.filter(type="CORE").order_by("order", "id")) if visible_slot else []
         core_text = " // ".join(seg.text for seg in core_segs if seg.text)
-        if getattr(visible_slot, "source", "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+        if getattr(visible_slot, "source", "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
             core_text = normalize_watch_main_text(core_text)
         core2_seg = visible_slot.segments.filter(type="CORE2").order_by("order", "id").first() if visible_slot else None
         alt_segs = list(visible_slot.segments.filter(type="ALT").order_by("order", "id")) if visible_slot else []
@@ -1698,7 +1703,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 "is_watch_slot": bool(
                     visible_slot
                     and str(getattr(visible_slot, "source", "") or "")
-                    in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}
+                    in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}
                 ),
                 "has_athlete_override": has_athlete_override,
                 "is_flex_source": _is_flex_source(request),
@@ -1727,7 +1732,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             plan=selected_plan, athlete=athlete, date=d, slot_index=slot_index).first()
         if not restore_slot or not isinstance(restore_slot.watch_plan_snapshot, dict):
             return HttpResponse("No saved original plan", status=409)
-        is_watch = restore_slot.source in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}
+        is_watch = restore_slot.source in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}
         if (version == "watch") == is_watch:
             return HttpResponse(status=204)
         if is_watch:
@@ -1859,7 +1864,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     protected_watch_segments = []
     append_running = False
     watch_preserve_source = visible_slot
-    if (request.POST.get("watch_origin") or "").strip().lower() in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+    if (request.POST.get("watch_origin") or "").strip().lower() in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         original_slot = visible_slot
         if not has_athlete_override and athlete and _is_flex_planner_plan(selected_plan):
             base_slot = _base_planning_slot_for_slot_reset(athlete, d, slot_index)
@@ -1880,7 +1885,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 for segment in original_slot.segments.all()
                 if segment.type not in watch_replaced_types
             ]
-        if not alternative_only and str(getattr(original_slot, "source", "planned")) not in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+        if not alternative_only and str(getattr(original_slot, "source", "planned")) not in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
             original_watch_plan = {"segments": _week_segment_payload(original_slot), "segment_order":getattr(original_slot, "segment_order", [])}
     if athlete:
         slot, _ = TrainingSlot.objects.get_or_create(date=d, slot_index=slot_index, plan=selected_plan, athlete=athlete)
@@ -1952,7 +1957,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         if not watch_sprint:
             sprint_text = ''
         selected_standard_strength = None
-        core_text = normalize_watch_main_text(core_text)
+        if watch_origin != "watch_f":
+            core_text = normalize_watch_main_text(core_text)
     if alternative_only or alternative_replace:
         wu_text = core_text = cd_text = ''
     if core_text and not preserve_watch_fields:
@@ -2263,14 +2269,14 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         slot.save(update_fields=["watch_plan_snapshot"])
 
     watch_loads = []
-    if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+    if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         try:
             decoded_loads = json.loads(request.POST.get("watch_loads") or "[]")
             if isinstance(decoded_loads, list):
                 watch_loads = [item for item in decoded_loads if isinstance(item, dict)]
         except (TypeError, ValueError):
             watch_loads = []
-    elif str(getattr(visible_slot, "source", "") or "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+    elif str(getattr(visible_slot, "source", "") or "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         # A normal edit of an imported workout does not post watch_origin or
         # watch_loads. Keep the measured laps authoritative; newly added
         # segment types (for example a manual CD) are added from their parsed
@@ -2286,7 +2292,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                  if not watch_sprint or (load.get("segment") != "SPR" and load.get("recording_role") != "sprint")],
                 [load for load in watch_loads if load.get("segment", "CORE") not in {"WU", "CD"}],
             )
-        slot.source = watch_origin if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"} else "planned"
+        slot.source = watch_origin if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"} else "planned"
         slot.watch_loads = watch_loads
         slot.save(update_fields=["source", "watch_loads", "updated_at"])
 
@@ -2352,7 +2358,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     if not alternative_only and core_text:
         parts = []
         for core_part in split_main_segments(core_text):
-            parts.extend(_expand_repeated_core_set_parts(core_part))
+            parts.extend([core_part] if watch_origin == "watch_f" else _expand_repeated_core_set_parts(core_part))
 
         if append_running:
             order = max((seg.order for seg in slot.segments.filter(type="CORE")), default=2) + 1
@@ -2361,8 +2367,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             order = 3
 
         for part in parts:
-            zone_range_parts = _core_zone_range_parts(part)
-            t_range_parts = None if zone_range_parts else _core_t_range_parts(part)
+            zone_range_parts = None if watch_origin == "watch_f" else _core_zone_range_parts(part)
+            t_range_parts = None if zone_range_parts or watch_origin == "watch_f" else _core_t_range_parts(part)
             range_parts = zone_range_parts or t_range_parts
 
             if range_parts:
@@ -2491,7 +2497,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     if not alternative_only:
         save_processed_main_reps(slot)
         sync_athlete_auto_wucd_overrides(slot, selected_plan, core_text)
-    if slot.source in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e"}:
+    if slot.source in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         slot.watch_training_snapshot = _watch_version_payload(slot)
         slot.save(update_fields=["watch_training_snapshot"])
     _bump_stats_version()

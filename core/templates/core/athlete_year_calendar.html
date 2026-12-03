@@ -2600,6 +2600,7 @@
       <button type="button" id="suggestInputBtn" class="btn btn-sm btn-outline-primary">Polar A</button>
       <button type="button" id="suggestInputBtnB" class="btn btn-sm btn-outline-primary">Polar B</button>
       {% endif %}
+      {% if show_garmin_f %}<button type="button" id="suggestInputBtnF" class="btn btn-sm btn-outline-primary">Garmin F</button>{% endif %}
       {% if show_garmin_e %}<button type="button" id="suggestInputBtnE" class="btn btn-sm btn-outline-primary">Garmin E</button>{% endif %}
       <button type="button" id="deleteWatchInputBtn" class="btn btn-sm btn-outline-danger" style="display:none;">Delete input</button>
       <button type="button" id="commentOkBtn" class="btn btn-sm btn-primary evaluation-ok-btn" disabled>OK</button>
@@ -3149,7 +3150,7 @@
             });
             box.appendChild(alternatives);
           }
-          var hasUsableTrainingFields = !!(fields.main || fields.alt || fields.alternative || fields.strength);
+          var hasUsableTrainingFields = !!(fields.main || fields.alt || fields.alternative || fields.strength || (model === "F" && (fields.wu || fields.cd)));
           var canDiscussGarminE = model === "E" && (part.watch_loads || []).length;
           if (hasUsableTrainingFields || canDiscussGarminE) {
             var actions = document.createElement("div");
@@ -3369,7 +3370,7 @@
     if (model === "E" && eAutoTasks.length) eAutoTasks[0]();
   }
   function useWatchTraining(fields, watchLoads, slotIndex, button, model, add, validation) {
-    if (!activeDate || !activeAthlete || !fields || !(fields.main || fields.alt || fields.alternative || fields.strength)) return;
+    if (!activeDate || !activeAthlete || !fields || !(fields.main || fields.alt || fields.alternative || fields.strength || (model === "F" && (fields.wu || fields.cd)))) return;
     var originalLabel = button.textContent;
     button.disabled = true;
     button.textContent = "Saving...";
@@ -3392,7 +3393,7 @@
     formData.append("cd_text", fields.cd || "");
     formData.append("watch_origin", "watch_" + String(model || "A").toLowerCase());
     formData.append("watch_loads", JSON.stringify(watchLoads || []));
-    if (model === "E") formData.append("watch_validation", validation || "");
+    if (model === "E" || model === "F") formData.append("watch_validation", validation || "");
     var dateParts = activeDate.split("-");
     var targetPlanId = "";
     document.querySelectorAll('.slotbox[data-date][data-slot-index]').forEach(function(slotBox) {
@@ -3412,7 +3413,7 @@
       credentials: "same-origin"
     }).then(function(response) {
       if (!response.ok) {
-        if (model === "E") return response.text().then(function(message) {
+        if (model === "E" || model === "F") return response.text().then(function(message) {
           throw new Error(message && message.length < 400 && message.indexOf("<") < 0 ?
             message : "Training could not be saved. Check that this day has an editable training slot.");
         });
@@ -3688,6 +3689,7 @@
   var polarButtonB = document.getElementById("suggestInputBtnB");
   if (polarButtonA) polarButtonA.addEventListener("click", function() { showWatchModel("A"); });
   if (polarButtonB) polarButtonB.addEventListener("click", function() { showWatchModel("B"); });
+  {% include "core/partials/garmin_f.js.html" %}
   if (document.getElementById("suggestInputBtnE")) document.getElementById("suggestInputBtnE").addEventListener("click", function() { showWatchModel("E"); });
   document.getElementById("suggestInputPlaceholderClose").addEventListener("click", hideSuggestInputPlaceholder);
   document.getElementById("suggestInputPlaceholder").addEventListener("click", function(event) {

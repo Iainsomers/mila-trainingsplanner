@@ -1,0 +1,185 @@
+from copy import deepcopy
+from datetime import datetime, timezone
+import json
+from types import SimpleNamespace
+from unittest.mock import patch
+from urllib.parse import urlencode
+
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+
+from core.garmin_f import template_fields, checked_mapping, targets
+from core.models import Athlete, GarminActivitySummary, TrainingSlot
+from core.views.garmin import CONSENT_VERSION
+from core.watch_processing import structured_segment_loads, align_watch_loads
+
+
+def example():
+    template = dict(wu="1000m z1", main1="2*1000m z2", main2="500m z3", main3="", cd="1000m z1")
+    values = [(1000,300),(1000,240),(100,60),(1000,230),(100,45),(500,100),(1000,310)]
+    part = {"watch_loads": [dict(meters=m, seconds=s, zone="1", segment="CORE") for m,s in values]}
+    mapping = dict(wu=[[1]],main1=[[2],[4]],main2=[[6]],main3=[],cd=[[7]])
+    return template,part,mapping,[3,5]
+
+
+class GarminFMappingTests(SimpleTestCase):
+    def test_exact_template_and_measurements_preserved(self):
+        template,part,mapping,recovery = example()
+        original = deepcopy(part)
+        fields,loads = checked_mapping(part,template,mapping,recovery)
+        self.assertEqual(fields,dict(wu=template["wu"],main="2*1000m z2 // 500m z3",cd=template["cd"]))
+        self.assertEqual([(l["meters"],l["seconds"]) for l in loads],[(l["meters"],l["seconds"]) for l in original["watch_loads"]])
+        self.assertEqual([l["zone"] for l in loads],["1","2","1","2","1","3","1"])
+        self.assertEqual(part,original)
+        self.assertEqual(align_watch_loads(loads,"99999m z1",""),loads)
+        self.assertEqual([l["f_field"] for l in loads],["wu","main1","recovery","main1","recovery","main2","cd"])
+        seg = SimpleNamespace(type="CORE",text=template["main1"])
+        self.assertEqual([l["seconds"] for l in structured_segment_loads(seg,loads)],[240,230])
+
+    def test_rejects_overlap_missing_invented_and_wrong_target(self):
+        template,part,mapping,recovery = example()
+        for key,value in (("wu",[[99]]),("wu",[[2]]),("main1",[[2]]),("main2",[[3]]),("main1",[[4],[2]])):
+            with self.subTest(key=key,value=value), self.assertRaises(ValueError):
+                checked_mapping(part,template,dict(mapping,**{key:value}),recovery)
+        with self.assertRaisesRegex(ValueError,"3, 5"):
+            checked_mapping(part,template,mapping,[])
+
+    def test_mixed_repeated_autolaps_do_not_need_set_pause(self):
+        template = dict.fromkeys(("wu","main1","main2","main3","cd"),"")
+        template["main1"]="2*(3000m z2-2000m z2-1000m z3)"
+        part = {"watch_loads":[dict(meters=1000,seconds=210,zone="1") for _ in range(12)]}
+        fields,loads = checked_mapping(part,template,{"main1":[[1,2,3],[4,5],[6],[7,8,9],[10,11],[12]]},[])
+        self.assertEqual(fields["main"],template["main1"])
+        self.assertEqual([l["zone"] for l in loads],["2"]*5+["3"]+["2"]*5+["3"])
+        self.assertEqual(targets("6*6' z3 p1")[0],(0,360,"3"))
+
+    def test_zone_range_retains_measured_zones_and_bad_measurements_rejected(self):
+        template=dict.fromkeys(("wu","main1","main2","main3","cd"), "")
+        template["main1"]="2000m z1>z2"
+        part={"watch_loads":[dict(meters=1000,seconds=300,zone="1"),dict(meters=1000,seconds=260,zone="2")]}
+        fields,loads=checked_mapping(part,template,{"main1":[[1,2]]},[])
+        self.assertEqual([l["zone"] for l in loads],["1","2"])
+        self.assertEqual(fields["main"],template["main1"])
+        part["watch_loads"][0]["meters"]=float("nan")
+        with self.assertRaises(ValueError):
+            checked_mapping(part,template,{"main1":[[1,2]]},[])
+
+    def test_invalid_template(self):
+        for value in (dict.fromkeys(("wu","main1","main2","main3","cd"),""), {"main1":"1000m z2"}, dict(example()[0],main1="1000m z2 // 500m z3")):
+            with self.assertRaises(ValueError):
+                template_fields(value)
+
+
+class GarminFEndpointTests(TestCase):
+    def setUp(self):
+        self.coach = get_user_model().objects.create_user(username="f-coach",is_staff=True)
+        self.athlete = Athlete.objects.create(owner=self.coach,name="F Runner",birth_year=2000,gender="X",
+            garmin_model_f_enabled=True,garmin_connection_enabled=True,
+            garmin_ai_consent_at=datetime.now(timezone.utc),garmin_ai_consent_version=CONSENT_VERSION)
+        self.template,self.part,self.mapping,self.recovery=example()
+        GarminActivitySummary.objects.create(athlete=self.athlete,activity_id="f-example",
+            activity_start=datetime(2026,11,14,10,tzinfo=timezone.utc),activity_date="2026-11-14",
+            distance_m=4700,duration_s=1285,analysis_data={"laps":[dict(distance=l["meters"],elapsed_time=l["seconds"]) for l in self.part["watch_loads"]]})
+        self.client.force_login(self.coach)
+        self.url = reverse("garmin_type_f_ayc")+"?"+urlencode(dict(athlete=self.athlete.pk,date="2026-11-14"))
+
+    def assign(self,action="manual"):
+        session=self.client.get(self.url).json()["results"][0]
+        return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
+            template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
+
+    def test_open_never_asks_ai_and_optin_enforced(self):
+        with patch("core.views.garmin_f.ask_model") as model:
+            data=self.client.get(self.url).json()
+            self.assertTrue(data["ok"])
+            self.assertEqual(len(data["results"][0]["parts"][0]["watch_loads"]),7)
+            self.assertEqual(data["results"][0]["parts"][0]["training_fields"],{})
+            model.assert_not_called()
+        self.athlete.garmin_model_f_enabled=False;self.athlete.save()
+        self.assertEqual(self.client.get(self.url).status_code,403)
+        self.assertEqual(self.client.post(self.url,{}).status_code,403)
+        self.assertFalse(Athlete().garmin_model_f_enabled)
+
+    def test_ai_cannot_rewrite_template_and_partial_cannot_save(self):
+        with patch("core.views.garmin_f.ask_model",return_value=dict(reply="Done",mapping=self.mapping,recovery=self.recovery,template={"main1":"8000m z6"})):
+            data=self.assign("match").json()
+        self.assertTrue(data["ok"],data)
+        self.assertEqual(data["fields"]["main"],"2*1000m z2 // 500m z3")
+        with patch("core.views.garmin_f.ask_model",return_value=dict(reply="Done",mapping={},recovery=[])):
+            partial=self.assign("match").json()
+        self.assertFalse(partial["ok"])
+        self.assertNotIn("validation",partial)
+        self.assertIn("WU",partial["message"])
+
+    def test_manual_save_clock_diary_and_tamper(self):
+        data=self.assign().json()
+        self.assertTrue(data["ok"],data)
+        fields=data["fields"]
+        url=reverse("slot_modal",args=[2026,11,14,0])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
+        payload=dict(watch_origin="watch_f",watch_validation=data["validation"],watch_loads=json.dumps(data["watch_loads"]),
+                     wu_text=fields["wu"],core_text=fields["main"],cd_text=fields["cd"])
+        rejected=self.client.post(url,dict(payload,core_text="8000m z6"))
+        self.assertEqual(rejected.status_code,400)
+        saved=self.client.post(url,payload)
+        self.assertEqual(saved.status_code,200,saved.content[:300])
+        slot=TrainingSlot.objects.get(athlete=self.athlete,date="2026-11-14",slot_index=0)
+        self.assertEqual(slot.source,"watch_f")
+        self.assertEqual(slot.core_text(),fields["main"])
+        from core.views.calendar import _annotate_slot_segment_display_times
+        display_slot=TrainingSlot.objects.prefetch_related("segments").get(pk=slot.pk)
+        _annotate_slot_segment_display_times(display_slot,self.athlete)
+        for seg in display_slot.segments.all():
+            self.assertTrue(seg.display_text.startswith(seg.text),seg.display_text)
+        self.assertEqual([r["measured_seconds"] for r in slot.watch_main_reps],[240,230,100])
+        from core.views.calendar import _watch_segment_loads, _ayc_slot_loads_for_totals
+        first=slot.segments.filter(type="CORE").order_by("order").first()
+        self.assertEqual([l["seconds"] for l in _watch_segment_loads(first)],[240,230])
+        totals=_ayc_slot_loads_for_totals(slot,self.athlete)
+        self.assertEqual(sum(l["meters"] for l in totals if l["zone"]=="3"),500)
+        self.athlete.garmin_model_f_enabled=False;self.athlete.save()
+        self.assertEqual(self.client.post(url,payload).status_code,403)
+
+    def test_other_coach_denied_and_manual_without_ai_consent(self):
+        other=get_user_model().objects.create_user(username="other-f",is_staff=True)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(self.url).status_code,403)
+        self.client.force_login(self.coach)
+        self.athlete.garmin_ai_consent_at=None;self.athlete.save()
+        self.assertTrue(self.assign().json()["ok"])
+        with patch("core.views.garmin_f.ask_model") as model:
+            self.assertEqual(self.assign("match").status_code,403)
+            model.assert_not_called()
+
+    def test_coach_controls_optin_athlete_cannot_change_it(self):
+        self.athlete.name="Runner One";self.athlete.gender="V";self.athlete.save()
+        runner=get_user_model().objects.create_user(username="f-runner",first_name="Runner",last_name="One")
+        settings_url=reverse("coach_athlete_edit",args=[self.athlete.pk])
+        self.assertContains(self.client.get(settings_url),'id="garmin_model_f_enabled"')
+        payload=dict(name="Runner One",gender="V",birth_year="2000",zone_method="manual",
+                     z1_pace="6:00",z2_pace="5:30",z3_pace="5:00",z4_pace="4:30",z5_pace="4:00")
+        self.assertEqual(self.client.post(settings_url,payload).status_code,302)
+        self.athlete.refresh_from_db();self.assertFalse(self.athlete.garmin_model_f_enabled)
+        self.client.force_login(runner)
+        self.assertNotContains(self.client.get(reverse("athlete_settings")),'id="garmin_model_f_enabled"')
+        self.client.post(reverse("athlete_settings"),dict(payload,garmin_model_f_enabled="on"))
+        self.athlete.refresh_from_db();self.assertFalse(self.athlete.garmin_model_f_enabled)
+        self.client.force_login(self.coach)
+        self.assertEqual(self.client.post(settings_url,dict(payload,garmin_model_f_enabled="on")).status_code,302)
+        self.athlete.refresh_from_db();self.assertTrue(self.athlete.garmin_model_f_enabled)
+
+    def test_identical_main_fields_keep_distinct_source_times(self):
+        self.template["main1"]="1000m z2"
+        self.template["main2"]="1000m z2"
+        self.template["main3"]="500m z3"
+        self.mapping.update(main1=[[2]],main2=[[4]],main3=[[6]])
+        data=self.assign().json();self.assertTrue(data["ok"],data)
+        url=reverse("slot_modal",args=[2026,11,14,0])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
+        fields=data["fields"]
+        response=self.client.post(url,dict(watch_origin="watch_f",watch_validation=data["validation"],watch_loads=json.dumps(data["watch_loads"]),
+            wu_text=fields["wu"],core_text=fields["main"],cd_text=fields["cd"]))
+        self.assertEqual(response.status_code,200)
+        slot=TrainingSlot.objects.get(athlete=self.athlete,date="2026-11-14",slot_index=0)
+        from core.views.calendar import _watch_segment_loads
+        segments=list(slot.segments.filter(type="CORE").order_by("order"))
+        self.assertEqual([_watch_segment_loads(s)[0]["seconds"] for s in segments],[240,230,100])

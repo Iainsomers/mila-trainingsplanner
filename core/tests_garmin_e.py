@@ -40,6 +40,89 @@ def fixture():
 
 
 class GarminEValidationTests(SimpleTestCase):
+    def test_continuous_run_counts_hr_zones_per_source_lap(self):
+        from core.views.calendar import _ayc_slot_loads_for_totals
+
+        meters = [1006.02,1001.98,996.6,1001.02,1000.24,1000.83,999.16,706.62]
+        seconds = [246,249,239,247,248,237,248,171]
+        tails = [132,141,141,142,146,138,149,149]
+        athlete = SimpleNamespace(zone_hr_bpm={"1": "145", "2": "146-163"})
+        part = {"watch_loads": [dict(segment="CORE", meters=m, seconds=t,
+                    zone="2" if i == 5 else "1", hr_samples=[[t-1,hr]])
+                    for i,(m,t,hr) in enumerate(zip(meters,seconds,tails))]}
+        proposal = dict(warmup_laps=[],cooldown_laps=[],recovery_laps=[],
+                        reps=[dict(laps=list(range(1,9)),target_meters=7712)])
+        before = deepcopy(part)
+        for basis in ("auto", "hr"):
+            with self.subTest(basis=basis):
+                result = checked_proposal(part, proposal, athlete=athlete, zone_basis=basis)
+                self.assertEqual([load["zone"] for load in result["watch_loads"]],
+                                 ["1","1","1","1","2","1","2","2"])
+                slot = SimpleNamespace(source="watch_e",watch_loads=result["watch_loads"],
+                                       segments=SimpleNamespace(all=lambda: []))
+                totals = _ayc_slot_loads_for_totals(slot, athlete)
+                self.assertAlmostEqual(sum(load["meters"] for load in totals if load["zone"] == "1"),5006.45)
+                self.assertAlmostEqual(sum(load["meters"] for load in totals if load["zone"] == "2"),2706.02)
+                self.assertAlmostEqual(sum(load["meters"] for load in totals),sum(meters))
+        pace = checked_proposal(part,proposal,athlete=athlete,zone_basis="pace")
+        self.assertEqual([load["zone"] for load in pace["watch_loads"]],
+                         [load["zone"] for load in part["watch_loads"]])
+        part["watch_loads"][0].pop("hr_samples")
+        missing = checked_proposal(part,proposal,athlete=athlete,zone_basis="auto")
+        self.assertEqual(missing["watch_loads"][0]["zone"], "1")
+        self.assertIn("lack usable HR",missing["e_zone_note"])
+        # Distinct interval efforts keep their full-rep End HR classification.
+        interval = dict(proposal,recovery_laps=[5],reps=[dict(laps=[1,2,3,4],target_meters=4000),
+                                                       dict(laps=[6,7,8],target_meters=2700)])
+        slow = deepcopy(before)
+        slow["watch_loads"][4].update(meters=100,seconds=100)
+        checked = checked_proposal(slow,interval,athlete=athlete,zone_basis="hr")
+        self.assertEqual([checked["watch_loads"][i]["zone"] for i in (5,6,7)],["2"]*3)
+        self.assertEqual(before["watch_loads"][1:],part["watch_loads"][1:])
+
+    def test_zoned_mixed_autolaps_bind_by_order_without_series_pause(self):
+        # Screenshot's complete 18-lap recording; no synthetic extra reps.
+        values = [(1000,212.88),(1000,208.28),(1000,209.59),(158.73,60.88),
+                  (1000,210.33),(1000,207.64),(121.51,45.97),(989.42,197.06),
+                  (75.52,30.94),(1000,208.19),(1000,208.39),(1000,209.16),
+                  (158.52,62.94),(1000,209.98),(1000,208.61),(138.44,47.01),
+                  (1000,196.05),(155.9,227.09)]
+        part = {"watch_loads": [dict(segment="CORE", meters=m, seconds=t,
+                    zone="3" if i in (8,17) else "1" if i in (4,7,9,13,16,18) else "2")
+                    for i,(m,t) in enumerate(values,1)]}
+        proposal = dict(warmup_laps=[],cooldown_laps=[],recovery_laps=[4,7,9,13,16,18],
+                        reps=[dict(laps=laps,target_meters=target) for laps,target in
+                              [([1,2,3],3000),([5,6],2000),([8],1000),
+                               ([10,11,12],3000),([14,15],2000),([17],1000)]])
+        before = deepcopy(part)
+        for command in ("2*(3000m z2-2000m z2-1000m z3)",
+                        "2x(3000m Z2 - 2000m Z2 - 1000m Z3)"):
+            with self.subTest(command=command):
+                updated = explicit_distance_sets(proposal, command)
+                self.assertIsNotNone(updated)
+                corrected, changed = apply_explicit_zone_labels(proposal, command)
+                self.assertTrue(changed)
+                self.assertEqual(updated, corrected)
+                result = checked_proposal(part, updated, zone_basis="pace")
+                self.assertEqual(result["training_fields"]["main"],
+                                 "2×(3000 m Z2 - 2000 m Z2 - 1000 m Z3)")
+                self.assertEqual(updated["recovery_laps"], proposal["recovery_laps"])
+                self.assertEqual(updated["reps"], proposal["reps"])
+                self.assertEqual([(l["meters"], l["seconds"], l["zone"]) for l in result["watch_loads"]],
+                                 [(l["meters"], l["seconds"], l["zone"]) for l in part["watch_loads"]])
+                self.assertEqual(len(processed_main_reps(SimpleNamespace(source="watch_e",
+                    watch_loads=result["watch_loads"], segments=SimpleNamespace(all=lambda: [])))), 6)
+        self.assertEqual(part, before)
+        self.assertIsNone(explicit_distance_sets(proposal, "3*(3000m z2-2000m z2-1000m z3)"))
+        self.assertIsNone(explicit_distance_sets(proposal, "2*(3000m z2-1000m z3-2000m z2)"))
+        ambiguous = deepcopy(proposal)
+        ambiguous["reps"] *= 2
+        self.assertIsNone(explicit_distance_sets(ambiguous, "2*(3000m z2-2000m z2-1000m z3)"))
+        invalid = deepcopy(updated)
+        invalid["zone_labels"][0]["first_lap"] = 5
+        with self.assertRaises(ValueError):
+            checked_proposal(part, invalid, zone_basis="pace")
+
     def test_short_final_recovery_can_use_the_nominal_pair_duration(self):
         athlete = SimpleNamespace(zone_hr_bpm={"1": "145", "2": "146-160", "3": "161-175"}, alternative_hr_correction=0)
         durations = [300] + [45, 15] * 38 + [45, 9]
@@ -770,6 +853,22 @@ class GarminEValidationTests(SimpleTestCase):
 
 @override_settings(GARMIN_CLIENT_ID="test",GARMIN_CLIENT_SECRET="test",GARMIN_REDIRECT_URI="https://example.org/callback/")
 class GarminEEndpointTests(TestCase):
+    @patch("core.views.garmin_e.ask_model")
+    def test_zoned_mixed_request_updates_preview_without_model_discussion(self, model):
+        model.return_value = {"reply": "Measured work pattern.", "intent": "update",
+                              "proposal": self.proposal, "zone_basis": "pace"}
+        initial = self.chat("Analyze training").json()["results"][0]["parts"][0]
+        self.assertTrue(initial["e_usable"])
+        model.reset_mock()
+        updated = self.chat("2*(200m z2-100m z3)").json()["results"][0]["parts"][0]
+        self.assertTrue(updated["e_usable"], updated.get("chat_reply"))
+        self.assertEqual(updated["training_fields"]["main"], "2×(200 m Z2 - 100 m Z3)")
+        self.assertEqual(updated["training_fields"]["wu"], initial["training_fields"]["wu"])
+        self.assertTrue(updated["e_validation"])
+        self.assertEqual([(load["meters"], load["seconds"]) for load in updated["watch_loads"]],
+                         [(load["meters"], load["seconds"]) for load in initial["watch_loads"]])
+        model.assert_not_called()
+
     @patch("core.views.garmin_e.ask_model")
     def test_explicit_recovery_split_preserves_both_parts_of_the_source_lap(self, model):
         durations = [625] + [242, 118] * 4 + [240, 296] + [30, 90] * 7 + [30, 168, 600]
