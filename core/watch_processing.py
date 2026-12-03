@@ -424,6 +424,8 @@ def processed_main_reps(slot):
                         "average_hr_last_15": block[-1].get("average_hr_last_15"),
                         "hr_tail": tail_hr(block),
                         "counted_zones": sorted({str(load.get("zone")) for load in block} & set("1234567")),
+                        "overwritten_zones": sorted({str(load.get("zone")) for load in block
+                                                     if load.get("f_zone_overwritten")} & set("1234567")),
                     })
                 return output
 

@@ -175,6 +175,22 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(data["recovery"], [3, 5])
         self.assertIn("validation", data)
         self.assertFalse(TrainingSlot.objects.filter(athlete=self.athlete).exists())
+        self.template = {**data["template"], "main1": "2*1000m z4"}
+        self.mapping = data["mapping"]
+        self.recovery = data["recovery"]
+        manual = self.assign().json()
+        self.assertTrue(manual["ok"], manual)
+        self.assertEqual([i for i, lap in enumerate(manual["watch_loads"], 1) if lap.get("f_zone_overwritten")], [2, 4])
+        save_url = reverse("slot_modal", args=[2026, 11, 14, 1]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, source="athlete_year"))
+        response = self.client.post(save_url, {
+            "wu_text": manual["fields"]["wu"], "core_text": manual["fields"]["main"], "cd_text": manual["fields"]["cd"],
+            "watch_origin": "watch_f", "watch_validation": manual["validation"],
+            "watch_loads": json.dumps(manual["watch_loads"]),
+        })
+        self.assertEqual(response.status_code, 200)
+        slot = TrainingSlot.objects.get(athlete=self.athlete, slot_index=1)
+        self.assertEqual([rep["overwritten_zones"] for rep in slot.watch_main_reps], [["4"], ["4"], []])
         self.athlete.garmin_ai_consent_at = None
         self.athlete.save(update_fields=["garmin_ai_consent_at"])
         self.assertEqual(self.assign("suggest").status_code, 403)

@@ -15,6 +15,45 @@
       if (!Number.isFinite(centiseconds) || centiseconds <= 0) return "—";
       return Math.floor(centiseconds/6000)+":"+((centiseconds%6000)/100).toFixed(2).padStart(5,"0");
     }
+    function proposalKey(proposal) {
+      function normalized(text) {
+        return (text||"").toLowerCase().replace(/[×*]/g,"x").replace(/[′’]/g,"'").replace(/[–—]/g,"-").replace(/\s+/g,"");
+      }
+      var fields=proposal.fields;
+      var sources=fields.alt?(proposal.watch_loads||[]).map(load=>
+        (load.alt_laps||[]).map(lap=>[lap.lap,lap.seconds,lap.role])):[
+        ...["wu","main1","main2","main3","cd"].map(key=>proposal.mapping?.[key]||[]),
+        [...(proposal.recovery||[])].sort((a,b)=>a-b)
+      ];
+      return JSON.stringify([["wu","main","cd","alt"].map(key=>normalized(fields[key])),sources]);
+    }
+    function confirmOverwrite(button, save) {
+      var dialog=element("dialog",popup);
+      dialog.className="border rounded p-3 shadow";
+      dialog.style.maxWidth="calc(100vw - 2rem)";
+      var message="Manual overwrite could not be matched with AI. Continue?";
+      dialog.setAttribute("aria-label",message);
+      element("p",dialog,message);
+      var actions=element("div",dialog);
+      actions.className="d-flex justify-content-end gap-2";
+      var no=element("button",actions,"No");
+      no.type="button";no.className="btn btn-sm btn-outline-secondary";
+      var yes=element("button",actions,"Yes");
+      yes.type="button";yes.className="btn btn-sm btn-primary";
+      no.onclick=function(){dialog.close();};
+      yes.onclick=function(){dialog.close();save();};
+      dialog.addEventListener("keydown",function(event){if(event.key==="Escape") event.stopPropagation();});
+      dialog.addEventListener("close",function(){dialog.remove();button.focus();});
+      dialog.showModal();
+      no.focus();
+    }
+    function saveProposal(result, baseline, slot, button, stillValid) {
+      function save(){
+        if(stillValid()) useWatchTraining(result.fields,result.watch_loads,slot,button,"F",false,result.validation);
+      }
+      if(baseline && proposalKey(result)!==baseline) confirmOverwrite(button,save);
+      else save();
+    }
     function groups(text) {
       if (!text.trim()) return [];
       return text.split(";").map(function(group) {
@@ -49,7 +88,7 @@
           var notice=element("p",box,session.f_ai_allowed?"":"AI permission is required for a checked Alternative proposal.");
           notice.setAttribute("role","status");
           var actions=element("div",box);actions.className="d-flex flex-wrap gap-2 mb-2";
-          var checkedAlternative=null, alternativeBusy=false, alternativeEdits=[], alternativeVersion=0;
+          var checkedAlternative=null, alternativeBaseline=null, alternativeBusy=false, alternativeEdits=[], alternativeVersion=0;
           function invalidateAlternative(){
             alternativeVersion++;
             checkedAlternative=null;
@@ -102,6 +141,7 @@
                 if(!current(box) || version!==alternativeVersion) return;
                 if(result.ok){
                   checkedAlternative=result;
+                  if(!checking) alternativeBaseline=proposalKey(result);
                   showAlternativeBlocks(result.watch_loads);
                   notice.textContent="Checked Alternative preview";
                   useButtons.forEach(function(button){button.disabled=false;});
@@ -120,8 +160,9 @@
             var button=element("button",actions,slot===1?"Use AM":"Use PM");
             button.type="button";button.className="btn btn-sm btn-outline-primary";button.disabled=true;
             button.onclick=function(){
-              if(current(box) && checkedAlternative && !alternativeBusy)
-                useWatchTraining(checkedAlternative.fields,checkedAlternative.watch_loads,slot,button,"F",false,checkedAlternative.validation);
+              var proposal=checkedAlternative;
+              if(current(box) && proposal && !alternativeBusy)
+                saveProposal(proposal,alternativeBaseline,slot,button,()=>current(box) && checkedAlternative===proposal);
             };
             return button;
           });
@@ -143,7 +184,7 @@
         var grid = element("div",box); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
         var keys=["wu","main1","main2","main3","cd"], labels=["WU","Main 1","Main 2","Main 3","CD"];
         var colors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"], shades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
-        var texts={}, sources={}, entered={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
+        var texts={}, sources={}, entered={}, enteredRecovery="", rows=[], validated=null, baseline=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         keys.forEach(function(key,i) {
           var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+colors[i]+";padding:6px;background:"+shades[i];
@@ -208,14 +249,21 @@
               recoveryInput.value=[currentRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
               paint(result.mapping,result.recovery);
             }
-            if(result.ok){validated=result;buttons.forEach(function(b){b.disabled=false;});}
+            if(result.ok){
+              validated=result;
+              if(action==="suggest") baseline=proposalKey(result);
+              buttons.forEach(function(b){b.disabled=false;});
+            }
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";})
           .finally(function(){busy=false;match.disabled=!session.f_ai_allowed;manual.disabled=false;});
         }
         var match=element("button",controls,"Match laps with AI");match.type="button";match.className="btn btn-sm btn-outline-primary";match.disabled=!session.f_ai_allowed;match.onclick=function(){submit("match");};
         var manual=element("button",controls,"Check assigned laps");manual.type="button";manual.className="btn btn-sm btn-outline-primary";manual.onclick=function(){submit("manual");};
         [1,2].forEach(function(slotIndex){var b=element("button",controls,slotIndex===1?"Use AM":"Use PM");b.type="button";b.className="btn btn-sm btn-outline-primary";b.disabled=true;buttons.push(b);
-          b.onclick=function(){if(validated&&date===activeDate&&athlete===activeAthlete) useWatchTraining(validated.fields,validated.watch_loads,slotIndex,b,"F",false,validated.validation);};});
+          b.onclick=function(){
+            var proposal=validated;
+            if(proposal && current(box)) saveProposal(proposal,baseline,slotIndex,b,()=>current(box) && validated===proposal);
+          };});
         var scroll=element("div",box);scroll.style.overflowX="auto";
         var table=element("table",scroll);table.className="table table-sm";table.style.width="100%";
         var head=element("tr",element("thead",table));["Lap","Distance (m)","Time","Pace / km","Pace Zx","Avg HR","HR last 10%","HR Zx","Segment"].forEach(function(v){element("th",head,v);});

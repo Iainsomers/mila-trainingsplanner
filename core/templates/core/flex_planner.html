@@ -1782,9 +1782,20 @@
           Number(useEndHr ? rep.hr_tail : rep.average_hr_last_15) > 0 ? String(Math.round(Number(useEndHr ? rep.hr_tail : rep.average_hr_last_15))) : "NA"
         ];
         if (showCountedZones) values.push(rep.counted_zones?.map(zone => "Z" + zone).join(" / ") || "—");
-        values.forEach(function(value) {
+        values.forEach(function(value, column) {
           var td = document.createElement("td"); td.textContent = value;
           if (/^Z[1-7]$/.test(value)) td.className = "flex-session-zone-z" + value.slice(1);
+          if (showCountedZones && column === 6 && rep.overwritten_zones?.length) {
+            td.textContent = "";
+            rep.counted_zones.forEach(function(zone, index) {
+              if (index) td.append(" / ");
+              var badge = document.createElement("span"); badge.textContent = "Z" + zone;
+              if (rep.overwritten_zones.includes(zone)) {
+                badge.className = "text-danger fw-bold"; badge.title = "Manually overwritten zone";
+              }
+              td.appendChild(badge);
+            });
+          }
           tr.appendChild(td);
         });
         tbody.appendChild(tr);

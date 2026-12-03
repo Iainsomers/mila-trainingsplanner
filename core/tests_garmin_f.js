@@ -4,8 +4,12 @@ const vm = require('vm');
 const source = fs.readFileSync('core/templates/core/partials/garmin_f.js.html','utf8');
 class Element {
   constructor(tag='div') {this.tag=tag;this.children=[];this.style={};this.listeners={};this.isConnected=true;this.value='';}
-  appendChild(child){this.children.push(child);return child;}
+  appendChild(child){this.children.push(child);child.parentElement=this;return child;}
   replaceChildren(...children){this.children=children;}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.listeners.close?.();}
+  remove(){this.parentElement.children=this.parentElement.children.filter(child=>child!==this);}
+  focus(){}
   setAttribute(){}
   addEventListener(event,fn){this.listeners[event]=fn;}
   get lastChild(){return this.children.at(-1);}
@@ -65,12 +69,34 @@ async function main(){
   delete nodes.suggestInputPlaceholderBody;
   context.showGarminF();await tick();
   assert.equal(calls.at(-1).body.data.action,'suggest');
-  finish({ok:true,message:'Checked',template:{main1:'1000m z2'},mapping:{main1:[[1]]},recovery:[],validation:'signed'});
+  finish({ok:true,message:'Checked',template:{main1:'1000m z2>z3'},fields:{main:'1000m z2>z3'},
+    mapping:{main1:[[1]]},recovery:[],validation:'signed'});
   await tick();
   const suggestionDom=all(nodes.suggestInputPlaceholderBody);
-  assert.equal(suggestionDom.filter(n=>n.tag==='textarea')[1].value,'1000m z2');
+  const suggestedMain=suggestionDom.filter(n=>n.tag==='textarea')[1];
+  assert.equal(suggestedMain.value,'1000m z2>z3');
   assert.equal(suggestionDom.filter(n=>n.tag==='input')[1].value,'1');
-  assert.equal(suggestionDom.find(n=>n.textContent==='Use AM').disabled,false);
+  const suggestedUse=suggestionDom.find(n=>n.textContent==='Use AM');
+  assert.equal(suggestedUse.disabled,false);
+  suggestedUse.onclick();
+  assert.equal(saved.at(-1)[0].main,'1000m z2>z3');
+  suggestedMain.value='1000m z4';suggestedMain.listeners.input();
+  suggestionDom.find(n=>n.textContent==='Check assigned laps').onclick();
+  finish({ok:true,fields:{main:'1000m z4'},mapping:{main1:[[1]]},recovery:[],validation:'manual-signature'});
+  await tick();
+  const popup=nodes.suggestInputPlaceholder;
+  const beforeOverwrite=saved.length;
+  suggestedUse.onclick();
+  assert(all(popup).some(n=>n.textContent==='Manual overwrite could not be matched with AI. Continue?'));
+  all(popup).find(n=>n.textContent==='No').onclick();
+  assert.equal(saved.length,beforeOverwrite);
+  assert.equal(suggestedMain.value,'1000m z4');
+  assert.equal(popup.style.display,'flex');
+  suggestedUse.onclick();
+  all(popup).find(n=>n.textContent==='Yes').onclick();
+  assert.equal(saved.length,beforeOverwrite+1);
+  assert.equal(saved.at(-1)[0].main,'1000m z4');
+  assert.equal(saved.at(-1)[6],'manual-signature');
   alternative=true;
   delete nodes.suggestInputPlaceholderBody;
   context.showGarminF();await tick();

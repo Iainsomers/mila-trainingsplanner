@@ -7,12 +7,12 @@ from django.core import signing
 from django.http import JsonResponse, QueryDict
 from django.views.decorators.http import require_http_methods
 
-from core.models import Athlete
+from core.models import Athlete, GarminEConversation
 from core.garmin_d import hr_zone
 from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, distance_tolerance, find_laps, model_e_suggestion, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
-from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
+from core.views.garmin_e import conversation_identity, garmin_type_e_ayc_view, preview_digest
 from core.views.polar_raw import lap_zone_paces
 
 
@@ -20,6 +20,25 @@ def alternative_response(request, athlete, fields, loads):
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
         preview_digest(fields, loads)], salt="garmin-f-save")
     return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
+
+
+def mark_overwritten_zones(user, athlete, session, part, loads, zone_basis):
+    """Compare counted zones to the cached E suggestion with the same zone basis."""
+    try:
+        identity = conversation_identity(user.pk, athlete.pk, session["start"], lap_facts(part))
+        state = GarminEConversation.objects.filter(
+            user=user, athlete=athlete, activity_key=identity,
+        ).values_list("state", flat=True).first()
+        if not state:
+            return
+        template, mapping = model_e_suggestion(part, state["part"])
+        _, baseline = checked_mapping(part, template, mapping, [], zone_basis=zone_basis)
+    except (ValueError, KeyError, TypeError):
+        return
+    for before, after in zip(baseline, loads):
+        if before["segment"] == after["segment"] == "CORE" and before["work_rep"] and after["work_rep"]:
+            if before["zone"] != after["zone"]:
+                after["f_zone_overwritten"] = True
 
 
 @login_required
@@ -174,11 +193,14 @@ def garmin_type_f_ayc_view(request):
                     ):
                         mapping[key] = groups
     prefill = {"template": template} if action == "suggest" else {}
+    zone_basis = request.POST.get("zone_basis", "speed")
     try:
-        fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=request.POST.get("zone_basis", "speed"))
+        fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis)
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
+    if not prefill:
+        mark_overwritten_zones(request.user, athlete, session, part, loads, zone_basis)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
     message = "Model E-voorstel ingevuld en gecontroleerd. Je kunt het voorstel aanpassen." if prefill else "Rondes gekoppeld. Je template is ongewijzigd."
     return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery,

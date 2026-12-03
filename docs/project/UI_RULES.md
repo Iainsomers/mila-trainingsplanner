@@ -546,3 +546,7 @@ Model F kan bij openen een bewerkbaar Model E-voorstel tonen met bronrondes. Han
 Een gecontroleerd Alternative-voorstel in Model F toont een afzonderlijk previewblok per opgeslagen segment, met de bijbehorende bronrondes. Dit geldt ook voor tweede en volgende opnames van dezelfde dag.
 
 In Model F zijn de tekst en bronrondes van Alternative-blokken bewerkbaar. Wijzigingen schakelen Use AM/PM uit totdat Check assigned laps opnieuw een ondertekende preview geeft.
+
+Bij Use AM/PM vraagt Model F om Yes of No als een gecontroleerde handmatige indeling afwijkt van het Model E-voorstel voor dezelfde opname. No laat de ingevulde template open. Yes bewaart de gecontroleerde handmatige indeling.
+
+In de klokpopup staat een meegetelde Main-zone rood als die bij opslaan afweek van dezelfde ronde in het gecontroleerde Model E-voorstel. Die markering zit in de gevalideerde rondedata en wordt bij oudere trainingen niet achteraf ingevuld.
