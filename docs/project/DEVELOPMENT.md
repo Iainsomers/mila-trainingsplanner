@@ -250,3 +250,5 @@ Garmin F stuurt uitgewerkte herhalingsdoelen en handmatige rondetoewijzingen mee
 Garmin F zoekt WU en CD ook lokaal met max(20 m, 2% van de doelafstand) naar beide kanten. De zoeklogica, AI-afstandsgrenzen en validator gebruiken dezelfde marge. Geen migratie nodig.
 
 Model F gebruikt dezelfde dagdeelindices als Diary en Model E: AM = 1, PM = 2. De save-route weigert bij Model F slot 0. Eerdere imports worden niet automatisch verplaatst omdat de bedoelde bestemming niet betrouwbaar kan worden afgeleid.
+
+Model F zoekt lokaal ook naar groepen opeenvolgende bronrondes waarvan de som bij het afstands- of tijddoel past. Een groep wordt alleen automatisch ingevuld als de vroegste en laatste chronologische indeling overeenkomen. Ingevoerde groepen en herstelrondes blijven vaste grenzen. Geen migratie nodig.

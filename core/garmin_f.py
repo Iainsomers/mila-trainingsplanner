@@ -1,5 +1,7 @@
 """User-owned training template; the model can assign source laps only."""
+from bisect import bisect_left
 from copy import deepcopy
+from itertools import accumulate
 import re
 import math
 
@@ -92,29 +94,49 @@ def matches_target(meters, seconds, target_m, target_s):
     return abs(seconds - target_s) <= max(15, target_s * .06)
 
 
+def first_complete_match(facts, reps, recovery):
+    """Choose the earliest ending group for each rep, leaving maximum room for the rest."""
+    distances = list(accumulate((lap["distance_m"] for lap in facts), initial=0))
+    durations = list(accumulate((lap["duration_s"] for lap in facts), initial=0))
+    groups = []
+    start = end = 0
+    for meters, seconds, _ in reps:
+        totals = distances if meters else durations
+        target = meters or seconds
+        tolerance = distance_tolerance(meters) if meters else max(15, seconds * .06)
+        while end < len(facts):
+            end += 1
+            if facts[end - 1]["lap"] in recovery:
+                start = end
+                continue
+            first = bisect_left(totals, totals[end] - target - tolerance, start, end)
+            if first < end and totals[end] - totals[first] >= target - tolerance:
+                groups.append([lap["lap"] for lap in facts[first:end]])
+                start = end
+                break
+        else:
+            return None
+    return groups
+
+
 def find_laps(facts, expected, entered, recovery):
-    """Find repeated work first, then single-lap warmup and cooldown."""
+    """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)
     for key in ("main1", "main2", "main3", "wu", "cd"):
         index = FIELDS.index(key)
         reps = expected[key]
-        if mapping.get(key) or not reps or (len(reps) == 1 and key.startswith("main")):
+        if mapping.get(key) or not reps:
             continue
         earlier = [lap for field in FIELDS[:index] for group in mapping.get(field, []) for lap in group]
         later = [lap for field in FIELDS[index+1:] for group in mapping.get(field, []) for lap in group]
         start = max(earlier, default=0)
         end = min(later, default=len(facts)+1)
-        candidates = [
-            fact for fact in facts
-            if start < fact["lap"] < end
-            and fact["lap"] not in recovery
-            and any(matches_target(fact["distance_m"], fact["duration_s"], *rep[:2]) for rep in reps)
-        ]
-        if len(candidates) == len(reps) and all(
-            matches_target(fact["distance_m"], fact["duration_s"], *rep[:2])
-            for fact, rep in zip(candidates, reps)
-        ):
-            mapping[key] = [[fact["lap"]] for fact in candidates]
+        candidates = [fact for fact in facts if start < fact["lap"] < end]
+        forward = first_complete_match(candidates, reps, recovery)
+        if forward:
+            backward = first_complete_match(candidates[::-1], reps[::-1], recovery)
+            if backward and forward == [group[::-1] for group in reversed(backward)]:
+                mapping[key] = forward
     return mapping
 
 

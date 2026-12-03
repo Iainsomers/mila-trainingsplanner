@@ -24,6 +24,13 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_group_matching_leaves_ambiguous_or_interrupted_groups_open(self):
+        expected = dict(wu=[], main1=targets("2000m z2"), main2=[], main3=[], cd=[])
+        facts = [dict(lap=i, distance_m=1000, duration_s=240) for i in range(1, 4)]
+        self.assertEqual(find_laps(facts, expected, {}, set()), {})
+        self.assertEqual(find_laps(facts, expected, {}, {2}), {})
+        self.assertEqual(find_laps(facts, expected, {}, {3}), {"main1": [[1, 2]]})
+
     def test_selects_speed_or_hr_for_measured_zones(self):
         template, part, mapping, recovery = example()
         template["main1"] = "2*1000m z2>z3"
@@ -152,15 +159,30 @@ class GarminFEndpointTests(TestCase):
     def test_match_keeps_entered_laps_and_finds_main_from_measurements(self):
         self.mapping = {"wu": [[1]], "cd": [[7]]}
         self.recovery = [3]
-        with patch("core.views.garmin_f.ask_model", return_value={
-            "mapping": {"wu": [], "main1": [[3]], "main2": [[6]]}, "recovery": [2, 5]
-        }) as model:
+        with patch("core.views.garmin_f.ask_model") as model:
             data = self.assign("match").json()
         self.assertTrue(data["ok"], data)
         self.assertEqual(data["mapping"]["wu"], [[1]])
         self.assertEqual(data["mapping"]["main1"], [[2], [4]])
         self.assertEqual(data["recovery"], [3, 5])
-        self.assertEqual(model.call_args.args[2]["fixed_recovery"], [3])
+        model.assert_not_called()
+
+    def test_matches_continuous_main_from_eight_autolaps_without_ai(self):
+        distances = [1006.02, 1001.98, 996.6, 1001.02, 1000.24, 1000.83, 999.16, 706.62]
+        laps = [dict(distance=distance, elapsed_time=240 if i < 7 else 171)
+                for i, distance in enumerate(distances)]
+        GarminActivitySummary.objects.filter(athlete=self.athlete).update(
+            distance_m=sum(distances), duration_s=1851, analysis_data={"laps": laps})
+        self.template = dict(wu="", main1="7700m z1>z2", main2="", main3="", cd="")
+        self.mapping = {}
+        self.recovery = []
+        with patch("core.views.garmin_f.ask_model") as model:
+            data = self.assign("match").json()
+        model.assert_not_called()
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["mapping"]["main1"], [list(range(1, 9))])
+        self.assertEqual(data["recovery"], [])
+        self.assertIn("validation", data)
 
     def test_reports_which_template_field_is_invalid(self):
         self.template["main2"] = "enkeldrills"
