@@ -1,7 +1,7 @@
   function showGarminF() {
     var date = activeDate, athlete = activeAthlete, sequence = ++watchPreviewSequence;
     var host = document.getElementById("suggestInputPlaceholderBody");
-    document.getElementById("suggestInputPlaceholderText").textContent = "Garmin F";
+    document.getElementById("suggestInputPlaceholderText").textContent = "Model F";
     document.getElementById("suggestInputPlaceholder").style.display = "flex";
     host.textContent = "Loading recorded laps...";
     var endpoint = "/integrations/garmin/type-f-ayc/?athlete=" + encodeURIComponent(athlete) + "&date=" + encodeURIComponent(date);

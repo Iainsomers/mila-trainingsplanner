@@ -20,16 +20,20 @@ class WatchOriginalPlanTests(TestCase):
         self.assertIn('slotBox.getAttribute("data-plan-id") || targetPlanId', source)
         self.assertIn('"&plan=" + encodeURIComponent(targetPlanId)', source)
 
-    def test_model_e_clock_is_rendered_with_measured_rows(self):
+    def test_clock_labels_use_the_model_that_recorded_the_rows(self):
         from types import SimpleNamespace
         rows = '[{"measured_seconds":100}]'
-        for template, cell in (
-            ("core/partials/ayc_slot_segments.html", {"slot":SimpleNamespace(source="watch_e"), "watch_main_reps_json":rows}),
-            ("core/partials/flex_session_summary.html", {"watch_source":"watch_e", "watch_main_reps_json":rows}),
-        ):
-            html = render_to_string(template, {"cell":cell})
-            self.assertIn('data-watch-model="Garmin E"', html)
-            self.assertIn('measured_seconds', html)
+        for source, label in (("watch_a", "Polar A"), ("watch_d", "Garmin D"),
+                              ("watch_e", "Model E"), ("watch_f", "Model F")):
+            for template, cell in (
+                ("core/partials/ayc_slot_segments.html", {"slot": SimpleNamespace(source=source)}),
+                ("core/partials/ayc_slot_segments.html", {"slot": SimpleNamespace(source="planned", watch_display_source=source)}),
+                ("core/partials/flex_session_summary.html", {"watch_source": source}),
+            ):
+                with self.subTest(source=source, template=template, cell=cell):
+                    html = render_to_string(template, {"cell": dict(cell, watch_main_reps_json=rows)})
+                    self.assertIn(f'data-watch-model="{label}"', html)
+                    self.assertIn('measured_seconds', html)
 
     def test_alternative_clock_uses_saved_laps_and_starts_reps_after_warmup(self):
         from core.alternative import watch_alternative_blocks

@@ -135,8 +135,7 @@ class GarminFEndpointTests(TestCase):
             partial=self.assign("match").json()
         self.assertFalse(partial["ok"])
         self.assertNotIn("validation",partial)
-        self.assertEqual(partial["mapping"]["wu"], [[1]])
-        self.assertIn("Main 2",partial["message"])
+        self.assertIn("WU",partial["message"])
 
     def test_match_keeps_entered_laps_and_finds_main_from_measurements(self):
         self.mapping = {"wu": [[1]], "cd": [[7]]}

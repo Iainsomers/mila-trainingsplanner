@@ -2600,8 +2600,8 @@
       <button type="button" id="suggestInputBtn" class="btn btn-sm btn-outline-primary">Polar A</button>
       <button type="button" id="suggestInputBtnB" class="btn btn-sm btn-outline-primary">Polar B</button>
       {% endif %}
-      {% if show_garmin_f %}<button type="button" id="suggestInputBtnF" class="btn btn-sm btn-outline-primary">Garmin F</button>{% endif %}
-      {% if show_garmin_e %}<button type="button" id="suggestInputBtnE" class="btn btn-sm btn-outline-primary">Garmin E</button>{% endif %}
+      {% if show_garmin_e %}<button type="button" id="suggestInputBtnE" class="btn btn-sm btn-outline-primary">Model E</button>{% endif %}
+      {% if show_garmin_f %}<button type="button" id="suggestInputBtnF" class="btn btn-sm btn-outline-primary">Model F</button>{% endif %}
       <button type="button" id="deleteWatchInputBtn" class="btn btn-sm btn-outline-danger" style="display:none;">Delete input</button>
       <button type="button" id="commentOkBtn" class="btn btn-sm btn-primary evaluation-ok-btn" disabled>OK</button>
     </div>
@@ -2854,9 +2854,10 @@
     body.eCombinedHost = null;
     popup.style.display = "flex";
     var sourceName = (model === "C" || model === "D" || model === "E") ? "Garmin" : "Polar";
-    document.getElementById("suggestInputPlaceholderText").textContent = (model === "C" || model === "D" || model === "E") ? "Garmin " + model : "Polar " + model;
+    var modelName = model === "E" ? "Model E" : sourceName + " " + model;
+    document.getElementById("suggestInputPlaceholderText").textContent = modelName;
     document.getElementById("suggestInputPlaceholderClose").focus();
-    body.textContent = "Loading " + ((model === "C" || model === "D" || model === "E") ? "Garmin " + model : "Polar " + model) + "...";
+    body.textContent = "Loading " + modelName + "...";
     var endpoint = (model === "C" || model === "D" || model === "E") ? "/integrations/garmin/type-" + model.toLowerCase() + "-ayc/" : "/integrations/polar/type-a-ayc/";
     var query = "?athlete=" + encodeURIComponent(activeAthlete) + "&date=" + encodeURIComponent(activeDate);
     if (model !== "C" && model !== "D" && model !== "E") query += "&model=" + encodeURIComponent(model);
@@ -2866,7 +2867,7 @@
     }).then(function(response) { return response.json(); }).then(function(data) {
       if (sequence !== watchPreviewSequence) return;
       if (!data.ok) {
-        body.textContent = data.message || ((model === "C" || model === "D" || model === "E") ? "Garmin " + model : "Polar " + model) + " could not be loaded.";
+        body.textContent = data.message || modelName + " could not be loaded.";
         return;
       }
       renderTypeAResults(body, data.results || [], data.message || "", model);
@@ -2921,7 +2922,7 @@
       }
     }).catch(function() {
       if (sequence !== watchPreviewSequence) return;
-      body.textContent = ((model === "C" || model === "D" || model === "E") ? "Garmin " + model : "Polar " + model) + " could not be loaded.";
+      body.textContent = modelName + " could not be loaded.";
     });
   }
   function renderTypeALaps(parent, title, rows, showLast15Hr, showPaceZone, useEndHr) {
@@ -3276,7 +3277,7 @@
                     var replacement = (data.results || []).find(function(item) { return item.start === session.start; });
                     var reply = data.chat_reply || (replacement && replacement.parts[0].chat_reply);
                     if (model === "E") {
-                      updateEPreview(replacement, reply || data.message || "Garmin E could not finish this analysis.",analysisMode === "auto");
+                      updateEPreview(replacement, reply || data.message || "Model E could not finish this analysis.",analysisMode === "auto");
                       return;
                     }
                     if (!data.ok || !replacement) {
@@ -4210,7 +4211,7 @@
     const measurements = JSON.parse(button.closest(".slotbox")?.dataset.lactateValues || "{}");
     if (!Array.isArray(reps)) reps = [];
     reps = reps.map((rep, index) => ({...rep, measurements: measurements[rep.rep || index + 1]}));
-    var useEndHr = /Garmin [CDE]/.test(button.getAttribute("data-watch-model") || "");
+    var useEndHr = /^(Garmin [CD]|Model [EF])$/.test(button.getAttribute("data-watch-model") || "");
     var hasSplits = Array.isArray(reps) && reps.some(function(rep) { return Array.isArray(rep.splits) && rep.splits.length; });
     if (hasSplits) {
       title.textContent = "Recorded splits — " + (button.getAttribute("data-watch-model") || "Watch");

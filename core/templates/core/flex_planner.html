@@ -1752,7 +1752,7 @@
       empty.textContent = "No processed Main rep data is available for this training.";
       body.appendChild(empty);
     } else {
-      var useEndHr = /Garmin [CDE]/.test(model);
+      var useEndHr = /^(Garmin [CD]|Model [EF])$/.test(model);
       var explanation = document.createElement("div");
       explanation.className = "small text-muted mb-2";
       explanation.textContent = hasSplits ? "Split times are adjusted to the shown distance. The final short lap keeps its measured time. Stops remain included." : "Rep times are adjusted to the shown rep distance. Pace uses the measured distance.";
