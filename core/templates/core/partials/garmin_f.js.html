@@ -2,7 +2,8 @@
     var date = activeDate, athlete = activeAthlete, sequence = ++watchPreviewSequence;
     var host = document.getElementById("suggestInputPlaceholderBody");
     document.getElementById("suggestInputPlaceholderText").textContent = "Model F";
-    document.getElementById("suggestInputPlaceholder").style.display = "flex";
+    var popup = document.getElementById("suggestInputPlaceholder");
+    popup.style.display = "flex";
     host.textContent = "Loading recorded laps...";
     var endpoint = "/integrations/garmin/type-f-ayc/?athlete=" + encodeURIComponent(athlete) + "&date=" + encodeURIComponent(date);
     function element(tag, parent, text) {
@@ -25,10 +26,11 @@
       host.textContent = "";
       if (!data.ok) { host.textContent = data.message || "Could not load laps."; return; }
       if (!(data.results || []).length) { host.textContent = "No recordings for this date."; return; }
+      var suggestionQueue=Promise.resolve();
       data.results.forEach(function(session) { (session.parts || []).forEach(function(part, partIndex) {
         var box = element("div",host); box.style.cssText="border:1px solid #ddd;padding:10px;margin-bottom:12px;border-radius:6px";
         element("strong",box,session.start);
-        element("p",box,"Your template is the preview. AI only links laps. Empty fields are skipped.");
+        element("p",box,"Review the Model E suggestion or enter your own training. Empty fields are skipped.");
         var grid = element("div",box); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
         var keys=["wu","main1","main2","main3","cd"], labels=["WU","Main 1","Main 2","Main 3","CD"];
         var colors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"], shades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
@@ -75,13 +77,20 @@
           payload.append("template",JSON.stringify(template));payload.append("mapping",JSON.stringify(mapping));
           payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
           payload.append("action",action);payload.append("start",session.start);payload.append("part",String(partIndex));
-          status.textContent="Matching recorded laps...";
-          fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
+          status.textContent=action==="suggest"?"Getting a suggestion from Model E...":"Matching recorded laps...";
+          return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
           .then(function(r){return r.json();}).then(function(result){
-            if(sequence!==watchPreviewSequence || version!==generation || date!==activeDate || athlete!==activeAthlete || !box.isConnected)return;
+            if(sequence!==watchPreviewSequence || version!==generation || date!==activeDate || athlete!==activeAthlete || !box.isConnected || popup.style.display==="none")return;
             status.textContent=result.message;
             // Partial AI output helps the user locate missing segments, but is never saveable.
             if(result.mapping && typeof result.mapping==="object") {
+              if(action==="suggest" && result.template){
+                keys.forEach(function(k){
+                  texts[k].value=result.template[k]||"";
+                  sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");
+                  entered[k]=sources[k].value;
+                });
+              }
               if(action==="match"){
                 keys.forEach(function(k){if(!mapping[k].length) sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");});
               }
@@ -110,6 +119,10 @@
           values.forEach(function(value){var cell=element("td",r,String(value));
             if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
+        });
+        if(part.f_auto_suggest) suggestionQueue=suggestionQueue.then(function(){
+          if(!generation && sequence===watchPreviewSequence && date===activeDate && athlete===activeAthlete &&
+             box.isConnected && popup.style.display!=="none") return submit("suggest");
         });
       });});
     }).catch(function(){if(sequence===watchPreviewSequence)host.textContent="Could not load recorded laps.";});

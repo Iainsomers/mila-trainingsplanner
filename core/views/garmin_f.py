@@ -9,10 +9,10 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_mapping, distance_tolerance, find_laps, segment_targets, template_fields
+from core.garmin_f import FIELDS, SYSTEM, checked_mapping, distance_tolerance, find_laps, model_e_suggestion, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
-from core.views.garmin_e import preview_digest
+from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
 from core.views.polar_raw import lap_zone_paces
 
 
@@ -51,14 +51,12 @@ def garmin_type_f_ayc_view(request):
         for session in data.get("results", []):
             session["f_ai_allowed"] = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
             for part in session.get("parts", []):
+                part["f_auto_suggest"] = (
+                    session["f_ai_allowed"] and len(session["parts"]) == 1
+                    and 1 <= len(part.get("watch_loads") or []) <= 200
+                )
                 part["training_fields"] = {}
         return JsonResponse(data)
-    try:
-        template = template_fields(json.loads(request.POST.get("template", "{}")))
-    except json.JSONDecodeError:
-        return JsonResponse({"ok": False, "message": "De template kon niet worden gelezen. Open de opname opnieuw."}, status=400)
-    except ValueError as exc:
-        return JsonResponse({"ok": False, "message": str(exc)}, status=400)
     try:
         session = next(s for s in data.get("results", []) if s.get("start") == request.POST.get("start"))
         index = int(request.POST.get("part", "0"))
@@ -67,12 +65,40 @@ def garmin_type_f_ayc_view(request):
         part = session["parts"][index]
     except (ValueError, KeyError, IndexError, StopIteration):
         return JsonResponse({"ok": False, "message": "De gekozen opname of het trainingsdeel is niet gevonden. Open de opname opnieuw."}, status=400)
-    try:
-        mapping = json.loads(request.POST.get("mapping", "{}"))
-        recovery = json.loads(request.POST.get("recovery", "[]"))
-    except json.JSONDecodeError:
-        return JsonResponse({"ok": False, "message": "De handmatige rondetoewijzing kon niet worden gelezen."}, status=400)
-    if request.POST.get("action") == "match":
+    action = request.POST.get("action")
+    if action == "suggest":
+        permitted = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
+        if not permitted:
+            return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt."}, status=403)
+        if len(session["parts"]) != 1 or not 1 <= len(part.get("watch_loads") or []) <= 200:
+            return JsonResponse({"ok": False, "message": "Model E kan voor dit trainingsdeel geen voorstel genereren."}, status=400)
+        suggestion_request = copy(request)
+        suggestion_request.GET = measured.GET.copy()
+        suggestion_request.GET["suggestion_session"] = session["start"]
+        suggestion_request.POST = QueryDict("analyze=auto")
+        suggestion = garmin_type_e_ayc_view(suggestion_request)
+        if suggestion.status_code == 409:
+            return JsonResponse({"ok": False, "message": "Model E is nog bezig. Je kunt de template intussen zelf invullen."}, status=409)
+        if suggestion.status_code != 200:
+            return JsonResponse({"ok": False, "message": "Het Model E-voorstel kon niet worden opgehaald."}, status=502)
+        try:
+            proposal = json.loads(suggestion.content)["results"][0]["parts"][0]
+            template, mapping = model_e_suggestion(part, proposal)
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "message": str(exc)})
+        except (KeyError, IndexError, TypeError):
+            return JsonResponse({"ok": False, "message": "Model E gaf geen bruikbaar voorstel."})
+        recovery = []
+    else:
+        try:
+            template = template_fields(json.loads(request.POST.get("template", "{}")))
+            mapping = json.loads(request.POST.get("mapping", "{}"))
+            recovery = json.loads(request.POST.get("recovery", "[]"))
+        except json.JSONDecodeError:
+            return JsonResponse({"ok": False, "message": "De template of rondetoewijzing kon niet worden gelezen."}, status=400)
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "message": str(exc)}, status=400)
+    if action == "match":
         permitted = fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt. Je kunt de rondes handmatig koppelen."}, status=403)
@@ -122,11 +148,13 @@ def garmin_type_f_ayc_view(request):
                         for group in groups
                     ):
                         mapping[key] = groups
+    prefill = {"template": template} if action == "suggest" else {}
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=request.POST.get("zone_basis", "speed"))
     except ValueError as exc:
-        return JsonResponse({"ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
+        return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
-    return JsonResponse({"ok": True, "message": "Rondes gekoppeld. Je template is ongewijzigd.", "mapping": mapping, "recovery": recovery,
+    message = "Model E-voorstel ingevuld en gecontroleerd. Je kunt het voorstel aanpassen." if prefill else "Rondes gekoppeld. Je template is ongewijzigd."
+    return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery,
                          "fields": fields, "watch_loads": loads, "validation": token})

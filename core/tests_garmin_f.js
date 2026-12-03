@@ -12,14 +12,14 @@ class Element {
 const tick = () => new Promise(resolve=>setImmediate(resolve));
 async function main(){
   const nodes={}, calls=[], saved=[];
-  let finish;
+  let finish, autoSuggest=false;
   const context={activeDate:'2026-11-14',activeAthlete:42,watchPreviewSequence:0,
     document:{getElementById(id){return nodes[id] ||= new Element();},createElement(tag){return new Element(tag);}},
     FormData:class {constructor(){this.data={};}append(k,v){this.data[k]=v;}},
     getCookie(){return 'csrf';},
     useWatchTraining(...args){saved.push(args);},
     fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
-      Promise.resolve({json:()=>Promise.resolve({ok:true,results:[{start:'10:00',f_ai_allowed:true,parts:[{watch_loads:[{meters:1000,seconds:241}]}]}]})});}
+      Promise.resolve({json:()=>Promise.resolve({ok:true,results:[{start:'10:00',f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest,watch_loads:[{meters:1000,seconds:241}]}]}]})});}
   };
   vm.createContext(context);vm.runInContext(source,context);context.showGarminF();await tick();
   function all(node){return [node,...node.children.flatMap(all)];}
@@ -55,6 +55,16 @@ async function main(){
   finish({ok:false,message:'CD missing'});await tick();
   assert(source.includes('minmax(min(100%,170px),1fr)'),'Fields wrap on narrow screens');
   assert(source.includes('scroll.style.overflowX="auto"'),'Lap table scrolls within mobile dialog');
+  autoSuggest=true;
+  delete nodes.suggestInputPlaceholderBody;
+  context.showGarminF();await tick();
+  assert.equal(calls.at(-1).body.data.action,'suggest');
+  finish({ok:true,message:'Checked',template:{main1:'1000m z2'},mapping:{main1:[[1]]},recovery:[],validation:'signed'});
+  await tick();
+  const suggestionDom=all(nodes.suggestInputPlaceholderBody);
+  assert.equal(suggestionDom.filter(n=>n.tag==='textarea')[1].value,'1000m z2');
+  assert.equal(suggestionDom.filter(n=>n.tag==='input')[1].value,'1');
+  assert.equal(suggestionDom.find(n=>n.textContent==='Use AM').disabled,false);
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

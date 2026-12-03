@@ -540,3 +540,5 @@ In de evaluatie staat Model E vóór Model F. De meetpopup van het klokje toont 
 De klokpopup toont Counted zone bij de gemeten herhalingen van Model E en F. Als één herhaling bronrondes uit meerdere zones bevat, toont de rij alle meegetelde zones.
 
 Naast Recovery laps staat Zone determination. De schakelaar begint per geopende Model F-opname op Speed. Wisselen naar HR vereist een nieuwe controle van de koppeling voordat opslaan weer mogelijk is.
+
+Model F kan bij openen een bewerkbaar Model E-voorstel tonen met bronrondes. Handmatige invoer krijgt voorrang op een laat antwoord. Meer dan drie Main-blokken verschijnen als melding bij de opname.

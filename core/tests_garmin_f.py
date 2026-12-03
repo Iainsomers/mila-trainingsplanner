@@ -143,6 +143,42 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(self.client.post(self.url,{}).status_code,403)
         self.assertFalse(Athlete().garmin_model_f_enabled)
 
+    def test_auto_suggestion_uses_model_e_assignments_and_model_f_validation(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        laps = activity.analysis_data["laps"]
+        laps[0]["elapsed_time"] = laps[-1]["elapsed_time"] = 380
+        activity.duration_s = sum(lap["elapsed_time"] for lap in laps)
+        activity.save(update_fields=["analysis_data", "duration_s"])
+        answer = {
+            "reply": "Checked workout",
+            "intent": "update",
+            "zone_basis": "pace",
+            "proposal": {
+                "warmup_laps": [1], "recovery_laps": [3, 5], "cooldown_laps": [7],
+                "reps": [{"laps": [2], "target_meters": 1000}, {"laps": [4], "target_meters": 1000},
+                         {"laps": [6], "target_meters": 500}],
+            },
+        }
+        with patch("core.views.garmin_e.ask_model", return_value=answer) as model:
+            response = self.assign("suggest")
+            self.assertTrue(response.json()["ok"], response.json())
+            call_count = model.call_count
+            self.assertGreater(call_count, 0)
+            cached = self.assign("suggest")
+            self.assertEqual(model.call_count, call_count)
+        data = response.json()
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(cached.json()["mapping"], data["mapping"])
+        self.assertEqual(data["template"]["wu"], "1000m")
+        self.assertEqual(data["mapping"]["main1"], [[2], [4]])
+        self.assertEqual(data["mapping"]["main2"], [[6]])
+        self.assertEqual(data["recovery"], [3, 5])
+        self.assertIn("validation", data)
+        self.assertFalse(TrainingSlot.objects.filter(athlete=self.athlete).exists())
+        self.athlete.garmin_ai_consent_at = None
+        self.athlete.save(update_fields=["garmin_ai_consent_at"])
+        self.assertEqual(self.assign("suggest").status_code, 403)
+
     def test_ai_cannot_rewrite_template_and_partial_cannot_save(self):
         with patch("core.views.garmin_f.ask_model",return_value=dict(reply="Done",mapping=self.mapping,recovery=self.recovery,template={"main1":"8000m z6"})):
             data=self.assign("match").json()

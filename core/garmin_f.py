@@ -84,6 +84,50 @@ def template_fields(value):
     return result
 
 
+def model_e_suggestion(part, proposal):
+    """Translate a checked E preview using its original lap assignments."""
+    if not proposal.get("e_usable"):
+        raise ValueError("Model E heeft geen gecontroleerd voorstel. Je kunt de template zelf invullen.")
+    fields = proposal.get("training_fields") or {}
+    main = fields.get("main", "")
+    blocks = [text.strip() for text in main.split("//") if text.strip()]
+    if len(blocks) > 3:
+        raise ValueError(f"Model E vond {len(blocks)} Main-blokken. Kies zelf hoe je die groepeert: {main}")
+    raw = part.get("watch_loads") or []
+    loads = proposal.get("watch_loads") or []
+    if not blocks or not loads or len(raw) != len(loads) or any(
+        (before.get("meters"), before.get("seconds")) != (after.get("meters"), after.get("seconds"))
+        for before, after in zip(raw, loads)
+    ):
+        raise ValueError("De bronrondes uit het Model E-voorstel konden niet worden overgenomen.")
+    template = dict.fromkeys(FIELDS, "")
+    mapping = {key: [] for key in FIELDS}
+    for key in ("wu", "cd"):
+        laps = [i for i, load in enumerate(loads, 1) if load.get("segment") == key.upper()]
+        if laps:
+            meters = round(sum(raw[i-1]["meters"] for i in laps))
+            seconds = round(sum(raw[i-1]["seconds"] for i in laps))
+            template[key] = f"{meters}m" if meters else f"{seconds}s"
+            mapping[key] = [laps]
+    reps = {}
+    for i, load in enumerate(loads, 1):
+        if load.get("segment") == "CORE" and load.get("work_rep") is True and type(load.get("ai_rep")) is int:
+            reps.setdefault(load["ai_rep"], []).append(i)
+    groups = list(reps.values())
+    offset = 0
+    for key, text in zip(FIELDS[1:4], blocks):
+        template[key] = text
+        try:
+            count = len(segment_targets(key, text))
+        except ValueError:
+            raise ValueError(f"{LABELS[key]} uit Model E vraagt handmatige invoer: {text}") from None
+        mapping[key] = groups[offset:offset+count]
+        offset += count
+    if not groups or offset != len(groups):
+        raise ValueError(f"De Main-blokken uit Model E komen niet overeen met de overgenomen rondegroepen: {main}")
+    return template_fields(template), mapping
+
+
 def distance_tolerance(meters):
     return max(20, meters * .02)
 
