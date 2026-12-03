@@ -227,7 +227,7 @@
         var grid = element("div",box); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
         var keys=["wu","main1","main2","main3","cd"], labels=["WU","Main 1","Main 2","Main 3","CD"];
         var colors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"], shades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
-        var texts={}, sources={}, entered={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
+        var texts={}, sources={}, entered={}, manualSources=new Set(), enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         keys.forEach(function(key,i) {
           var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+colors[i]+";padding:6px;background:"+shades[i];
@@ -236,8 +236,19 @@
           texts[key]=input;
           var sourceLabel=element("label",cell,"Source laps (one rep per ;)");
           var source=element("input",sourceLabel);source.type="text";source.style.cssText="width:100%;box-sizing:border-box";sources[key]=source;
-          input.addEventListener("input",invalidate);
-          source.addEventListener("input",function(){entered[key]=source.value;invalidate();});
+          input.addEventListener("input",function(){
+            if(!manualSources.has(key)){
+              source.value="";
+              delete entered[key];
+            }
+            invalidate();
+            status.textContent="";
+          });
+          source.addEventListener("input",function(){
+            manualSources.add(key);
+            entered[key]=source.value;
+            invalidate();
+          });
         });
         var options=element("div",box);options.className="d-flex flex-wrap align-items-center gap-3";
         var recoveryLabel=element("label",options,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);
