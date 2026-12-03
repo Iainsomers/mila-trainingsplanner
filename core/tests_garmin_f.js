@@ -69,7 +69,7 @@ async function main(){
   delete nodes.suggestInputPlaceholderBody;
   context.showGarminF();await tick();
   assert.equal(calls.at(-1).body.data.action,'suggest');
-  finish({ok:true,message:'Checked',template:{main1:'1000m z2>z3'},fields:{main:'1000m z2>z3'},
+  finish({ok:true,message:'Checked',template:{main1:'1000m z2>z3',cd:'1518m'},fields:{main:'1000m z2>z3',cd:'1518m'},
     mapping:{main1:[[1]]},recovery:[],validation:'signed'});
   await tick();
   const suggestionDom=all(nodes.suggestInputPlaceholderBody);
@@ -80,9 +80,19 @@ async function main(){
   assert.equal(suggestedUse.disabled,false);
   suggestedUse.onclick();
   assert.equal(saved.at(-1)[0].main,'1000m z2>z3');
+  const cooldown=suggestionDom.filter(n=>n.tag==='textarea')[4];
+  cooldown.value='1500m';cooldown.listeners.input();
+  suggestionDom.find(n=>n.textContent==='Check assigned laps').onclick();
+  finish({ok:true,fields:{main:'1000m z2>z3',cd:'1500m'},watch_loads:[{zone:'2'}],
+    mapping:{main1:[[1]]},recovery:[],validation:'distance-only'});
+  await tick();
+  suggestedUse.onclick();
+  assert.equal(saved.at(-1)[0].cd,'1500m');
+  assert(!all(nodes.suggestInputPlaceholder).some(n=>n.tag==='dialog'));
   suggestedMain.value='1000m z4';suggestedMain.listeners.input();
   suggestionDom.find(n=>n.textContent==='Check assigned laps').onclick();
-  finish({ok:true,fields:{main:'1000m z4'},mapping:{main1:[[1]]},recovery:[],validation:'manual-signature'});
+  finish({ok:true,fields:{main:'1000m z4'},watch_loads:[{zone:'4',f_zone_overwritten:true}],
+    mapping:{main1:[[1]]},recovery:[],validation:'manual-signature'});
   await tick();
   const popup=nodes.suggestInputPlaceholder;
   const beforeOverwrite=saved.length;

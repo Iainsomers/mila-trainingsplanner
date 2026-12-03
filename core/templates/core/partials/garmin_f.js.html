@@ -15,17 +15,8 @@
       if (!Number.isFinite(centiseconds) || centiseconds <= 0) return "—";
       return Math.floor(centiseconds/6000)+":"+((centiseconds%6000)/100).toFixed(2).padStart(5,"0");
     }
-    function proposalKey(proposal) {
-      function normalized(text) {
-        return (text||"").toLowerCase().replace(/[×*]/g,"x").replace(/[′’]/g,"'").replace(/[–—]/g,"-").replace(/\s+/g,"");
-      }
-      var fields=proposal.fields;
-      var sources=fields.alt?(proposal.watch_loads||[]).map(load=>
-        (load.alt_laps||[]).map(lap=>[lap.lap,lap.seconds,lap.role])):[
-        ...["wu","main1","main2","main3","cd"].map(key=>proposal.mapping?.[key]||[]),
-        [...(proposal.recovery||[])].sort((a,b)=>a-b)
-      ];
-      return JSON.stringify([["wu","main","cd","alt"].map(key=>normalized(fields[key])),sources]);
+    function alternativeZoneKey(text) {
+      return JSON.stringify(Array.from(text.matchAll(/\bZ\s*([1-6])\b/gi), match=>match[1]));
     }
     function confirmOverwrite(button, save) {
       var dialog=element("dialog",popup);
@@ -47,11 +38,11 @@
       dialog.showModal();
       no.focus();
     }
-    function saveProposal(result, baseline, slot, button, stillValid) {
+    function saveProposal(result, zoneOverride, slot, button, stillValid) {
       function save(){
         if(stillValid()) useWatchTraining(result.fields,result.watch_loads,slot,button,"F",false,result.validation);
       }
-      if(baseline && proposalKey(result)!==baseline) confirmOverwrite(button,save);
+      if(zoneOverride) confirmOverwrite(button,save);
       else save();
     }
     function groups(text) {
@@ -141,7 +132,7 @@
                 if(!current(box) || version!==alternativeVersion) return;
                 if(result.ok){
                   checkedAlternative=result;
-                  if(!checking) alternativeBaseline=proposalKey(result);
+                  if(!checking) alternativeBaseline=alternativeZoneKey(result.fields.alt);
                   showAlternativeBlocks(result.watch_loads);
                   notice.textContent="Checked Alternative preview";
                   useButtons.forEach(function(button){button.disabled=false;});
@@ -162,7 +153,8 @@
             button.onclick=function(){
               var proposal=checkedAlternative;
               if(current(box) && proposal && !alternativeBusy)
-                saveProposal(proposal,alternativeBaseline,slot,button,()=>current(box) && checkedAlternative===proposal);
+                saveProposal(proposal,alternativeBaseline!==null && alternativeZoneKey(proposal.fields.alt)!==alternativeBaseline,
+                  slot,button,()=>current(box) && checkedAlternative===proposal);
             };
             return button;
           });
@@ -184,7 +176,7 @@
         var grid = element("div",box); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
         var keys=["wu","main1","main2","main3","cd"], labels=["WU","Main 1","Main 2","Main 3","CD"];
         var colors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"], shades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
-        var texts={}, sources={}, entered={}, enteredRecovery="", rows=[], validated=null, baseline=null, generation=0, busy=false, buttons=[];
+        var texts={}, sources={}, entered={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         keys.forEach(function(key,i) {
           var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+colors[i]+";padding:6px;background:"+shades[i];
@@ -251,7 +243,6 @@
             }
             if(result.ok){
               validated=result;
-              if(action==="suggest") baseline=proposalKey(result);
               buttons.forEach(function(b){b.disabled=false;});
             }
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";})
@@ -262,7 +253,8 @@
         [1,2].forEach(function(slotIndex){var b=element("button",controls,slotIndex===1?"Use AM":"Use PM");b.type="button";b.className="btn btn-sm btn-outline-primary";b.disabled=true;buttons.push(b);
           b.onclick=function(){
             var proposal=validated;
-            if(proposal && current(box)) saveProposal(proposal,baseline,slotIndex,b,()=>current(box) && validated===proposal);
+            if(proposal && current(box)) saveProposal(proposal,(proposal.watch_loads||[]).some(lap=>lap.f_zone_overwritten),
+              slotIndex,b,()=>current(box) && validated===proposal);
           };});
         var scroll=element("div",box);scroll.style.overflowX="auto";
         var table=element("table",scroll);table.className="table table-sm";table.style.width="100%";
