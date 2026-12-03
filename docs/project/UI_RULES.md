@@ -538,3 +538,5 @@ De Garmin F-rondetabel toont Pace Zx, HR last 10% en HR Zx. Zonecellen gebruiken
 In de evaluatie staat Model E vóór Model F. De meetpopup van het klokje toont in Diary en Individual Plans de bron van de opgeslagen rondes, ook bij het bekijken van de Plan-versie.
 
 De klokpopup toont Counted zone bij de gemeten herhalingen van Model E en F. Als één herhaling bronrondes uit meerdere zones bevat, toont de rij alle meegetelde zones.
+
+Naast Recovery laps staat Zone determination. De schakelaar begint per geopende Model F-opname op Speed. Wisselen naar HR vereist een nieuwe controle van de koppeling voordat opslaan weer mogelijk is.

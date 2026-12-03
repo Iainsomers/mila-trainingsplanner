@@ -497,3 +497,5 @@ Bij een F-zonebereik zoals Z1>Z2 blijven de afzonderlijke gemeten lapzones behou
 Garmin F koppelt resterende rondes automatisch aan herstel zodra alle templategroepen kloppen. Een ronde met tempo- of eindhartslagzone Z3 of hoger wordt geweigerd als herstel, ook bij handmatige invoer. Ontbrekende zones worden niet geschat. Eindhartslag gebruikt het bestaande horlogevenster voor de laatste 10%, met minimaal 15 seconden.
 
 In Model F mogen WU en CD zonder zone worden ingevoerd. Beide tellen als Z1 en behouden de ingevoerde tekst. Bij een afwijkende expliciete zone geeft het veld een foutmelding.
+
+Model F gebruikt Speed of HR voor gemeten zones bij een zonebereik en bij herstel. HR gebruikt de eindhartslagzone en valt bij ontbrekende HR-zone terug op tempo. Een expliciete enkelvoudige Main-zone en WU/CD in Z1 hebben voorrang. De herstelcontrole blijft beide gemeten zones toetsen.

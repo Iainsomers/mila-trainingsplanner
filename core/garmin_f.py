@@ -118,8 +118,10 @@ def find_laps(facts, expected, entered, recovery):
     return mapping
 
 
-def checked_mapping(part, template, mapping, recovery):
+def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed"):
     """Validate complete coverage and targets against untouched server measurements."""
+    if zone_basis not in ("speed", "hr"):
+        raise ValueError("Kies Speed of HR voor de zonebepaling.")
     if not isinstance(mapping, dict) or set(mapping) - set(FIELDS) or not isinstance(recovery, list):
         raise ValueError("Geef per segment de bronrondes aan.")
     raw = part.get("watch_loads") or []
@@ -134,6 +136,13 @@ def checked_mapping(part, template, mapping, recovery):
             raise ValueError("De opname bevat onvolledige rondemetingen.")
     loads = deepcopy(raw)
     seen, previous, rep_number = set(), 0, 0
+
+    def measured_zone(lap):
+        labels = (lap.get("hr_zone"), lap.get("pace_zone")) if zone_basis == "hr" else (lap.get("pace_zone"),)
+        for label in labels:
+            if label in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"):
+                return label[1:]
+        return str(lap.get("zone") or "1")
     def claim(ids, label):
         if not isinstance(ids, list) or not ids or any(type(i) is not int or i < 1 or i > len(raw) or i in seen for i in ids) or len(set(ids)) != len(ids):
             raise ValueError(f"{label}: bronrondes ontbreken, zijn dubbel gebruikt of bestaan niet.")
@@ -163,7 +172,7 @@ def checked_mapping(part, template, mapping, recovery):
                 loads[i-1].update(f_field=key, f_text=template[key], ai_rep=rep_number,
                     ai_group=FIELDS.index(key), ai_nominal_m=round(meters or actual_m),
                     ai_target_seconds=round(seconds or actual_s), segment="WU" if key=="wu" else "CD" if key=="cd" else "CORE",
-                    work_rep=True, zone=zone if zone is not None else str(raw[i-1].get("zone") or "1"))
+                    work_rep=True, zone=zone if zone is not None else measured_zone(raw[i-1]))
     remaining = sorted(set(range(1, len(raw)+1)) - seen)
     if recovery:
         claim(recovery, "Herstel")
@@ -176,6 +185,6 @@ def checked_mapping(part, template, mapping, recovery):
         ]
         if high_zones:
             raise ValueError(f"Ronde {i} kan geen herstel zijn ({', '.join(high_zones)}). Wijs deze ronde toe aan een segment.")
-        loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False)
+        loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False, zone=measured_zone(lap))
     fields = {"wu": template["wu"], "main": " // ".join(template[k] for k in FIELDS[1:4] if template[k]), "cd": template["cd"]}
     return fields, loads

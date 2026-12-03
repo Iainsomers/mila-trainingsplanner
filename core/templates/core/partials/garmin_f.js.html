@@ -44,8 +44,19 @@
           input.addEventListener("input",invalidate);
           source.addEventListener("input",function(){entered[key]=source.value;invalidate();});
         });
-        var recoveryLabel=element("label",box,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);
+        var options=element("div",box);options.className="d-flex flex-wrap align-items-center gap-3";
+        var recoveryLabel=element("label",options,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);
         recoveryInput.addEventListener("input",function(){enteredRecovery=recoveryInput.value;invalidate();});
+        var zoneLabel=element("label",options,"Zone determination");
+        zoneLabel.className="form-check form-switch d-inline-flex align-items-center gap-2 mb-0";
+        var zoneSwitch=element("input",zoneLabel);zoneSwitch.type="checkbox";zoneSwitch.className="form-check-input m-0";
+        zoneSwitch.setAttribute("role","switch");
+        zoneSwitch.setAttribute("aria-label","Zone determination: use HR instead of speed");
+        var zoneChoice=element("span",zoneLabel,"Speed");
+        zoneSwitch.addEventListener("change",function(){
+          zoneChoice.textContent=zoneSwitch.checked?"HR":"Speed";
+          invalidate();
+        });
         var status=element("p",box);status.setAttribute("role","status");
         var controls=element("div",box);controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0";
         function paint(mapping,recovery) {
@@ -62,6 +73,7 @@
           } catch(e) {status.textContent=e.message;return;}
           invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;
           payload.append("template",JSON.stringify(template));payload.append("mapping",JSON.stringify(mapping));
+          payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
           payload.append("action",action);payload.append("start",session.start);payload.append("part",String(partIndex));
           status.textContent="Matching recorded laps...";
           fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})

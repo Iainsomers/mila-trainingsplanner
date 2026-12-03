@@ -123,7 +123,7 @@ def garmin_type_f_ayc_view(request):
                     ):
                         mapping[key] = groups
     try:
-        fields, loads = checked_mapping(part, template, mapping, recovery)
+        fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=request.POST.get("zone_basis", "speed"))
     except ValueError as exc:
         return JsonResponse({"ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]

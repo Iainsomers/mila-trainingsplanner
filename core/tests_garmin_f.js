@@ -29,6 +29,7 @@ async function main(){
   texts[1].value='1000m z2';
   const ai=buttons.find(b=>b.textContent==='Match laps with AI'), use=buttons.find(b=>b.textContent==='Use AM');
   ai.onclick();
+  assert.equal(calls.at(-1).body.data.zone_basis,'speed');
   finish({ok:true,message:'Linked',mapping:{main1:[[1]]},recovery:[],fields:{wu:'',main:'1000m z2',cd:''},watch_loads:[{seconds:241}],validation:'signed'});
   await tick();
   assert.equal(texts[1].value,'1000m z2','AI never replaces preview input');assert.equal(use.disabled,false);
@@ -47,6 +48,11 @@ async function main(){
   finish({ok:false,message:'CD missing',mapping:{main1:[[1]]},recovery:[2,3,4]});await tick();
   assert.equal(inputs[1].value,'1');
   assert.equal(inputs[5].value,'2-3,4');
+  const zoneSwitch=inputs.find(input=>input.type==='checkbox');
+  zoneSwitch.checked=true;zoneSwitch.listeners.change();
+  ai.onclick();
+  assert.equal(calls.at(-1).body.data.zone_basis,'hr');
+  finish({ok:false,message:'CD missing'});await tick();
   assert(source.includes('minmax(min(100%,170px),1fr)'),'Fields wrap on narrow screens');
   assert(source.includes('scroll.style.overflowX="auto"'),'Lap table scrolls within mobile dialog');
   console.log('Garmin F UI checks passed');

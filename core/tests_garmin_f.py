@@ -24,6 +24,18 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_selects_speed_or_hr_for_measured_zones(self):
+        template, part, mapping, recovery = example()
+        template["main1"] = "2*1000m z2>z3"
+        part["watch_loads"][1].update(pace_zone="Z2", hr_zone="Z3")
+        part["watch_loads"][3].update(pace_zone="Z2", hr_zone=None)
+        part["watch_loads"][2].update(pace_zone="Z1", hr_zone="Z2")
+        part["watch_loads"][5].update(pace_zone="Z2", hr_zone="Z4")
+        _, speed = checked_mapping(part, template, mapping, recovery)
+        _, hr = checked_mapping(part, template, mapping, recovery, zone_basis="hr")
+        self.assertEqual([lap["zone"] for lap in speed], ["1", "2", "1", "2", "1", "3", "1"])
+        self.assertEqual([lap["zone"] for lap in hr], ["1", "3", "2", "2", "1", "3", "1"])
+
     def test_finds_ten_measured_main_laps_among_recoveries(self):
         distances = [2319.32] + [value for rep in range(10) for value in (581 + rep, 100)] + [1517.54]
         facts = [dict(lap=i, distance_m=distance, duration_s=120) for i, distance in enumerate(distances, 1)]
