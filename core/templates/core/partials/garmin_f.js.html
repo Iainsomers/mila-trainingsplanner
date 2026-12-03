@@ -40,11 +40,11 @@
           var input=element("textarea",label);input.rows=2;input.style.cssText="width:100%;box-sizing:border-box";
           texts[key]=input;
           var sourceLabel=element("label",cell,"Source laps (one rep per ;)");
-          var source=element("input",sourceLabel);source.type="text";source.placeholder="1-3; 5-6";source.style.cssText="width:100%;box-sizing:border-box";sources[key]=source;
+          var source=element("input",sourceLabel);source.type="text";source.style.cssText="width:100%;box-sizing:border-box";sources[key]=source;
           input.addEventListener("input",invalidate);
           source.addEventListener("input",function(){entered[key]=source.value;invalidate();});
         });
-        var recoveryLabel=element("label",box,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);recoveryInput.placeholder="4,7,9";
+        var recoveryLabel=element("label",box,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);
         recoveryInput.addEventListener("input",function(){enteredRecovery=recoveryInput.value;invalidate();});
         var status=element("p",box);status.setAttribute("role","status");
         var controls=element("div",box);controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0";
@@ -72,9 +72,10 @@
             if(result.mapping && typeof result.mapping==="object") {
               if(action==="match"){
                 keys.forEach(function(k){if(!mapping[k].length) sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");});
-                var additions=(result.recovery||[]).filter(function(n){return !recovery.includes(n);});
-                recoveryInput.value=[enteredRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
               }
+              var additions=(result.recovery||[]).filter(function(n){return !recovery.includes(n);});
+              var currentRecovery=action==="match"?enteredRecovery:recoveryInput.value;
+              recoveryInput.value=[currentRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
               paint(result.mapping,result.recovery);
             }
             if(result.ok){validated=result;buttons.forEach(function(b){b.disabled=false;});}
@@ -87,10 +88,16 @@
           b.onclick=function(){if(validated&&date===activeDate&&athlete===activeAthlete) useWatchTraining(validated.fields,validated.watch_loads,slotIndex,b,"F",false,validated.validation);};});
         var scroll=element("div",box);scroll.style.overflowX="auto";
         var table=element("table",scroll);table.className="table table-sm";table.style.width="100%";
-        var head=element("tr",element("thead",table));["Lap","Distance (m)","Time","Pace / km","Avg HR","Segment"].forEach(function(v){element("th",head,v);});
+        var head=element("tr",element("thead",table));["Lap","Distance (m)","Time","Pace / km","Pace Zx","Avg HR","HR last 10%","HR Zx","Segment"].forEach(function(v){element("th",head,v);});
         var tbody=element("tbody",table);
         (part.watch_loads||[]).forEach(function(load,i){var r=element("tr",tbody);rows.push(r);var sec=+load.seconds;
-          [i+1,Math.round(+load.meters*100)/100,Math.floor(sec/60)+":"+(sec%60).toFixed(2).padStart(5,"0"),load.meters?Math.floor(sec*1000/load.meters/60)+":"+String(Math.round(sec*1000/load.meters)%60).padStart(2,"0"):"—",load.average_hr||"—", ""].forEach(function(v){element("td",r,String(v));});
+          var pace=load.meters?Math.round(sec*1000/load.meters):0;
+          var values=[i+1,Math.round(+load.meters*100)/100,Math.floor(sec/60)+":"+(sec%60).toFixed(2).padStart(5,"0"),
+            pace?Math.floor(pace/60)+":"+String(pace%60).padStart(2,"0"):"—",load.pace_zone||"—",
+            +load.average_hr>0?Math.round(load.average_hr):"—",+load.hr_tail>0?Math.round(load.hr_tail):"—",load.hr_zone||"—",""];
+          values.forEach(function(value){var cell=element("td",r,String(value));
+            if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
+          });
         });
       });});
     }).catch(function(){if(sequence===watchPreviewSequence)host.textContent="Could not load recorded laps.";});

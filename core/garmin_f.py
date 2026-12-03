@@ -9,10 +9,10 @@ FIELDS = ("wu", "main1", "main2", "main3", "cd")
 LABELS = dict(zip(FIELDS, ("WU", "Main 1", "Main 2", "Main 3", "CD")))
 SYSTEM = """Match measured laps to the immutable user template. Never rewrite training text,
 zones, distances, times or measurements. Return JSON: reply (short Dutch question if
-uncertain), mapping {wu:[[1,2]],main1:[[3],[5]],main2:[],main3:[],cd:[]},
-recovery:[4]. Each inner array is one uninterrupted work rep. Preserve chronological
+uncertain), mapping {wu:[[1,2]],main1:[[3],[5]],main2:[],main3:[],cd:[]}.
+Each inner array is one uninterrupted work rep. Preserve chronological
 order; every lap at most once. Consecutive auto laps may form one rep. Recoveries
-between reps stay recoveries, including the final recovery. A repeated mixed block
+between reps stay outside the mapping; the server checks recovery separately. A repeated mixed block
 does NOT require a longer middle recovery. Empty fields have no laps. If ambiguous,
 leave that field empty and ask the user which source laps belong to that segment.
 Use only given integer lap IDs. Keep entered groups and recovery laps fixed.
@@ -145,12 +145,18 @@ def checked_mapping(part, template, mapping, recovery):
                     ai_group=FIELDS.index(key), ai_nominal_m=round(meters or actual_m),
                     ai_target_seconds=round(seconds or actual_s), segment="WU" if key=="wu" else "CD" if key=="cd" else "CORE",
                     work_rep=True, zone=zone if zone is not None else str(raw[i-1].get("zone") or "1"))
+    remaining = sorted(set(range(1, len(raw)+1)) - seen)
     if recovery:
         claim(recovery, "Herstel")
-        for i in recovery:
-            loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False)
-    if seen != set(range(1, len(raw)+1)):
-        missing = sorted(set(range(1, len(raw)+1))-seen)
-        raise ValueError("Bij welk segment horen rondes " + ", ".join(map(str,missing)) + "? Wijs ze toe of markeer ze als herstel.")
+    for i in remaining:
+        lap = raw[i-1]
+        high_zones = [
+            f"{label} {lap[key]}"
+            for label, key in (("tempo", "pace_zone"), ("eindhartslag", "hr_zone"))
+            if lap.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"}
+        ]
+        if high_zones:
+            raise ValueError(f"Ronde {i} kan geen herstel zijn ({', '.join(high_zones)}). Wijs deze ronde toe aan een segment.")
+        loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False)
     fields = {"wu": template["wu"], "main": " // ".join(template[k] for k in FIELDS[1:4] if template[k]), "cd": template["cd"]}
     return fields, loads

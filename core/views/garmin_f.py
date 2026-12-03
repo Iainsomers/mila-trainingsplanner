@@ -8,10 +8,12 @@ from django.http import JsonResponse, QueryDict
 from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete
+from core.garmin_d import hr_zone
 from core.garmin_f import FIELDS, SYSTEM, checked_mapping, find_main_laps, targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import preview_digest
+from core.views.polar_raw import lap_zone_paces
 
 
 @login_required
@@ -38,6 +40,12 @@ def garmin_type_f_ayc_view(request):
     if response.status_code != 200:
         return response
     data = json.loads(response.content)
+    for session in data.get("results", []):
+        for part in session.get("parts", []):
+            for load in part.get("watch_loads") or []:
+                load["pace_zone"] = lap_zone_paces(load["meters"], load["seconds"] * 1000, athlete)[0]
+                zone = hr_zone(athlete, load.get("hr_tail"))
+                load["hr_zone"] = f"Z{zone}" if zone else None
     if request.method == "GET":
         # Never initialize F from C's inferred training text.
         for session in data.get("results", []):
@@ -89,33 +97,30 @@ def garmin_type_f_ayc_view(request):
             "fixed_groups": {key: groups for key, groups in mapping.items() if groups},
             "fixed_recovery": recovery,
         }
-        partial = {"ok": False, "mapping": mapping, "recovery": recovery}
-        try:
-            answer = ask_model(facts, [], context, system_prompt=SYSTEM)
-        except TimeoutError:
-            return JsonResponse({**partial, "message": "De AI-koppeling duurde te lang. Controleer de voorgestelde bronrondes of probeer opnieuw."}, status=504)
-        except OSError:
-            return JsonResponse({**partial, "message": "De AI-service is niet bereikbaar of heeft het verzoek geweigerd. Je kunt de bronrondes handmatig koppelen."}, status=502)
-        except (ValueError, TypeError, KeyError, IndexError):
-            return JsonResponse({**partial, "message": "Garmin F kon geen bruikbaar antwoord van de AI ophalen. Je kunt de bronrondes handmatig koppelen."}, status=502)
-        suggested = answer.get("mapping")
-        if isinstance(suggested, dict):
-            for key in FIELDS:
-                groups = suggested.get(key)
-                if template[key] and not mapping.get(key) and isinstance(groups, list) and all(
-                    isinstance(group, list) and group and all(type(lap) is int for lap in group)
-                    for group in groups
-                ):
-                    mapping[key] = groups
-        suggested_recovery = answer.get("recovery")
-        if isinstance(suggested_recovery, list):
-            assigned = {lap for groups in mapping.values() for group in groups for lap in group}
-            new_recovery = {lap for lap in suggested_recovery if type(lap) is int and 1 <= lap <= len(facts)}
-            recovery = recovery + sorted(new_recovery - assigned - set(recovery))
+        if any(expected[key] and not mapping.get(key) for key in FIELDS):
+            partial = {"ok": False, "mapping": mapping, "recovery": recovery}
+            try:
+                answer = ask_model(facts, [], context, system_prompt=SYSTEM)
+            except TimeoutError:
+                return JsonResponse({**partial, "message": "De AI-koppeling duurde te lang. Controleer de voorgestelde bronrondes of probeer opnieuw."}, status=504)
+            except OSError:
+                return JsonResponse({**partial, "message": "De AI-service is niet bereikbaar of heeft het verzoek geweigerd. Je kunt de bronrondes handmatig koppelen."}, status=502)
+            except (ValueError, TypeError, KeyError, IndexError):
+                return JsonResponse({**partial, "message": "Garmin F kon geen bruikbaar antwoord van de AI ophalen. Je kunt de bronrondes handmatig koppelen."}, status=502)
+            suggested = answer.get("mapping")
+            if isinstance(suggested, dict):
+                for key in FIELDS:
+                    groups = suggested.get(key)
+                    if template[key] and not mapping.get(key) and isinstance(groups, list) and all(
+                        isinstance(group, list) and group and all(type(lap) is int for lap in group)
+                        for group in groups
+                    ):
+                        mapping[key] = groups
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery)
     except ValueError as exc:
         return JsonResponse({"ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
+    recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
     return JsonResponse({"ok": True, "message": "Rondes gekoppeld. Je template is ongewijzigd.", "mapping": mapping, "recovery": recovery,
                          "fields": fields, "watch_loads": loads, "validation": token})

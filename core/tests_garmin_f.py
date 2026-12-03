@@ -50,8 +50,14 @@ class GarminFMappingTests(SimpleTestCase):
         for key,value in (("wu",[[99]]),("wu",[[2]]),("main1",[[2]]),("main2",[[3]]),("main1",[[4],[2]])):
             with self.subTest(key=key,value=value), self.assertRaises(ValueError):
                 checked_mapping(part,template,dict(mapping,**{key:value}),recovery)
-        with self.assertRaisesRegex(ValueError,"3, 5"):
-            checked_mapping(part,template,mapping,[])
+        _, loads = checked_mapping(part,template,mapping,[])
+        self.assertEqual([i for i, lap in enumerate(loads, 1) if lap.get("f_field") == "recovery"], [3, 5])
+        for key in ("pace_zone", "hr_zone"):
+            with self.subTest(key=key):
+                rejected = deepcopy(part)
+                rejected["watch_loads"][2][key] = "Z3"
+                with self.assertRaisesRegex(ValueError, "Ronde 3 kan geen herstel zijn"):
+                    checked_mapping(rejected,template,mapping,recovery)
 
     def test_mixed_repeated_autolaps_do_not_need_set_pause(self):
         template = dict.fromkeys(("wu","main1","main2","main3","cd"),"")
@@ -150,11 +156,22 @@ class GarminFEndpointTests(TestCase):
         self.assertNotIn("validation", data)
 
     def test_reports_ai_timeout_without_exposing_provider_details(self):
+        self.mapping = {}
         with patch("core.views.garmin_f.ask_model", side_effect=TimeoutError("provider details")):
             response = self.assign("match")
         self.assertEqual(response.status_code, 504)
         self.assertIn("duurde te lang", response.json()["message"])
         self.assertNotIn("provider details", response.json()["message"])
+
+    def test_complete_local_match_uses_recovery_without_ai(self):
+        self.mapping.pop("main1")
+        self.recovery = []
+        with patch("core.views.garmin_f.ask_model") as model:
+            data = self.assign("match").json()
+        model.assert_not_called()
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["mapping"]["main1"], [[2], [4]])
+        self.assertEqual(data["recovery"], [3, 5])
 
     def test_manual_save_clock_diary_and_tamper(self):
         data=self.assign().json()

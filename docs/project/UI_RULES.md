@@ -532,3 +532,5 @@ Garmin F: vijf templatevelden vormen zelf de preview. WU blauw, Main 1 rood, Mai
 Garmin F toont lege trainingstekstvelden zonder voorbeeldtekst. De invoerhulp bij bronrondes en herstel blijft beschikbaar.
 
 Bij opnieuw koppelen houdt Garmin F de handmatig ingevulde bron- en herstelrondes vast. Nieuwe AI-suggesties vullen open segmentvelden aan en kunnen herstelrondes toevoegen.
+
+De Garmin F-rondetabel toont Pace Zx, HR last 10% en HR Zx. Zonecellen gebruiken de standaardzonekleuren. Alle tekst- en rondevelden openen zonder voorbeeldtekst.
