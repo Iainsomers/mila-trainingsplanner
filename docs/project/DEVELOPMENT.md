@@ -256,3 +256,5 @@ Model F zoekt lokaal ook naar groepen opeenvolgende bronrondes waarvan de som bi
 Bij openen vraagt Model F met bestaande AI-toestemming automatisch het eerste gecontroleerde Model E-voorstel op. De Model E-analyse en conversatiecache worden hergebruikt. Model F koppelt de oorspronkelijke rondegroepen aan zijn eigen velden en voert zijn eigen validatie uit voordat Use AM/PM beschikbaar wordt. Geen migratie nodig.
 
 Model F haalt ook gecontroleerde Model E-voorstellen voor Alternative op. De ondertekende F-opslag gebruikt dezelfde gemeten alt_laps per segment als Model E. Geen migratie nodig.
+
+De Model F-rondetabel formatteert duur binnen dezelfde JavaScript-scope voor hardloop- en Alternative-rondes. De JavaScript-regressie roept de Alternative-popup aan zonder formatter uit de afzonderlijke klokpopup.

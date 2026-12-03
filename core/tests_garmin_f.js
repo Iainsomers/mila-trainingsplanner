@@ -17,7 +17,6 @@ async function main(){
     document:{getElementById(id){return nodes[id] ||= new Element();},createElement(tag){return new Element(tag);}},
     FormData:class {constructor(){this.data={};}append(k,v){this.data[k]=v;}},
     getCookie(){return 'csrf';},
-    formatWatchDuration(seconds){return String(seconds);},
     useWatchTraining(...args){saved.push(args);},
     fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
       Promise.resolve({json:()=>Promise.resolve({ok:true,results:[{start:'10:00',f_ai_allowed:true,parts:[
@@ -74,6 +73,7 @@ async function main(){
   context.showGarminF();await tick();
   const altDom=all(nodes.suggestInputPlaceholderBody);
   assert.equal(altDom.filter(n=>n.tag==='textarea').length,0);
+  assert(altDom.some(n=>n.tag==='td' && n.textContent==='5:00.00'));
   assert(altDom.some(n=>n.tag==='td' && n.textContent==='126'));
   assert.equal(calls.at(-1).body.data.action,'suggest');
   finish({ok:true,fields:{alt:"Elliptical 5' Z1"},watch_loads:[{segment:'ALT'}],validation:'signed-alt'});

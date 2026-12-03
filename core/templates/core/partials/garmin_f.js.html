@@ -10,6 +10,11 @@
       var node = document.createElement(tag); if (text) node.textContent = text;
       parent.appendChild(node); return node;
     }
+    function lapTime(value) {
+      var centiseconds = Math.round(Number(value)*100);
+      if (!Number.isFinite(centiseconds) || centiseconds <= 0) return "—";
+      return Math.floor(centiseconds/6000)+":"+((centiseconds%6000)/100).toFixed(2).padStart(5,"0");
+    }
     function groups(text) {
       if (!text.trim()) return [];
       return text.split(";").map(function(group) {
@@ -82,7 +87,7 @@
           var lapBody=element("tbody",lapTable);
           (part.alternative_laps||[]).forEach(function(lap,index){
             var row=element("tr",lapBody);
-            [index+1,formatWatchDuration(lap.seconds),+lap.average_hr>0?Math.round(lap.average_hr):"—",
+            [index+1,lapTime(lap.seconds),+lap.average_hr>0?Math.round(lap.average_hr):"—",
               +lap.end_hr>0?Math.round(lap.end_hr):"—"].forEach(function(value){element("td",row,String(value));});
           });
           if(part.f_auto_suggest) queueSuggestion(box,function(){return getAlternative("suggest");});
@@ -171,7 +176,7 @@
         var tbody=element("tbody",table);
         (part.watch_loads||[]).forEach(function(load,i){var r=element("tr",tbody);rows.push(r);var sec=+load.seconds;
           var pace=load.meters?Math.round(sec*1000/load.meters):0;
-          var values=[i+1,Math.round(+load.meters*100)/100,Math.floor(sec/60)+":"+(sec%60).toFixed(2).padStart(5,"0"),
+          var values=[i+1,Math.round(+load.meters*100)/100,lapTime(sec),
             pace?Math.floor(pace/60)+":"+String(pace%60).padStart(2,"0"):"—",load.pace_zone||"—",
             +load.average_hr>0?Math.round(load.average_hr):"—",+load.hr_tail>0?Math.round(load.hr_tail):"—",load.hr_zone||"—",""];
           values.forEach(function(value){var cell=element("td",r,String(value));
