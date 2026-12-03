@@ -84,7 +84,7 @@
         }
         var match=element("button",controls,"Match laps with AI");match.type="button";match.className="btn btn-sm btn-outline-primary";match.disabled=!session.f_ai_allowed;match.onclick=function(){submit("match");};
         var manual=element("button",controls,"Check assigned laps");manual.type="button";manual.className="btn btn-sm btn-outline-primary";manual.onclick=function(){submit("manual");};
-        [0,1].forEach(function(slotIndex){var b=element("button",controls,slotIndex?"Use PM":"Use AM");b.type="button";b.className="btn btn-sm btn-outline-primary";b.disabled=true;buttons.push(b);
+        [1,2].forEach(function(slotIndex){var b=element("button",controls,slotIndex===1?"Use AM":"Use PM");b.type="button";b.className="btn btn-sm btn-outline-primary";b.disabled=true;buttons.push(b);
           b.onclick=function(){if(validated&&date===activeDate&&athlete===activeAthlete) useWatchTraining(validated.fields,validated.watch_loads,slotIndex,b,"F",false,validated.validation);};});
         var scroll=element("div",box);scroll.style.overflowX="auto";
         var table=element("table",scroll);table.className="table table-sm";table.style.width="100%";

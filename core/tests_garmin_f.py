@@ -186,14 +186,18 @@ class GarminFEndpointTests(TestCase):
         data=self.assign().json()
         self.assertTrue(data["ok"],data)
         fields=data["fields"]
-        url=reverse("slot_modal",args=[2026,11,14,0])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
+        url=reverse("slot_modal",args=[2026,11,14,1])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
         payload=dict(watch_origin="watch_f",watch_validation=data["validation"],watch_loads=json.dumps(data["watch_loads"]),
                      wu_text=fields["wu"],core_text=fields["main"],cd_text=fields["cd"])
         rejected=self.client.post(url,dict(payload,core_text="8000m z6"))
         self.assertEqual(rejected.status_code,400)
         saved=self.client.post(url,payload)
         self.assertEqual(saved.status_code,200,saved.content[:300])
-        slot=TrainingSlot.objects.get(athlete=self.athlete,date="2026-11-14",slot_index=0)
+        slot=TrainingSlot.objects.get(athlete=self.athlete,date="2026-11-14",slot_index=1)
+        TrainingSlot.objects.filter(pk=slot.pk).update(source="watch_e")
+        replaced = self.client.post(url + "&plan=" + str(slot.plan_id), payload)
+        self.assertEqual(replaced.status_code, 200)
+        slot.refresh_from_db()
         self.assertEqual(slot.source,"watch_f")
         self.assertEqual(slot.core_text(),fields["main"])
         from core.views.calendar import _annotate_slot_segment_display_times
@@ -244,12 +248,12 @@ class GarminFEndpointTests(TestCase):
         self.template["main3"]="500m z3"
         self.mapping.update(main1=[[2]],main2=[[4]],main3=[[6]])
         data=self.assign().json();self.assertTrue(data["ok"],data)
-        url=reverse("slot_modal",args=[2026,11,14,0])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
+        url=reverse("slot_modal",args=[2026,11,14,1])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
         fields=data["fields"]
         response=self.client.post(url,dict(watch_origin="watch_f",watch_validation=data["validation"],watch_loads=json.dumps(data["watch_loads"]),
             wu_text=fields["wu"],core_text=fields["main"],cd_text=fields["cd"]))
         self.assertEqual(response.status_code,200)
-        slot=TrainingSlot.objects.get(athlete=self.athlete,date="2026-11-14",slot_index=0)
+        slot=TrainingSlot.objects.get(athlete=self.athlete,date="2026-11-14",slot_index=1)
         from core.views.calendar import _watch_segment_loads
         segments=list(slot.segments.filter(type="CORE").order_by("order"))
         self.assertEqual([_watch_segment_loads(s)[0]["seconds"] for s in segments],[240,230,100])

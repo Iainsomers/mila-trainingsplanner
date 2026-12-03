@@ -248,3 +248,5 @@ Garmin F toont servergeschreven foutdetails bij een ongeldig template, een afgew
 Garmin F stuurt uitgewerkte herhalingsdoelen en handmatige rondetoewijzingen mee bij AI-matching. Bij een passend aantal chronologisch passende afzonderlijke rondes herkent F een herhaalde Main lokaal met dezelfde toleranties als de validator. Nieuwe voorstellen vullen alleen vrije segmentvelden aan en voegen herstelrondes toe zonder handmatige invoer te wissen. Opslaan vereist nog steeds volledige servervalidatie. Geen migratie nodig.
 
 Garmin F zoekt WU en CD ook lokaal met max(20 m, 2% van de doelafstand) naar beide kanten. De zoeklogica, AI-afstandsgrenzen en validator gebruiken dezelfde marge. Geen migratie nodig.
+
+Model F gebruikt dezelfde dagdeelindices als Diary en Model E: AM = 1, PM = 2. De save-route weigert bij Model F slot 0. Eerdere imports worden niet automatisch verplaatst omdat de bedoelde bestemming niet betrouwbaar kan worden afgeleid.

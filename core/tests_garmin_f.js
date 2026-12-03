@@ -32,7 +32,8 @@ async function main(){
   finish({ok:true,message:'Linked',mapping:{main1:[[1]]},recovery:[],fields:{wu:'',main:'1000m z2',cd:''},watch_loads:[{seconds:241}],validation:'signed'});
   await tick();
   assert.equal(texts[1].value,'1000m z2','AI never replaces preview input');assert.equal(use.disabled,false);
-  use.onclick();assert.equal(saved[0][4],'F');assert.equal(saved[0][6],'signed');
+  use.onclick();assert.equal(saved[0][2],1);assert.equal(saved[0][4],'F');assert.equal(saved[0][6],'signed');
+  buttons.find(b=>b.textContent==='Use PM').onclick();assert.equal(saved[1][2],2);
   texts[1].value='1000m z3';texts[1].listeners.input();assert.equal(use.disabled,true,'Editing invalidates signed assignment');
   ai.onclick();texts[1].value='1000m z4';texts[1].listeners.input();
   finish({ok:true,message:'stale',fields:{main:'1000m z3'},validation:'old'});await tick();

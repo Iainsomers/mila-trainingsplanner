@@ -1467,6 +1467,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         signed_origin = request.POST.get("watch_origin", "").strip().lower()
         if signed_origin == "watch_f" and not athlete.garmin_model_f_enabled:
             return HttpResponse("Model F is disabled.", status=403)
+        if signed_origin == "watch_f" and slot_index not in (1, 2):
+            return HttpResponse("Reload the Diary and choose Use AM or Use PM again.", status=400)
         try:
             fields = {"wu":request.POST.get("wu_text",""),"main":request.POST.get("core_text",""),
                       "cd":request.POST.get("cd_text","")}
