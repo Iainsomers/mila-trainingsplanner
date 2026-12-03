@@ -142,7 +142,10 @@ def garmin_type_f_ayc_view(request):
         try:
             proposal = json.loads(suggestion.content)["results"][0]["parts"][0]
             if is_alternative:
-                text = (proposal.get("training_fields") or {}).get("alt")
+                fields = proposal.get("training_fields") or {}
+                if proposal.get("e_usable") and fields.get("strength"):
+                    return alternative_response(request, athlete, {"strength": fields["strength"]}, [])
+                text = fields.get("alt")
                 loads = proposal.get("watch_loads") or proposal.get("alternative_measured_loads")
                 if not proposal.get("e_usable") or not text or not loads:
                     return JsonResponse({"ok": False, "message": "Model E heeft geen gecontroleerd Alternative-voorstel."})

@@ -255,10 +255,10 @@ def structured_segment_loads(segment, raw_loads):
         if slot is not None and getattr(segment, "pk", None):
             same = [s for s in slot.segments.all() if s.type == segment.type and s.text == segment.text]
             same.sort(key=lambda s: (s.order, s.pk))
-            fields = list(dict.fromkeys(l["f_field"] for l in matched))
+            groups = list(dict.fromkeys(l.get("ai_group", l["f_field"]) for l in matched))
             position = next((i for i, s in enumerate(same) if s.pk == segment.pk), 0)
-            if position < len(fields):
-                matched = [l for l in matched if l["f_field"] == fields[position]]
+            if position < len(groups):
+                matched = [l for l in matched if l.get("ai_group", l["f_field"]) == groups[position]]
         reps = {}
         for load in matched:
             reps.setdefault(load["ai_rep"], []).append(load)

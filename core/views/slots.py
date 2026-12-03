@@ -1540,7 +1540,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         return HttpResponse("Future training can only be edited by a coach.", status=403)
 
     preserve_watch_fields = (request.POST.get('watch_origin') or '').strip().lower() in {'watch_a','watch_b','watch_c','watch_d','watch_e','watch_f'}
-    strength_only = (request.POST.get('watch_origin') or '').strip().lower() == 'watch_e' and bool(request.POST.get("watch_strength_text"))
+    strength_only = (request.POST.get('watch_origin') or '').strip().lower() in {'watch_e', 'watch_f'} and bool(request.POST.get("watch_strength_text"))
     alternative_only = preserve_watch_fields and request.POST.get('watch_fields') == 'alternative'
     alternative_replace = preserve_watch_fields and request.POST.get('watch_fields') == 'alternative_replace'
     running_add = preserve_watch_fields and request.POST.get('watch_fields') == 'running_add'
@@ -1928,7 +1928,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         segment.save()
         apply_segment_order(slot, form_segment_order)
         if slot.source == "planned":
-            slot.source = "watch_e"
+            slot.source = request.POST["watch_origin"].strip().lower()
             if slot.watch_plan_snapshot is None:
                 slot.watch_plan_snapshot = original_watch_plan
         slot.watch_training_snapshot = _watch_version_payload(slot)

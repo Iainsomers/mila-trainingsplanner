@@ -46,6 +46,7 @@ async function main(){
   assert.equal(texts[1].value,'1000m z2','AI never replaces preview input');assert.equal(use.disabled,false);
   use.onclick();assert.equal(saved[0][2],1);assert.equal(saved[0][4],'F');assert.equal(saved[0][6],'signed');
   buttons.find(b=>b.textContent==='Use PM').onclick();assert.equal(saved[1][2],2);
+  buttons.find(b=>b.textContent==='Add AM').onclick();assert.equal(saved.at(-1)[2],1);assert.equal(saved.at(-1)[5],true);
   texts[1].value='1000m z3';texts[1].listeners.input();assert.equal(use.disabled,true,'Editing invalidates signed assignment');
   assert.equal(dom.filter(n=>n.tag==='input')[1].value,'','Editing a block clears suggested laps');
   ai.onclick();texts[1].value='1000m z4';texts[1].listeners.input();
@@ -140,6 +141,8 @@ async function main(){
   assert.equal(saved.at(-1)[0].alt,"Elliptical 5' Z1 // Elliptical 8' Z3 // Elliptical 3' Z1");
   assert.equal(saved.at(-1)[2],2);
   assert.equal(saved.at(-1)[6],'signed-alt');
+  altDom.find(n=>n.textContent==='Add PM').onclick();
+  assert.equal(saved.at(-1)[2],2);assert.equal(saved.at(-1)[5],true);assert.equal(saved.at(-1)[6],'signed-alt');
   const altTexts=altPreview.filter(n=>n.tag==='textarea');
   altTexts[1].value="Elliptical 8'01\" Z3";
   altTexts[1].listeners.input();

@@ -554,3 +554,5 @@ In de klokpopup staat een meegetelde Main-zone rood als die bij opslaan afweek v
 Model F nummert de sessies. Selecteer bovenaan twee of meer sessies en kies Combine voor één nieuwe preview. Back to sessions opent de oorspronkelijke opnames opnieuw.
 
 Bij het wijzigen van een hardloopblok in Model F vervallen alleen de automatisch ingevulde bronrondes van dat blok. Handmatig ingevulde rondes blijven staan. Dit geldt ook bij gecombineerde opnames.
+
+In Model F staan Add AM en Add PM naast Use AM en Use PM. Add gebruikt dezelfde toevoegflow als Model E. Een herkende Pilates- of Strength-opname verschijnt als gecontroleerde krachttraining en kan aan bestaande training worden toegevoegd.

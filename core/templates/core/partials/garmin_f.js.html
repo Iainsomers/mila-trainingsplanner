@@ -38,12 +38,20 @@
       dialog.showModal();
       no.focus();
     }
-    function saveProposal(result, zoneOverride, slot, button, stillValid) {
+    function saveProposal(result, zoneOverride, slot, add, button, stillValid) {
       function save(){
-        if(stillValid()) useWatchTraining(result.fields,result.watch_loads,slot,button,"F",false,result.validation);
+        if(stillValid()) useWatchTraining(result.fields,result.watch_loads,slot,button,"F",add,result.validation);
       }
       if(zoneOverride) confirmOverwrite(button,save);
       else save();
+    }
+    function daypartButtons(parent, onClick) {
+      return ["Use AM","Use PM","Add AM","Add PM"].map(function(label,index){
+        var button=element("button",parent,label);
+        button.type="button";button.className="btn btn-sm btn-outline-primary";button.disabled=true;
+        button.onclick=function(){onClick(index%2+1,index>=2,button);};
+        return button;
+      });
     }
     function groups(text) {
       if (!text.trim()) return [];
@@ -183,9 +191,15 @@
                 if(!current(box) || version!==alternativeVersion) return;
                 if(result.ok){
                   checkedAlternative=result;
-                  if(!checking) alternativeBaseline=alternativeZoneKey(result.fields.alt);
-                  showAlternativeBlocks(result.watch_loads);
-                  notice.textContent="Checked Alternative preview";
+                  if(result.fields.strength){
+                    preview.replaceChildren();
+                    element("strong",preview,result.fields.strength);
+                    notice.textContent="Checked Strength preview";
+                  }else{
+                    if(!checking) alternativeBaseline=alternativeZoneKey(result.fields.alt);
+                    showAlternativeBlocks(result.watch_loads);
+                    notice.textContent="Checked Alternative preview";
+                  }
                   useButtons.forEach(function(button){button.disabled=false;});
                 }else notice.textContent=result.message;
               }).catch(function(){
@@ -198,16 +212,11 @@
           var check=element("button",actions,"Check assigned laps");
           check.type="button";check.className="btn btn-sm btn-outline-primary";check.disabled=true;
           check.onclick=function(){getAlternative("check_alternative");};
-          var useButtons=[1,2].map(function(slot){
-            var button=element("button",actions,slot===1?"Use AM":"Use PM");
-            button.type="button";button.className="btn btn-sm btn-outline-primary";button.disabled=true;
-            button.onclick=function(){
-              var proposal=checkedAlternative;
-              if(current(box) && proposal && !alternativeBusy)
-                saveProposal(proposal,alternativeBaseline!==null && alternativeZoneKey(proposal.fields.alt)!==alternativeBaseline,
-                  slot,button,()=>current(box) && checkedAlternative===proposal);
-            };
-            return button;
+          var useButtons=daypartButtons(actions,function(slot,add,button){
+            var proposal=checkedAlternative;
+            if(current(box) && proposal && !alternativeBusy)
+              saveProposal(proposal,alternativeBaseline!==null && alternativeZoneKey(proposal.fields.alt)!==alternativeBaseline,
+                slot,add,button,()=>current(box) && checkedAlternative===proposal);
           });
           var lapScroll=element("div",box);lapScroll.className="table-responsive";
           var lapTable=element("table",lapScroll);
@@ -304,19 +313,18 @@
             }
             if(result.ok){
               validated=result;
-              buttons.forEach(function(b){b.disabled=false;});
+              buttons.forEach(function(b,index){b.disabled=index>=2 && !result.fields.main;});
             }
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";})
           .finally(function(){busy=false;match.disabled=!session.f_ai_allowed;manual.disabled=false;});
         }
         var match=element("button",controls,"Match laps with AI");match.type="button";match.className="btn btn-sm btn-outline-primary";match.disabled=!session.f_ai_allowed;match.onclick=function(){submit("match");};
         var manual=element("button",controls,"Check assigned laps");manual.type="button";manual.className="btn btn-sm btn-outline-primary";manual.onclick=function(){submit("manual");};
-        [1,2].forEach(function(slotIndex){var b=element("button",controls,slotIndex===1?"Use AM":"Use PM");b.type="button";b.className="btn btn-sm btn-outline-primary";b.disabled=true;buttons.push(b);
-          b.onclick=function(){
+        buttons=daypartButtons(controls,function(slotIndex,add,button){
             var proposal=validated;
             if(proposal && current(box)) saveProposal(proposal,(proposal.watch_loads||[]).some(lap=>lap.f_zone_overwritten),
-              slotIndex,b,()=>current(box) && validated===proposal);
-          };});
+              slotIndex,add,button,()=>current(box) && validated===proposal);
+        });
         var scroll=element("div",box);scroll.style.overflowX="auto";
         var table=element("table",scroll);table.className="table table-sm";table.style.width="100%";
         var head=element("tr",element("thead",table));["Lap","Distance (m)","Time","Pace / km","Pace Zx","Avg HR","HR last 10%","HR Zx","Segment"].forEach(function(v){element("th",head,v);});

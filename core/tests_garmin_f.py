@@ -304,6 +304,38 @@ class GarminFEndpointTests(TestCase):
         laps = [lap for segment in slot.segments.filter(type="ALT").order_by("order")
                 for lap in segment.watch_alternative_data["laps"]]
         self.assertEqual([lap["seconds"] for lap in laps], [300, 480, 300])
+        slot.segments.create(type="CORE", order=1, text="1000m Z1")
+        previous_loads = slot.watch_loads
+        response = self.client.post(save_url + "&plan=" + str(slot.plan_id), {
+            "alt_text": data["fields"]["alt"], "watch_origin": "watch_f", "watch_fields": "alternative",
+            "watch_validation": data["validation"], "watch_loads": json.dumps(data["watch_loads"]),
+        })
+        self.assertEqual(response.status_code, 200)
+        slot.refresh_from_db()
+        self.assertEqual(slot.core_text(), "1000m Z1")
+        self.assertEqual(slot.watch_loads, previous_loads)
+        self.assertEqual(slot.segments.filter(type="ALT").count(), 6)
+
+    def test_pilates_can_be_added_as_strength_in_model_f(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        activity.distance_m = None
+        activity.duration_s = 3537
+        activity.analysis_data = {"activity_metrics": {"sport": "PILATES", "average_hr": 74}}
+        activity.save()
+        with patch("core.views.garmin_e.ask_model") as model:
+            data = self.assign("suggest").json()
+        model.assert_not_called()
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["fields"], {"strength": "Pilates 58'57\""})
+        url = reverse("slot_modal", args=[2026, 11, 14, 1]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, source="athlete_year"))
+        self.assertEqual(self.client.post(url, {"core_text": "1000m Z1", "core2_text": "Gym 15min"}).status_code, 200)
+        response = self.client.post(url, {"watch_origin": "watch_f", "watch_fields": "strength_add",
+            "watch_strength_text": data["fields"]["strength"], "watch_loads": "[]", "watch_validation": data["validation"]})
+        self.assertEqual(response.status_code, 204)
+        slot = TrainingSlot.objects.get(athlete=self.athlete, slot_index=1)
+        self.assertEqual(slot.core_text(), "1000m Z1")
+        self.assertEqual(slot.segments.get(type="CORE2").text, "Gym 15min\nPilates 58'57\"")
 
     def test_ai_cannot_rewrite_template_and_partial_cannot_save(self):
         with patch("core.views.garmin_f.ask_model",return_value=dict(reply="Done",mapping=self.mapping,recovery=self.recovery,template={"main1":"8000m z6"})):
