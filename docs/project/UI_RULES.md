@@ -558,3 +558,5 @@ Bij het wijzigen van een hardloopblok in Model F vervallen alleen de automatisch
 In Model F staan Add AM en Add PM naast Use AM en Use PM. Add gebruikt dezelfde toevoegflow als Model E. Een herkende Pilates- of Strength-opname verschijnt als gecontroleerde krachttraining en kan aan bestaande training worden toegevoegd.
 
 In de mobiele Individual Plans Day cards toont Week per AM- en PM-dagdeel naast het totaal de afstandspills voor de aanwezige zones Z2–Z6. De weektotalen boven de dagen tonen ook Z1.
+
+Model F toont Engelse status- en foutmeldingen onder Recovery laps. Check assigned laps valideert de ingevulde groepen lokaal en geeft bij een geldige koppeling Use en Add vrij.

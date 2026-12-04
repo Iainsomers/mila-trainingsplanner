@@ -84,7 +84,7 @@ class GarminFMappingTests(SimpleTestCase):
             with self.subTest(key=key):
                 rejected = deepcopy(part)
                 rejected["watch_loads"][2][key] = "Z3"
-                with self.assertRaisesRegex(ValueError, "Ronde 3 kan geen herstel zijn"):
+                with self.assertRaisesRegex(ValueError, "Lap 3 cannot count as recovery"):
                     checked_mapping(rejected,template,mapping,recovery)
 
     def test_mixed_repeated_autolaps_do_not_need_set_pause(self):
@@ -389,7 +389,7 @@ class GarminFEndpointTests(TestCase):
     def test_reports_expected_and_measured_distance_for_rejected_rep(self):
         self.mapping["main1"][1] = [3]
         data = self.assign().json()
-        self.assertIn("Main 1, groep 2 (rondes 3): 1000 m verwacht, 100.0 m gemeten", data["message"])
+        self.assertIn("Main 1, group 2 (laps 3): expected 1000 m, measured 100.0 m", data["message"])
         self.assertNotIn("validation", data)
 
     def test_reports_ai_timeout_without_exposing_provider_details(self):
@@ -397,7 +397,7 @@ class GarminFEndpointTests(TestCase):
         with patch("core.views.garmin_f.ask_model", side_effect=TimeoutError("provider details")):
             response = self.assign("match")
         self.assertEqual(response.status_code, 504)
-        self.assertIn("duurde te lang", response.json()["message"])
+        self.assertIn("timed out", response.json()["message"])
         self.assertNotIn("provider details", response.json()["message"])
 
     def test_complete_local_match_uses_recovery_without_ai(self):

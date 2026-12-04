@@ -31,12 +31,12 @@ def combine_sessions(results, selection):
     if not isinstance(selection, list) or not 2 <= len(selection) <= len(results) or any(
         not isinstance(start, str) for start in selection
     ) or len(set(selection)) != len(selection):
-        raise ValueError("Selecteer minstens twee verschillende sessies.")
+        raise ValueError("Select at least two different sessions.")
     sessions = []
     for start in selection:
         matches = [session for session in results if session.get("start") == start]
         if len(matches) != 1 or len(matches[0].get("parts", [])) != 1:
-            raise ValueError("Een gekozen sessie heeft geen eenduidige rondetabel.")
+            raise ValueError("A selected session has no unambiguous lap table.")
         sessions.append(matches[0])
     def started_at(session):
         start = datetime.fromisoformat(session["start"])
@@ -46,17 +46,17 @@ def combine_sessions(results, selection):
     parts = [session["parts"][0] for session in sessions]
     alternatives = [bool((part.get("training_fields") or {}).get("alt")) for part in parts]
     if any(alternatives) and not all(alternatives):
-        raise ValueError("Selecteer hardloopsessies of Alternative-sessies van dezelfde sport.")
+        raise ValueError("Select running sessions or Alternative sessions of the same sport.")
     lap_key = "alternative_laps" if all(alternatives) else "watch_loads"
     if any(not part.get(lap_key) for part in parts):
-        raise ValueError("Een gekozen sessie bevat geen gemeten rondes.")
+        raise ValueError("A selected session has no recorded laps.")
     part = {lap_key: [deepcopy(lap) for item in parts for lap in item[lap_key]], "training_fields": {}}
     if len(part[lap_key]) > 2000:
-        raise ValueError("Een gecombineerde training mag maximaal 2000 bronrondes bevatten.")
+        raise ValueError("A combined training can contain up to 2,000 source laps.")
     if all(alternatives):
         sport = parts[0].get("alternative_label")
         if not sport or any(item.get("alternative_label") != sport for item in parts):
-            raise ValueError("Selecteer Alternative-sessies van dezelfde sport.")
+            raise ValueError("Select Alternative sessions of the same sport.")
         part.update(alternative_label=sport, training_fields={"alt": sport},
                     alternative_duration_s=sum(lap["seconds"] for lap in part[lap_key]))
     return {
@@ -69,7 +69,7 @@ def combine_sessions(results, selection):
 
 def targets(text, depth=0):
     if depth > 3 or len(text) > 500:
-        raise ValueError("Trainingstekst is te lang of te diep genest.")
+        raise ValueError("The training text is too long or contains too many levels of nesting.")
     mixed = re.fullmatch(r"\s*(\d+)\s*[x×*]\s*\((.*)\)\s*(z[1-6](?:\s*[>-]\s*z?[1-6])?)?\s*", text, re.I)
     if mixed:
         atoms = re.split(r"\s*(?:-|–|\+)\s*(?=\d)", mixed[2])
@@ -78,18 +78,18 @@ def targets(text, depth=0):
             for atom in atoms:
                 result.extend(targets(atom + (" " + mixed[3] if mixed[3] and not re.search(r"z[1-6]", atom, re.I) else ""), depth+1))
             if not 1 <= int(mixed[1]) <= 100 or len(result)*int(mixed[1]) > 200:
-                raise ValueError("Maximaal 200 herhalingen per segment.")
+                raise ValueError("Use at most 200 reps per segment.")
             return result * int(mixed[1])
     parsed = parse_segment_text(text)
     if not parsed.ok or parsed.special or not parsed.zone:
-        raise ValueError("Vul een afstand of duur met zone in, bijvoorbeeld 6*1000m z2.")
+        raise ValueError("Enter a distance or duration and a zone, for example 6*1000m Z2.")
     count = int(parsed.reps or 1)
     if not 1 <= count <= 200:
-        raise ValueError("Maximaal 200 herhalingen per segment.")
+        raise ValueError("Use at most 200 reps per segment.")
     meters = float(parsed.distance_m or 0) / count
     seconds = float(parsed.duration_s or 0) / count
     if not meters and not seconds:
-        raise ValueError("Afstand of duur ontbreekt.")
+        raise ValueError("Enter a distance or duration.")
     # A range is a user presentation label; retain each measured lap zone.
     zone = None if re.search(r"z\s*[1-6]\s*(?:>|-)\s*z?\s*[1-6]", text, re.I) else str(parsed.zone)
     return [(meters, seconds, zone)] * count
@@ -104,17 +104,17 @@ def segment_targets(key, text):
         text += " Z1"
     reps = targets(text)
     if any(zone != "1" for _, _, zone in reps):
-        raise ValueError("WU en CD tellen als Z1. Vul alleen de afstand of duur in.")
+        raise ValueError("WU and CD count as Z1. Enter just the distance or duration.")
     return reps
 
 
 def template_fields(value):
     if not isinstance(value, dict) or set(value) != set(FIELDS):
-        raise ValueError("Vul de vijf templatevelden in.")
+        raise ValueError("The template must contain all five fields. Leave unused fields empty.")
     result = {}
     for key in FIELDS:
         if not isinstance(value[key], str) or len(value[key]) > 500 or "//" in value[key] or "\n" in value[key]:
-            raise ValueError(f"{LABELS[key]}: gebruik één training per templateveld (maximaal 500 tekens).")
+            raise ValueError(f"{LABELS[key]}: Enter one training block per field (up to 500 characters).")
         result[key] = value[key].strip()
         if result[key]:
             try:
@@ -122,26 +122,26 @@ def template_fields(value):
             except ValueError as exc:
                 raise ValueError(LABELS[key] + ": " + str(exc)) from exc
     if not any(result.values()):
-        raise ValueError("Vul eerst je training in.")
+        raise ValueError("Enter your training first.")
     return result
 
 
 def model_e_suggestion(part, proposal):
     """Translate a checked E preview using its original lap assignments."""
     if not proposal.get("e_usable"):
-        raise ValueError("Model E heeft geen gecontroleerd voorstel. Je kunt de template zelf invullen.")
+        raise ValueError("Model E has no checked proposal. You can fill in the template manually.")
     fields = proposal.get("training_fields") or {}
     main = fields.get("main", "")
     blocks = [text.strip() for text in main.split("//") if text.strip()]
     if len(blocks) > 3:
-        raise ValueError(f"Model E vond {len(blocks)} Main-blokken. Kies zelf hoe je die groepeert: {main}")
+        raise ValueError(f"Model E found {len(blocks)} Main blocks. Group them manually: {main}")
     raw = part.get("watch_loads") or []
     loads = proposal.get("watch_loads") or []
     if not blocks or not loads or len(raw) != len(loads) or any(
         (before.get("meters"), before.get("seconds")) != (after.get("meters"), after.get("seconds"))
         for before, after in zip(raw, loads)
     ):
-        raise ValueError("De bronrondes uit het Model E-voorstel konden niet worden overgenomen.")
+        raise ValueError("Could not transfer the source laps from the Model E proposal.")
     template = dict.fromkeys(FIELDS, "")
     mapping = {key: [] for key in FIELDS}
     for key in ("wu", "cd"):
@@ -162,11 +162,11 @@ def model_e_suggestion(part, proposal):
         try:
             count = len(segment_targets(key, text))
         except ValueError:
-            raise ValueError(f"{LABELS[key]} uit Model E vraagt handmatige invoer: {text}") from None
+            raise ValueError(f"{LABELS[key]} from Model E needs manual input: {text}") from None
         mapping[key] = groups[offset:offset+count]
         offset += count
     if not groups or offset != len(groups):
-        raise ValueError(f"De Main-blokken uit Model E komen niet overeen met de overgenomen rondegroepen: {main}")
+        raise ValueError(f"The Model E Main blocks do not match the transferred lap groups: {main}")
     return template_fields(template), mapping
 
 
@@ -182,28 +182,28 @@ def checked_alternative_edit(part, edits, athlete):
 
     facts = lap_facts(part)
     if not isinstance(edits, list) or not 1 <= len(edits) <= 200 or not 1 <= len(facts) <= 200:
-        raise ValueError("Vul minstens één Alternative-blok met gemeten rondes in.")
+        raise ValueError("Enter at least one Alternative block with recorded laps.")
     sections, roles, assigned, targets_by_block = [], [], [], []
     prefix = part.get("alternative_label") or "Alternative"
     for index, edit in enumerate(edits, 1):
         if not isinstance(edit, dict) or not isinstance(edit.get("text"), str) or not isinstance(edit.get("laps"), list):
-            raise ValueError(f"Blok {index}: ongeldige invoer.")
+            raise ValueError(f"Block {index}: invalid input.")
         text = edit["text"].strip()
         if not text or len(text) > 500 or "//" in text:
-            raise ValueError(f"Blok {index}: vul één tijdsblok in.")
+            raise ValueError(f"Block {index}: enter one timed block.")
         start = re.search(r"\d|\(", text)
         section = text[start.start():] if start else ""
         atoms = expand_time_notation(section)
         if not atoms:
             atoms = expand_time_notation(section + " Z1")
         if not atoms:
-            raise ValueError(f"Blok {index}: gebruik tijdnotatie zoals 8' Z3 of 5*(8' Z3 - 90s Z1).")
+            raise ValueError(f"Block {index}: use time notation such as 8' Z3 of 5*(8' Z3 - 90s Z1).")
         laps = edit["laps"]
         if any(type(lap) is not int or not 1 <= lap <= len(facts) for lap in laps) or laps != sorted(set(laps)):
-            raise ValueError(f"Blok {index}: vul geldige bronrondes in oplopende volgorde in.")
+            raise ValueError(f"Block {index}: enter valid source laps in ascending order.")
         role = edit.get("role")
         if role not in ("Warm-up", "Work", "Recovery", "Cooldown"):
-            raise ValueError(f"Blok {index}: ongeldige rol.")
+            raise ValueError(f"Block {index}: invalid role.")
         sections.append(section)
         roles.append(role)
         assigned.append(laps)
@@ -224,7 +224,7 @@ def checked_alternative_edit(part, edits, athlete):
                 return candidate["training_fields"], loads
 
     if any(not laps for laps in assigned) or [lap for block in assigned for lap in block] != list(range(1, len(facts)+1)):
-        raise ValueError("Wijs elke gemeten ronde precies één keer toe, in volgorde, of controleer de gedeelde herstel- en CD-ronde.")
+        raise ValueError("Assign each recorded lap exactly once in order, or check the lap shared by recovery and cooldown.")
     loads = []
     correction = max(0, int(athlete.alternative_hr_correction or 0))
     for index, (section, role, laps, atoms) in enumerate(zip(sections, roles, assigned, targets_by_block), 1):
@@ -237,7 +237,7 @@ def checked_alternative_edit(part, edits, athlete):
             groups = first_complete_match(block, [(0, seconds, zone) for zone, seconds in atoms], set())
             valid = groups and [lap for group in groups for lap in group] == laps
         if not valid:
-            raise ValueError(f"Blok {index}: {target:g} s gevraagd, {measured:g} s gemeten. Controleer de tijden en bronrondes.")
+            raise ValueError(f"Block {index}: expected {target:g} s, measured {measured:g} s. Check the times and source laps.")
         entries = []
         for lap in laps:
             fact = facts[lap-1]
@@ -303,19 +303,19 @@ def find_laps(facts, expected, entered, recovery):
 def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed"):
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
-        raise ValueError("Kies Speed of HR voor de zonebepaling.")
+        raise ValueError("Choose Speed or HR for zone determination.")
     if not isinstance(mapping, dict) or set(mapping) - set(FIELDS) or not isinstance(recovery, list):
-        raise ValueError("Geef per segment de bronrondes aan.")
+        raise ValueError("Assign source laps to each segment.")
     raw = part.get("watch_loads") or []
     if not raw or len(raw) > 2000:
-        raise ValueError("Geen bruikbare hardlooprondes beschikbaar.")
+        raise ValueError("No usable running laps are available.")
     for load in raw:
         try:
             m, s = float(load["meters"]), float(load["seconds"])
         except (KeyError, TypeError, ValueError):
-            raise ValueError("De opname bevat onvolledige rondemetingen.") from None
+            raise ValueError("The recording contains incomplete lap measurements.") from None
         if not math.isfinite(m+s) or m < 0 or s <= 0:
-            raise ValueError("De opname bevat onvolledige rondemetingen.")
+            raise ValueError("The recording contains incomplete lap measurements.")
     loads = deepcopy(raw)
     seen, previous, rep_number = set(), 0, 0
 
@@ -327,28 +327,28 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed"):
         return str(lap.get("zone") or "1")
     def claim(ids, label):
         if not isinstance(ids, list) or not ids or any(type(i) is not int or i < 1 or i > len(raw) or i in seen for i in ids) or len(set(ids)) != len(ids):
-            raise ValueError(f"{label}: bronrondes ontbreken, zijn dubbel gebruikt of bestaan niet.")
+            raise ValueError(f"{label}: Source laps are missing, duplicated, or out of range.")
         seen.update(ids)
     for key in FIELDS:
         groups = mapping.get(key, [])
         expected = segment_targets(key, template[key])
         if not isinstance(groups, list):
-            raise ValueError(f"{LABELS[key]}: de bronrondes zijn niet als groepen aangeleverd.")
+            raise ValueError(f"{LABELS[key]}: Enter the source laps as groups.")
         if len(groups) != len(expected):
-            raise ValueError(f"{LABELS[key]}: {len(expected)} rondegroepen verwacht, {len(groups)} toegewezen. Geef één groep per herhaling aan.")
+            raise ValueError(f"{LABELS[key]}: Expected {len(expected)} lap groups, assigned {len(groups)}. Enter one group per rep.")
         for number, (ids, (meters, seconds, zone)) in enumerate(zip(groups, expected), start=1):
-            label = f"{LABELS[key]}, groep {number}"
+            label = f"{LABELS[key]}, group {number}"
             claim(ids, label)
             laps = ", ".join(map(str, ids))
             if ids != list(range(ids[0], ids[-1]+1)) or ids[0] <= previous:
-                raise ValueError(f"{label} (rondes {laps}): gebruik aaneengesloten rondes in de opgenomen volgorde.")
+                raise ValueError(f"{label} (laps {laps}): use consecutive laps in recorded order.")
             previous = ids[-1]
             block = [raw[i-1] for i in ids]
             actual_m = sum(float(load["meters"]) for load in block)
             actual_s = sum(float(load["seconds"]) for load in block)
             if not matches_target(actual_m, actual_s, meters, seconds):
                 target, actual, unit = (meters, actual_m, "m") if meters else (seconds, actual_s, "s")
-                raise ValueError(f"{label} (rondes {laps}): {target:g} {unit} verwacht, {actual:.1f} {unit} gemeten.")
+                raise ValueError(f"{label} (laps {laps}): expected {target:g} {unit}, measured {actual:.1f} {unit}.")
             rep_number += 1
             for i in ids:
                 loads[i-1].update(f_field=key, f_text=template[key], ai_rep=rep_number,
@@ -357,16 +357,16 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed"):
                     work_rep=True, zone=zone if zone is not None else measured_zone(raw[i-1]))
     remaining = sorted(set(range(1, len(raw)+1)) - seen)
     if recovery:
-        claim(recovery, "Herstel")
+        claim(recovery, "Recovery")
     for i in remaining:
         lap = raw[i-1]
         high_zones = [
             f"{label} {lap[key]}"
-            for label, key in (("tempo", "pace_zone"), ("eindhartslag", "hr_zone"))
+            for label, key in (("pace", "pace_zone"), ("end HR", "hr_zone"))
             if lap.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"}
         ]
         if high_zones:
-            raise ValueError(f"Ronde {i} kan geen herstel zijn ({', '.join(high_zones)}). Wijs deze ronde toe aan een segment.")
+            raise ValueError(f"Lap {i} cannot count as recovery ({', '.join(high_zones)}). Assign it to a segment.")
         loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False, zone=measured_zone(lap))
     fields = {"wu": template["wu"], "main": " // ".join(template[k] for k in FIELDS[1:4] if template[k]), "cd": template["cd"]}
     return fields, loads

@@ -60,7 +60,7 @@ def garmin_type_f_ayc_view(request):
         if athlete and str(athlete.pk) != athlete_id:
             athlete = None
     if not athlete or not athlete.garmin_model_f_enabled:
-        return JsonResponse({"ok": False, "message": "Model F is niet beschikbaar voor deze atleet."}, status=403)
+        return JsonResponse({"ok": False, "message": "Model F is unavailable for this athlete."}, status=403)
     measured = copy(request)
     measured.method = "GET"
     measured.GET = QueryDict("", mutable=True)
@@ -86,9 +86,9 @@ def garmin_type_f_ayc_view(request):
                     raise signing.BadSignature
             combined_session = combine_sessions(data.get("results", []), selection)
         except signing.BadSignature:
-            return JsonResponse({"ok": False, "message": "Open Model F opnieuw om deze sessies te combineren."}, status=400)
+            return JsonResponse({"ok": False, "message": "Reopen Model F to combine these sessions."}, status=400)
         except json.JSONDecodeError:
-            return JsonResponse({"ok": False, "message": "De sessiekeuze kon niet worden gelezen."}, status=400)
+            return JsonResponse({"ok": False, "message": "Could not read the selected sessions."}, status=400)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
         data["results"] = [combined_session]
@@ -117,18 +117,18 @@ def garmin_type_f_ayc_view(request):
         session = next(s for s in data.get("results", []) if s.get("start") == request.POST.get("start"))
         index = int(request.POST.get("part", "0"))
         if index < 0:
-            raise ValueError("Opname niet gevonden.")
+            raise ValueError("Recording not found.")
         part = session["parts"][index]
     except (ValueError, KeyError, IndexError, StopIteration):
-        return JsonResponse({"ok": False, "message": "De gekozen opname of het trainingsdeel is niet gevonden. Open de opname opnieuw."}, status=400)
+        return JsonResponse({"ok": False, "message": "The selected recording or part could not be found. Reopen the recording."}, status=400)
     is_alternative = bool((part.get("training_fields") or {}).get("alt"))
     if action == "suggest" or (action == "retry_alternative" and is_alternative):
         permitted = session_ai_allowed(athlete, session)
         if not permitted:
-            return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt."}, status=403)
+            return JsonResponse({"ok": False, "message": "AI permission is required."}, status=403)
         laps = part.get("alternative_laps" if is_alternative else "watch_loads") or []
         if len(session["parts"]) != 1 or not 1 <= len(laps) <= 200:
-            return JsonResponse({"ok": False, "message": "Model E kan voor dit trainingsdeel geen voorstel genereren."}, status=400)
+            return JsonResponse({"ok": False, "message": "Model E cannot generate a proposal for this part."}, status=400)
         suggestion_request = copy(request)
         suggestion_request.GET = measured.GET.copy()
         suggestion_request.GET["suggestion_session"] = session["start"]
@@ -136,9 +136,9 @@ def garmin_type_f_ayc_view(request):
         suggestion_request.POST = QueryDict("analyze=1" if action == "retry_alternative" else "analyze=auto")
         suggestion = garmin_type_e_ayc_view(suggestion_request, model_f_session=combined_session)
         if suggestion.status_code == 409:
-            return JsonResponse({"ok": False, "message": "Model E is nog bezig. Je kunt de template intussen zelf invullen."}, status=409)
+            return JsonResponse({"ok": False, "message": "Model E is still working. You can fill in the template in the meantime."}, status=409)
         if suggestion.status_code != 200:
-            return JsonResponse({"ok": False, "message": "Het Model E-voorstel kon niet worden opgehaald."}, status=502)
+            return JsonResponse({"ok": False, "message": "Could not load the Model E proposal."}, status=502)
         try:
             proposal = json.loads(suggestion.content)["results"][0]["parts"][0]
             if is_alternative:
@@ -148,13 +148,13 @@ def garmin_type_f_ayc_view(request):
                 text = fields.get("alt")
                 loads = proposal.get("watch_loads") or proposal.get("alternative_measured_loads")
                 if not proposal.get("e_usable") or not text or not loads:
-                    return JsonResponse({"ok": False, "message": "Model E heeft geen gecontroleerd Alternative-voorstel."})
+                    return JsonResponse({"ok": False, "message": "Model E has no checked Alternative proposal."})
                 return alternative_response(request, athlete, {"alt": text}, loads)
             template, mapping = model_e_suggestion(part, proposal)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)})
         except (KeyError, IndexError, TypeError):
-            return JsonResponse({"ok": False, "message": "Model E gaf geen bruikbaar voorstel."})
+            return JsonResponse({"ok": False, "message": "Model E did not return a usable proposal."})
         recovery = []
     elif action == "check_alternative" and is_alternative:
         try:
@@ -164,33 +164,33 @@ def garmin_type_f_ayc_view(request):
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
         return alternative_response(request, athlete, fields, loads)
     elif is_alternative:
-        return JsonResponse({"ok": False, "message": "Gebruik het gecontroleerde Alternative-voorstel."}, status=400)
+        return JsonResponse({"ok": False, "message": "Use the checked Alternative proposal."}, status=400)
     else:
         try:
             template = template_fields(json.loads(request.POST.get("template", "{}")))
             mapping = json.loads(request.POST.get("mapping", "{}"))
             recovery = json.loads(request.POST.get("recovery", "[]"))
         except json.JSONDecodeError:
-            return JsonResponse({"ok": False, "message": "De template of rondetoewijzing kon niet worden gelezen."}, status=400)
+            return JsonResponse({"ok": False, "message": "Could not read the template or lap assignments."}, status=400)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
     if action == "match":
         permitted = session_ai_allowed(athlete, session)
         if not permitted:
-            return JsonResponse({"ok": False, "message": "AI-toestemming ontbreekt. Je kunt de rondes handmatig koppelen."}, status=403)
+            return JsonResponse({"ok": False, "message": "AI permission is required. You can assign laps manually."}, status=403)
         if not isinstance(mapping, dict) or set(mapping) - set(FIELDS) or not isinstance(recovery, list):
-            return JsonResponse({"ok": False, "message": "Geef per segment de bronrondes aan."}, status=400)
+            return JsonResponse({"ok": False, "message": "Assign source laps to each segment."}, status=400)
         if any(not isinstance(groups, list) or any(
             not isinstance(group, list) or not group or any(type(lap) is not int for lap in group)
             for group in groups
         ) for groups in mapping.values()) or any(type(lap) is not int for lap in recovery):
-            return JsonResponse({"ok": False, "message": "De ingevulde rondegroepen bevatten ongeldige rondenummers."}, status=400)
+            return JsonResponse({"ok": False, "message": "The assigned lap groups contain invalid lap numbers."}, status=400)
         try:
             facts = lap_facts({"watch_loads": part.get("watch_loads")})
         except (ValueError, KeyError, TypeError):
-            return JsonResponse({"ok": False, "message": "De opname bevat onvolledige rondemetingen."}, status=400)
+            return JsonResponse({"ok": False, "message": "The recording contains incomplete lap measurements."}, status=400)
         if not facts:
-            return JsonResponse({"ok": False, "message": "Geen bruikbare hardlooprondes beschikbaar."}, status=400)
+            return JsonResponse({"ok": False, "message": "No usable running laps are available."}, status=400)
         expected = {key: segment_targets(key, value) for key, value in template.items()}
         mapping = find_laps(facts, expected, mapping, set(recovery))
         context = {
@@ -210,11 +210,11 @@ def garmin_type_f_ayc_view(request):
             try:
                 answer = ask_model(facts, [], context, system_prompt=SYSTEM)
             except TimeoutError:
-                return JsonResponse({**partial, "message": "De AI-koppeling duurde te lang. Controleer de voorgestelde bronrondes of probeer opnieuw."}, status=504)
+                return JsonResponse({**partial, "message": "AI matching timed out. Check the suggested source laps or try again."}, status=504)
             except OSError:
-                return JsonResponse({**partial, "message": "De AI-service is niet bereikbaar of heeft het verzoek geweigerd. Je kunt de bronrondes handmatig koppelen."}, status=502)
+                return JsonResponse({**partial, "message": "The AI service is unavailable or rejected the request. You can assign the source laps manually."}, status=502)
             except (ValueError, TypeError, KeyError, IndexError):
-                return JsonResponse({**partial, "message": "Garmin F kon geen bruikbaar antwoord van de AI ophalen. Je kunt de bronrondes handmatig koppelen."}, status=502)
+                return JsonResponse({**partial, "message": "Model F could not get a usable AI response. You can assign the source laps manually."}, status=502)
             suggested = answer.get("mapping")
             if isinstance(suggested, dict):
                 for key in FIELDS:
@@ -234,6 +234,6 @@ def garmin_type_f_ayc_view(request):
     if not prefill:
         mark_overwritten_zones(request.user, athlete, session, part, loads, zone_basis)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
-    message = "Model E-voorstel ingevuld en gecontroleerd. Je kunt het voorstel aanpassen." if prefill else "Rondes gekoppeld. Je template is ongewijzigd."
+    message = "Model E proposal filled in and checked. You can edit it." if prefill else "Lap assignments checked. Your template is unchanged."
     return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery,
                          "fields": fields, "watch_loads": loads, "validation": token})
