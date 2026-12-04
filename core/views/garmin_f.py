@@ -234,6 +234,6 @@ def garmin_type_f_ayc_view(request):
     if not prefill:
         mark_overwritten_zones(request.user, athlete, session, part, loads, zone_basis)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
-    message = "Model E proposal filled in and checked. You can edit it." if prefill else "Lap assignments checked. Your template is unchanged."
+    message = "Lap assignments checked." if prefill else "Lap assignments checked. Your template is unchanged."
     return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery,
                          "fields": fields, "watch_loads": loads, "validation": token})

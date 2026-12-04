@@ -25,7 +25,7 @@ async function main(){
     useWatchTraining(...args){saved.push(args);},
     fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
       Promise.resolve({json:()=>Promise.resolve({ok:true,results:[
-        {start:'10:00',f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative&&!twoRuns,watch_loads:[{meters:1000,seconds:241}]}]},
+        {start:'2026-11-14T10:00:41+01:00',f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative&&!twoRuns,watch_loads:[{meters:1000,seconds:241}]}]},
         ...(alternative?[{start:'16:00',f_ai_allowed:true,parts:[
           {f_is_alternative:true,f_auto_suggest:true,alternative_label:'Elliptical',alternative_laps:[{seconds:300,end_hr:126}]}
         ]}]:[]),
@@ -37,6 +37,11 @@ async function main(){
   const dom=all(nodes.suggestInputPlaceholderBody),texts=dom.filter(n=>n.tag==='textarea'), buttons=dom.filter(n=>n.tag==='button');
   assert.equal(texts.length,5,'Five fixed preview fields');
   assert(dom.some(n=>n.tag==='table'),'Laps visible before AI');assert.equal(calls.length,1);
+  assert(dom.some(n=>n.textContent==='Session 1 · 14-11-2026 · 10:00'));
+  assert(!dom.some(n=>String(n.textContent).includes('Review the Model E suggestion')));
+  const headers=dom.filter(n=>n.tag==='th');
+  assert.deepEqual(headers.flatMap((cell,index)=>cell.style.borderLeft?[index+1]:[]),[1,4,6,9]);
+  assert(headers[8].style.borderRight);
   texts[1].value='1000m z2';
   const ai=buttons.find(b=>b.textContent==='Match laps with AI'), use=buttons.find(b=>b.textContent==='Use AM');
   ai.onclick();
@@ -158,9 +163,9 @@ async function main(){
   checkboxes.forEach(input=>{input.checked=true;input.listeners.change();});
   assert.equal(combine.disabled,false);
   combine.onclick();
-  assert.deepEqual(JSON.parse(calls.at(-1).body.data.sessions),['10:00','16:00']);
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.sessions),['2026-11-14T10:00:41+01:00','16:00']);
   finish({ok:true,combine_token:'combined-token',results:[{
-    start:'10:00',f_combined_starts:['10:00','16:00'],f_ai_allowed:true,
+    start:'2026-11-14T10:00:41+01:00',f_combined_starts:['2026-11-14T10:00:41+01:00','16:00'],f_ai_allowed:true,
     parts:[{f_auto_suggest:true,watch_loads:[{meters:1000,seconds:241},{meters:400,seconds:100}]}]
   }]});await tick();
   assert.equal(calls.at(-1).body.data.combine_token,'combined-token');

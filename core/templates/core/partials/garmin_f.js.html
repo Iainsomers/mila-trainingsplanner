@@ -15,6 +15,17 @@
       if (!Number.isFinite(centiseconds) || centiseconds <= 0) return "—";
       return Math.floor(centiseconds/6000)+":"+((centiseconds%6000)/100).toFixed(2).padStart(5,"0");
     }
+    function sessionDate(value) {
+      var match=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})/);
+      return match?match[3]+"-"+match[2]+"-"+match[1]+" · "+match[4]:value;
+    }
+    function frameLapColumn(cell, index, edge) {
+      var border="1px solid #9aa8b5";
+      if([0,3,5,8].includes(index)) cell.style.borderLeft=border;
+      if(index===8) cell.style.borderRight=border;
+      if(edge==="top") cell.style.borderTop=border;
+      if(edge==="bottom") cell.style.borderBottom=border;
+    }
     function alternativeZoneKey(text) {
       return JSON.stringify(Array.from(text.matchAll(/\bZ\s*([1-6])\b/gi), match=>match[1]));
     }
@@ -128,10 +139,10 @@
       }
       data.results.forEach(function(session, sessionIndex) { (session.parts || []).forEach(function(part, partIndex) {
         var box = element("div",host); box.style.cssText="border:1px solid #ddd;padding:10px;margin-bottom:12px;border-radius:6px";
-        var sessionLabel="Session "+(sessionIndex+1)+" · "+session.start;
+        var sessionLabel="Session "+(sessionIndex+1)+" · "+sessionDate(session.start);
         if(data.combine_token) sessionLabel="Combined training · Sessions "+session.f_combined_starts.map(
           start=>original.results.findIndex(source=>source.start===start)+1).join(", ");
-        element("strong",box,sessionLabel);
+        element("strong",box,sessionLabel).className="d-block mb-2";
         if(part.f_is_alternative){
           element("p",box,part.alternative_label||"Alternative");
           var preview=element("div",box);
@@ -232,7 +243,6 @@
           if(part.f_auto_suggest) queueSuggestion(box,function(){return getAlternative("suggest");});
           return;
         }
-        element("p",box,"Review the Model E suggestion or enter your own training. Empty fields are skipped.");
         var grid = element("div",box); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
         var keys=["wu","main1","main2","main3","cd"], labels=["WU","Main 1","Main 2","Main 3","CD"];
         var colors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"], shades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
@@ -327,14 +337,17 @@
         });
         var scroll=element("div",box);scroll.style.overflowX="auto";
         var table=element("table",scroll);table.className="table table-sm";table.style.width="100%";
-        var head=element("tr",element("thead",table));["Lap","Distance (m)","Time","Pace / km","Pace Zx","Avg HR","HR last 10%","HR Zx","Segment"].forEach(function(v){element("th",head,v);});
+        var head=element("tr",element("thead",table));["Lap","Distance (m)","Time","Pace / km","Pace Zx","Avg HR","HR last 10%","HR Zx","Segment"].forEach(function(v,index){
+          frameLapColumn(element("th",head,v),index,"top");
+        });
         var tbody=element("tbody",table);
-        (part.watch_loads||[]).forEach(function(load,i){var r=element("tr",tbody);rows.push(r);var sec=+load.seconds;
+        (part.watch_loads||[]).forEach(function(load,i,laps){var r=element("tr",tbody);rows.push(r);var sec=+load.seconds;
           var pace=load.meters?Math.round(sec*1000/load.meters):0;
           var values=[i+1,Math.round(+load.meters*100)/100,lapTime(sec),
             pace?Math.floor(pace/60)+":"+String(pace%60).padStart(2,"0"):"—",load.pace_zone||"—",
             +load.average_hr>0?Math.round(load.average_hr):"—",+load.hr_tail>0?Math.round(load.hr_tail):"—",load.hr_zone||"—",""];
-          values.forEach(function(value){var cell=element("td",r,String(value));
+          values.forEach(function(value,index){var cell=element("td",r,String(value));
+            frameLapColumn(cell,index,i===laps.length-1?"bottom":null);
             if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
         });

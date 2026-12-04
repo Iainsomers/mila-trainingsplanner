@@ -560,3 +560,5 @@ In Model F staan Add AM en Add PM naast Use AM en Use PM. Add gebruikt dezelfde 
 In de mobiele Individual Plans Day cards toont Week per AM- en PM-dagdeel naast het totaal de afstandspills voor de aanwezige zones Z2–Z6. De weektotalen boven de dagen tonen ook Z1.
 
 Model F toont Engelse status- en foutmeldingen onder Recovery laps. Check assigned laps valideert de ingevulde groepen lokaal en geeft bij een geldige koppeling Use en Add vrij.
+
+Model F toont de opnamedatum als DD-MM-JJJJ met uren en minuten uit de opname. De hardlooprondetabel heeft vier kaders voor ronde/afstand/tijd, tempo/tempozone, hartslag/hartslagzone en segment.
