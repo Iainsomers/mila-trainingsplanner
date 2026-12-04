@@ -10,7 +10,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.garmin_f import template_fields, checked_mapping, find_laps, matches_target, targets
-from core.models import Athlete, GarminActivitySummary, GarminEConversation, TrainingSlot
+from core.models import Athlete, GarminActivity, GarminActivitySummary, GarminEConversation, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
 from core.watch_processing import structured_segment_loads, align_watch_loads
 
@@ -146,6 +146,30 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code,403)
         self.assertEqual(self.client.post(self.url,{}).status_code,403)
         self.assertFalse(Athlete().garmin_model_f_enabled)
+
+    def test_existing_coros_fit_cycling_uses_alternative_preview(self):
+        self.athlete.coros_connection_enabled = True
+        self.athlete.fit_ai_consent_at = datetime.now(timezone.utc)
+        self.athlete.fit_ai_consent_version = CONSENT_VERSION
+        self.athlete.save()
+        GarminActivity.objects.create(
+            athlete=self.athlete, original_filename="coros-bike.fit", file_hash="coros-bike",
+            activity_start=datetime(2026, 11, 14, 9, tzinfo=timezone.utc),
+            parsed_data={"session": {"field_5": 2, "sport": 0, "avg_heart_rate": 115},
+                         "coros_mcp_label": "123", "total_distance_m": 42889.53, "total_elapsed_s": 6308.95,
+                         "laps": [{"distance": 42889.53, "elapsed_time": 6308.95, "avg_heart_rate": 115}]},
+        )
+        for route in ("garmin_type_c_ayc", "garmin_type_d_ayc", "garmin_type_f_ayc"):
+            result = self.client.get(reverse(route), {"athlete": self.athlete.pk, "date": "2026-11-14"}).json()
+            bike = next(session for session in result["results"] if session["name"] == "coros-bike.fit")
+            self.assertTrue(bike["is_fit_upload"])
+            part = bike["parts"][0]
+            self.assertEqual(part["alternative_label"], "Cycling")
+            self.assertFalse(part.get("watch_loads"))
+            self.assertEqual(part["alternative_laps"][0]["seconds"], 6308.95)
+            self.assertEqual(part["alternative_laps"][0]["average_hr"], 115)
+        self.assertTrue(part["f_auto_suggest"])
+        self.assertTrue(part["f_is_alternative"])
 
     def test_combine_keeps_source_order_and_uses_normal_model_f_workflow(self):
         first = GarminActivitySummary.objects.get(athlete=self.athlete)

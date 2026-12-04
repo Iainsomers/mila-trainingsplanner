@@ -54,3 +54,5 @@ De Hardware-pagina bevat in de COROS-kaart de afzonderlijke, expliciete **AI ana
 - Push naar `main` is geen bevestiging van een geslaagde Render-deploy of ingestelde productiegeheimen. De werkelijke configuratie/deploy moet afzonderlijk worden gecontroleerd.
 
 Garmin en COROS kunnen tegelijk verbonden zijn. Als de inlogsessie ontbreekt bij terugkeer uit Garmin, opent MiLa de eigen login en daarna Hardware om de Garmin-koppeling opnieuw te starten. De autorisatiecode wordt niet doorgestuurd naar de login.
+
+FIT-fietssessies volgen de sportcode uit Session-veld 5. Ook eerder geïmporteerde COROS-bestanden met field_5 worden bij het openen als Cycling verwerkt, met gemeten duur en hartslag in Alternative. De fietsafstand komt niet in de hardloopanalyse.

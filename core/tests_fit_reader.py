@@ -6,6 +6,13 @@ from core.fit_reader import FIT_EPOCH, parse_fit
 
 
 class FitRecordParsingTests(unittest.TestCase):
+    def test_session_sport_comes_from_field_five(self):
+        data = bytes((0x40, 0, 0, 18, 0, 2, 5, 1, 0, 28, 1, 0, 0, 2, 0))
+        header = bytes((14, 0x10, 0, 0)) + struct.pack("<I", len(data)) + b".FIT\0\0"
+        session = parse_fit(header + data)["session"]
+        self.assertEqual(session["sport"], "CYCLING")
+        self.assertEqual(session["field_28"], 0)
+
     def test_lap_trigger_and_intensity_use_separate_fit_fields(self):
         data = bytearray((0x40, 0, 0, 19, 0, 2, 23, 1, 0, 24, 1, 0, 0, 5, 2))
         header = bytearray((14, 0x10, 0, 0))

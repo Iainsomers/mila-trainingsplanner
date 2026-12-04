@@ -5890,6 +5890,8 @@ def garmin_type_c_ayc_view(request, model="C"):
     for saved in saved_activities:
         parsed = saved.parsed_data if isinstance(saved.parsed_data, dict) else {}
         session_data = parsed.get("session") if isinstance(parsed.get("session"), dict) else {}
+        # Older FIT previews retained Session.sport under its raw field number.
+        is_fit_cycling = session_data.get("field_5") == 2 or str(session_data.get("sport", "")).upper() == "CYCLING"
         human = parsed.get("human") if isinstance(parsed.get("human"), dict) else {}
         laps = parsed.get("laps") if isinstance(parsed.get("laps"), list) else []
         heart_rate_samples = parsed.get("heart_rate_samples") if isinstance(parsed.get("heart_rate_samples"), list) else []
@@ -5907,7 +5909,7 @@ def garmin_type_c_ayc_view(request, model="C"):
         for lap in laps:
             if not isinstance(lap, dict):
                 continue
-            distance_m = lap.get("distance")
+            distance_m = lap.get("distance") if not is_fit_cycling else 0
             duration_s = lap.get("elapsed_time") or lap.get("timer_time")
             try:
                 distance_m = float(distance_m)
@@ -5974,7 +5976,7 @@ def garmin_type_c_ayc_view(request, model="C"):
                 except (TypeError, ValueError):
                     pass
             polar_laps.append(normalized_lap)
-        if not polar_laps:
+        if not polar_laps and not is_fit_cycling:
             continue
         distance_m = session_data.get("total_distance") or parsed.get("total_distance_m")
         elapsed_s = session_data.get("total_elapsed_time") or parsed.get("total_elapsed_s")
@@ -5990,6 +5992,24 @@ def garmin_type_c_ayc_view(request, model="C"):
         activity_start = saved.activity_start
         if activity_start:
             activity_start = timezone.localtime(activity_start).isoformat()
+        if is_fit_cycling:
+            from .polar_raw import lap_rows, number
+            metrics = {"sport": "CYCLING", "average_hr": session_data.get("avg_heart_rate")}
+            measured_laps = [
+                {"elapsed_time": lap["elapsedDurationMillis"] / 1000,
+                 "avg_heart_rate": number(row["average_hr"]), "hr_tail": row["hr_tail"]}
+                for lap, row in zip(polar_laps, lap_rows(polar_laps))
+            ]
+            summary_results.append({
+                "is_fit_upload": isinstance(saved, GarminActivity),
+                "name": saved.original_filename or "FIT activity",
+                "start": activity_start or human.get("activity_start", ""),
+                "distance": f"{float(distance_m):g}",
+                "duration": watch_duration(float(elapsed_s) * 1000),
+                "activity_metrics": metrics,
+                "parts": [alternative_part(athlete, metrics, elapsed_s, measured_laps)],
+            })
+            continue
         session = {
             "is_fit_upload": isinstance(saved, GarminActivity),
             "name": saved.original_filename or "Garmin activity",

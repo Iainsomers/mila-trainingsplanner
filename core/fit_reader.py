@@ -27,8 +27,8 @@ FIELD_NAMES = {
     2: {"file_id": "product", "session": "start_time", "lap": "start_time", "record": "altitude"},
     3: {"file_id": "time_created", "session": "start_position_lat", "record": "heart_rate"},
     4: {"file_id": "serial_number", "session": "start_position_long", "record": "cadence"},
-    5: {"file_id": "number", "record": "distance"},
-    6: {"record": "speed"},
+    5: {"file_id": "number", "record": "distance", "session": "sport"},
+    6: {"record": "speed", "session": "sub_sport"},
     7: {"session": "total_elapsed_time", "lap": "elapsed_time", "record": "power"},
     8: {"session": "total_timer_time", "lap": "timer_time", "record": "compressed_speed_distance"},
     9: {"session": "total_distance", "lap": "distance", "record": "grade"},
@@ -48,8 +48,6 @@ FIELD_NAMES = {
     23: {"lap": "intensity"},
     24: {"session": "normalized_power", "lap": "lap_trigger"},
     25: {"session": "training_stress_score"},
-    28: {"session": "sport"},
-    29: {"session": "sub_sport"},
     30: {"session": "avg_temperature", "lap": "normalized_power"},
     31: {"session": "max_temperature"},
     34: {"session": "first_lap_index"},
@@ -142,6 +140,8 @@ def _scale(message, field, value):
     if value is None:
         return None
     if message == 18:
+        if field == 5 and isinstance(value, int):
+            return {1: "RUNNING", 2: "CYCLING"}.get(value, value)
         if field in {7, 8, 13, 14, 18, 19}:
             return float(value) / 1000.0
         if field == 9:
