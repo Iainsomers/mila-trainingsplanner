@@ -1477,6 +1477,7 @@ def flex_planner_view(request):
                             no_plan = False
                         elif base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
                             slot = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                            plan = flex_plan or plan
                             no_plan = False
 
                     if flex_plan:

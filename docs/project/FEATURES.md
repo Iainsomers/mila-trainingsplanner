@@ -169,6 +169,7 @@ Prio en de Other-namen zijn gedeelde atleetinstellingen, niet gekoppeld aan de c
 - De Weeks-keuze ondersteunt 1, 2, 3, 4, 5, 12, 26 en 100 weken. Het gekozen bereik blijft behouden bij Previous/Next week en loopt door over jaargrenzen.
 - In Main kunnen zelfstandige trainingsonderdelen met `//` of `+` worden gescheiden; ieder onderdeel wordt apart opgeslagen en weergegeven, en telt mee in de eigen zone-totalen.
 - Ondersteunt persoonlijke wijzigingen, kopiëren en drag-copy.
+- Kopiëren en drag-copy nemen ook een individuele Base Planning-training over als op dezelfde datum een trainerplan is gekoppeld.
 - Toont alle trainingsonderdelen en atleet-specifieke richttijden/tempo's.
 - Toont bij een zichtbare trainingsevaluatie het Fit/Issues-bolletje naast de evaluatieknop: groen voor Fit, oranje voor Some issues en rood voor Serious issues. Zonder opgeslagen keuze blijft het bolletje weg.
 - Polar A/B- en Garmin C-trainingen worden als horlogebron opgeslagen. Voor deze slots gebruiken Flex Planner, AYC en weektotalen de werkelijke meters en seconden per zone; geplande trainingen blijven hun zone-snelheden gebruiken om afstand en tijd af te leiden. De zichtbare segmenttekst behoudt de min/km-notatie uit de horlogeomschrijving zonder een extra totaal- of `actual`-label.

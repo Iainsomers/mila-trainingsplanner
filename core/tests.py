@@ -7234,6 +7234,9 @@ class SlotModalSaveTests(TestCase):
             gender="X",
         )
         flex_plan = TrainingPlan.objects.create(owner=user, name="Flex Planner base copy")
+        trainer_plan = TrainingPlan.objects.create(owner=user, name="Base copy trainer plan")
+        shared = TrainingSlot.objects.create(plan=trainer_plan, date="2026-01-05", slot_index=1)
+        shared.segments.create(type="CORE", text="10 km Z1")
         block = AthleteBasePlanningBlock.objects.create(
             athlete=athlete,
             planning_kind=AthleteBasePlanningBlock.KIND_BASE,
@@ -7249,11 +7252,19 @@ class SlotModalSaveTests(TestCase):
             mode=AthleteBasePlanningSlot.MODE_TRAINING,
             training_text="WU=1000m z1\nCORE=6*400m z4\nCD=1000m z1",
         )
+        AthleteBasePlanningSlot.objects.create(
+            block=block, weekday=0, slot_index=2,
+            mode=AthleteBasePlanningSlot.MODE_TRAINER, trainer_plan=trainer_plan,
+        )
         self.client.force_login(user)
 
-        copy_response = self.client.post(
-            f"/slot-copy/2026/01/05/1/?plan={flex_plan.id}&athlete={athlete.id}&source=flex"
+        page = self.client.get(f"/flex-planner/?start=2026-01-05&weeks=1&athletes={athlete.id}")
+        copy_url = f"/slot-copy/2026/01/05/1/?plan={flex_plan.id}&athlete={athlete.id}&source=flex"
+        self.assertContains(page, f'data-flex-copy-url="{copy_url}"')
+        self.assertNotContains(
+            page, f'/slot-copy/2026/01/05/1/?plan={trainer_plan.id}&athlete={athlete.id}&source=flex'
         )
+        copy_response = self.client.post(copy_url)
         self.assertEqual(copy_response.status_code, 200)
         clipboard = self.client.session.get("training_clipboard")
         self.assertEqual([item["type"] for item in clipboard["segments"]], ["WU", "CORE", "CD"])
