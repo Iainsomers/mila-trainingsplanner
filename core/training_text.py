@@ -3,6 +3,22 @@
 import re
 
 
+def display_long_durations(text):
+    """Round durations over twenty minutes to the nearest whole minute."""
+    def format_duration(match):
+        minutes = int(match["minutes"])
+        seconds = int(match["seconds"])
+        if minutes * 60 + seconds <= 1200:
+            return match[0]
+        return f"{minutes + (seconds >= 30)}{match['prime']}"
+
+    return re.sub(
+        r"""(?<![\d:.,])(?P<minutes>[0-9]+)(?P<prime>['′’])\s*(?P<seconds>[0-5]?[0-9])["″”]""",
+        format_duration,
+        text,
+    )
+
+
 def display_pause_times(text):
     """Show long p/sp durations in minutes and seconds."""
     def format_pause(match):

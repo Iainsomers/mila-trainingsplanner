@@ -4,12 +4,34 @@ import json
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.template.loader import get_template, render_to_string
+from django.utils.html import escape
 
 from core.models import Athlete, TrainingPlan, TrainingSlot, CoachAccess, TrainingPhoto, StandardStrengthProgram, AthleteBasePlanningBlock, AthleteBasePlanningSlot
-from core.views.calendar import _clone_slot_for_display
+from core.views.calendar import _annotate_slot_segment_display_times, _clone_slot_for_display
 
 
 class WatchOriginalPlanTests(TestCase):
+
+    def test_calendar_rounds_only_long_alternative_and_strength_durations(self):
+        slot = TrainingSlot.objects.create(plan=self.plan, athlete=self.athlete,
+                                           date=self.day, slot_index=1)
+        examples = (
+            ("ALT", """Bike 20'23" Z1""", "Bike 20' Z1"),
+            ("ALT", "Elliptical 19′59″ Z1", "Elliptical 19′59″ Z1"),
+            ("CORE2", "Strength 20′30″", "Strength 21′"),
+            ("WU", "20'23\"", "20'23\""),
+        )
+        for order, (kind, original, expected) in enumerate(examples):
+            slot.segments.create(order=order, type=kind, text=original)
+        slot = TrainingSlot.objects.prefetch_related("segments").get(pk=slot.pk)
+        _annotate_slot_segment_display_times(slot, None)
+        for seg, (_, original, expected) in zip(slot.segments.all(), examples):
+            with self.subTest(original=original):
+                self.assertEqual(seg.text, original)
+                html = render_to_string("core/partials/segment_display.html", {"seg": seg})
+                self.assertIn(f">{escape(expected)}", html)
+                if original != expected:
+                    self.assertNotIn(f">{escape(original)}", html)
 
     def test_watch_use_buttons_save_to_the_plan_shown_in_the_target_daypart(self):
         source = get_template("core/athlete_year_calendar.html").template.source

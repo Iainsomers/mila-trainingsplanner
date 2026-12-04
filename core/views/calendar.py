@@ -43,7 +43,7 @@ from core.models import (
 )
 from core.stats import active_pause_distance_m, base_week_stats, athlete_week_stats, group_week_stats, STATS_VERSION_KEY
 from core.parser import parse_segment_text
-from core.training_text import display_pause_times, split_main_segments
+from core.training_text import display_long_durations, display_pause_times, split_main_segments
 from core.wucd import apply_auto_wucd_texts
 from .common import (
     _calendar_display_mode,
@@ -2628,6 +2628,8 @@ def _annotate_slot_segment_display_times(slot, athlete):
         if seg.type == "ALT":
             parts = split_alternative_segments(text)
             seg.pilates_strength = bool(parts) and all(is_pilates(part) for part in parts)
+        if seg.type in {"ALT", "CORE2"}:
+            text = display_long_durations(text)
         matched_loads = ordered_rep_loads.get(id(seg))
         single_match = matched_loads if matched_loads and len(matched_loads) == 1 else None
         actual_loads = single_match or _watch_segment_loads(seg)
