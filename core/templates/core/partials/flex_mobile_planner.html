@@ -16,7 +16,9 @@
     .flex-mobile-slot + .flex-mobile-slot { margin-top: .35rem; }
     .flex-mobile-slot .flex-day-cell { min-width: 0; }
     .flex-mobile-slot .flex-cell { min-height: 2rem; }
-    .flex-mobile-week-day { width: 100%; text-align: left; white-space: normal; }
+    .flex-mobile-week-day { width: 100%; text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .35rem; }
+    .flex-mobile-week-slot { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .25rem; min-width: 0; }
+    .flex-mobile-week-slot .flex-session-zone-pill { font-size: .72rem; white-space: nowrap; }
     .flex-mobile-week-day [data-flex-segment] { overflow-wrap: anywhere; }
   }
 </style>
@@ -70,14 +72,23 @@
         if (mode === "week") {
           card.append(row.totals.firstElementChild.cloneNode(true));
           days.forEach((day, index) => {
-            const summaries = [row.am[index], row.pm[index]].map((cell, slot) => {
+            const button = create("button", "btn btn-sm btn-outline-secondary flex-mobile-week-day mt-1");
+            button.append(create("span", "", day.dataset.flexDayLabel));
+            [row.am[index], row.pm[index]].forEach((cell, slot) => {
               const label = slot === 0 ? "AM" : "PM";
               const km = cell.querySelector(".flex-session-km-label")?.textContent.trim();
               const hasTraining = Boolean(cell.querySelector("[data-flex-segment]"));
-              return label + " " + (km || (hasTraining ? "Training" : "—"));
+              const summary = create("span", "flex-mobile-week-slot");
+              summary.append(create("span", "", "· " + label + " " + (km || (hasTraining ? "Training" : "—"))));
+              for (const pill of cell.querySelectorAll("[data-flex-session-zone]")) {
+                const zone = pill.dataset.flexSessionZone;
+                if (zone === "1") continue;
+                const copy = pill.cloneNode(true);
+                copy.textContent = "Z" + zone + " " + pill.textContent.trim();
+                summary.append(copy);
+              }
+              button.append(summary);
             });
-            const button = create("button", "btn btn-sm btn-outline-secondary flex-mobile-week-day mt-1",
-              day.dataset.flexDayLabel + " · " + summaries.join(" · "));
             button.type = "button";
             button.addEventListener("click", () => {
               selectedDay = index;

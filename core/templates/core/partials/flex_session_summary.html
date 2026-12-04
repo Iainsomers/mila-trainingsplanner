@@ -2,7 +2,7 @@
   <div class="flex-session-summary{% if cell.check %} flex-session-summary-with-report{% endif %}">
     <span class="flex-session-km-label">{% if show_session_km and cell.session_km %}T {{ cell.session_km }}{% endif %}</span>
     {% if cell.session_zones %}
-      <span class="flex-session-zone-pills">{% for item in cell.session_zones %}<span class="flex-session-zone-pill flex-session-zone-z{{ item.zone }}">{{ item.km }}</span>{% endfor %}</span>
+      <span class="flex-session-zone-pills">{% for item in cell.session_zones %}<span class="flex-session-zone-pill flex-session-zone-z{{ item.zone }}" data-flex-session-zone="{{ item.zone }}">{{ item.km }}</span>{% endfor %}</span>
     {% endif %}
     {% if cell.watch_source == "watch_e" or cell.watch_source == "watch_f" %}
       <button type="button" class="flex-watch-indicator" data-flex-watch-reps-btn data-watch-model="Model {% if cell.watch_source == "watch_f" %}F{% else %}E{% endif %}" data-main-reps="{{ cell.watch_main_reps_json|default:'[]'|escape }}" data-alt-blocks="{{ cell.watch_alt_blocks_json|default:'[]'|escape }}" title="View recorded training laps" aria-label="View recorded training laps"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.25V8l2.5 1.5"/></svg></button>
