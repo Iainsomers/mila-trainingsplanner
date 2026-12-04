@@ -22,13 +22,12 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
 
-from core.models import Athlete, GarminConnection, GarminActivitySummary
+from core.models import Athlete, GarminAuthorizationAttempt, GarminConnection, GarminActivitySummary
 from core.views.oura import _athlete_user, apply_oura_vitals_suggestions
 
 logger = logging.getLogger(__name__)
 
 CONSENT_VERSION = "garmin-ai-2026-10-31"
-SESSION_KEY = "garmin_oauth_pending"
 TOKEN_URL = "https://diauth.garmin.com/di-oauth2-service/oauth/token"
 REGISTRATION_URL = "https://apis.garmin.com/wellness-api/rest/user/registration"
 
@@ -394,12 +393,13 @@ def garmin_connect_view(request):
         return _dashboard("not_configured")
     verifier = secrets.token_urlsafe(64)
     state = secrets.token_urlsafe(32)
-    request.session[SESSION_KEY] = {
-        "athlete_id": athlete.pk, "user_id": request.user.pk,
-        "state": state, "verifier": verifier, "created": timezone.now().timestamp(),
-        "withdrawn": athlete.garmin_ai_withdrawn_at.isoformat() if athlete.garmin_ai_withdrawn_at else None,
-        "ai": request.POST.get("consent_garmin_ai") == "on",
-    }
+    now = timezone.now()
+    GarminAuthorizationAttempt.objects.filter(expires_at__lte=now).delete()
+    GarminAuthorizationAttempt.objects.update_or_create(athlete=athlete, defaults={
+        "user": request.user, "state": state, "verifier": verifier, "code": "",
+        "expires_at": now + timedelta(minutes=10), "withdrawn_at": athlete.garmin_ai_withdrawn_at,
+        "ai_consent": request.POST.get("consent_garmin_ai") == "on",
+    })
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     return redirect("https://connect.garmin.com/oauth2Confirm?" + urlencode({
         "response_type": "code", "client_id": settings.GARMIN_CLIENT_ID,
@@ -410,30 +410,39 @@ def garmin_connect_view(request):
 
 @require_GET
 def garmin_callback_view(request):
+    resume = request.GET.get("resume", "")
+    state = resume or request.GET.get("state", "")
+    code = request.GET.get("code", "")
+    if not state or len(state) > 64 or len(code) > 4096:
+        return _dashboard("authorization_failed")
+    attempts = GarminAuthorizationAttempt.objects.filter(state=state, expires_at__gt=timezone.now())
     if not request.user.is_authenticated:
-        # Restart from Hardware after login instead of forwarding OAuth credentials.
-        return redirect(f"{reverse('login')}?{urlencode({'next': _dashboard('session_expired').url})}")
+        if not resume and code and not request.GET.get("error"):
+            attempts.filter(code="").update(code=code)
+        destination = _dashboard("session_expired").url
+        if attempts.exclude(code="").exists():
+            destination = f"{reverse('garmin_callback')}?{urlencode({'resume': state})}"
+        response = redirect(f"{reverse('login')}?{urlencode({'next': destination})}")
+        response["Referrer-Policy"] = "no-referrer"
+        return response
     athlete = _athlete_user(request)
-    pending = request.session.pop(SESSION_KEY, None)
     if not athlete or not athlete.garmin_connection_enabled:
         return HttpResponseForbidden()
-    if not pending or timezone.now().timestamp() - pending.get("created", 0) > 600:
-        return _dashboard("session_expired")
-    if (pending.get("athlete_id") != athlete.pk
-            or pending.get("user_id") != request.user.pk
-            or not secrets.compare_digest(str(pending.get("state", "")), request.GET.get("state", ""))):
-        return _dashboard("authorization_failed")
-    if request.GET.get("error") or not request.GET.get("code") or not configured():
-        return _dashboard("authorization_failed")
-    # A withdrawal or coach disable during OAuth invalidates this attempt.
-    withdrawn = athlete.garmin_ai_withdrawn_at.isoformat() if athlete.garmin_ai_withdrawn_at else None
-    if pending.get("withdrawn") != withdrawn:
-        return _dashboard("authorization_failed")
+    with transaction.atomic():
+        pending = attempts.select_for_update().filter(athlete=athlete, user=request.user).first()
+        if not pending:
+            return _dashboard("session_expired")
+        code = pending.code if resume else code
+        if request.GET.get("error") or not code or not configured():
+            return _dashboard("authorization_failed")
+        if pending.withdrawn_at != athlete.garmin_ai_withdrawn_at:
+            return _dashboard("authorization_failed")
+        pending.delete()
     try:
         response = requests.post(TOKEN_URL, data={
             "grant_type": "authorization_code", "client_id": settings.GARMIN_CLIENT_ID,
-            "client_secret": settings.GARMIN_CLIENT_SECRET, "code": request.GET["code"],
-            "code_verifier": pending["verifier"], "redirect_uri": settings.GARMIN_REDIRECT_URI,
+            "client_secret": settings.GARMIN_CLIENT_SECRET, "code": code,
+            "code_verifier": pending.verifier, "redirect_uri": settings.GARMIN_REDIRECT_URI,
         }, timeout=20)
         response.raise_for_status()
         payload = response.json()
@@ -444,8 +453,7 @@ def garmin_callback_view(request):
         return _dashboard("authorization_failed")
     with transaction.atomic():
         current = Athlete.objects.select_for_update().get(pk=athlete.pk)
-        withdrawn = current.garmin_ai_withdrawn_at.isoformat() if current.garmin_ai_withdrawn_at else None
-        if not current.garmin_connection_enabled or withdrawn != pending.get("withdrawn"):
+        if not current.garmin_connection_enabled or current.garmin_ai_withdrawn_at != pending.withdrawn_at:
             return _dashboard("authorization_failed")
         now = timezone.now()
         GarminConnection.objects.update_or_create(athlete=current, defaults={
@@ -453,9 +461,9 @@ def garmin_callback_view(request):
             "access_token": payload["access_token"], "refresh_token": payload.get("refresh_token") or "",
             "token_expires_at": expires, "data_consent_at": now,
         })
-        current.garmin_ai_consent_at = now if pending["ai"] else None
-        current.garmin_ai_consent_version = CONSENT_VERSION if pending["ai"] else ""
-        current.garmin_ai_withdrawn_at = None if pending["ai"] else now
+        current.garmin_ai_consent_at = now if pending.ai_consent else None
+        current.garmin_ai_consent_version = CONSENT_VERSION if pending.ai_consent else ""
+        current.garmin_ai_withdrawn_at = None if pending.ai_consent else now
         current.save(update_fields=["garmin_ai_consent_at", "garmin_ai_consent_version", "garmin_ai_withdrawn_at"])
     try:
         ensure_user_id(GarminConnection.objects.get(athlete=athlete))
@@ -470,7 +478,7 @@ def garmin_withdraw_view(request):
     athlete = _athlete_user(request)
     if not athlete or not athlete.garmin_connection_enabled:
         return HttpResponseForbidden()
-    request.session.pop(SESSION_KEY, None)
+    GarminAuthorizationAttempt.objects.filter(athlete=athlete).delete()
     remote_ok = revoke_connection(athlete)
     return _dashboard("disconnected" if remote_ok else "disconnected_remote_pending")
 

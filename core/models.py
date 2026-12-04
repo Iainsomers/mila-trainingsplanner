@@ -1660,6 +1660,17 @@ class GarminConnection(models.Model):
     data_consent_at = models.DateTimeField()
 
 
+class GarminAuthorizationAttempt(models.Model):
+    athlete = models.OneToOneField(Athlete, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    state = models.CharField(max_length=64, unique=True)
+    verifier = models.CharField(max_length=128)
+    code = models.TextField(blank=True, default="")
+    expires_at = models.DateTimeField(db_index=True)
+    withdrawn_at = models.DateTimeField(null=True)
+    ai_consent = models.BooleanField(default=False)
+
+
 class GarminActivitySummary(models.Model):
     """Minimal activity summary received through Garmin Push; no raw tokens/GPS."""
     athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE, related_name="garmin_activity_summaries")

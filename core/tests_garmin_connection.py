@@ -6,7 +6,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Athlete, CorosMCPConnection, GarminConnection
+from core.models import Athlete, CorosMCPConnection, GarminAuthorizationAttempt, GarminConnection
 from core.views.garmin import CONSENT_VERSION, ai_allowed
 
 
@@ -46,6 +46,31 @@ class GarminConnectionTests(TestCase):
         })
         self.assertEqual(Client().get(response.url).status_code, 200)
         post.assert_not_called()
+
+    @patch("core.views.garmin.requests.post")
+    def test_callback_can_resume_after_signing_in_on_a_different_browser(self, post):
+        self.enable()
+        state = parse_qs(urlsplit(self.begin().url).query)["state"][0]
+        returning_browser = Client()
+        reply = returning_browser.get(reverse("garmin_callback"), {"code": "test-auth-code", "state": state})
+        login = urlsplit(reply.url)
+        self.assertEqual(login.path, reverse("login"))
+        resume = parse_qs(login.query)["next"][0]
+        self.assertNotIn("test-auth-code", resume)
+        self.assertIn("resume=", resume)
+        post.assert_not_called()
+
+        returning_browser.force_login(self.coach)
+        self.assertEqual(returning_browser.get(resume).status_code, 403)
+        post.assert_not_called()
+        returning_browser.force_login(self.user)
+        post.return_value = Mock(json=lambda: {"access_token": "test-access", "expires_in": 3600})
+        self.assertIn("garmin=connected", returning_browser.get(resume).url)
+        self.assertEqual(post.call_args.kwargs["data"]["code"], "test-auth-code")
+        self.assertTrue(GarminConnection.objects.filter(athlete=self.athlete).exists())
+        self.assertFalse(GarminAuthorizationAttempt.objects.filter(athlete=self.athlete).exists())
+        self.assertIn("garmin=session_expired", returning_browser.get(resume).url)
+        post.assert_called_once()
 
     @patch("core.views.garmin.requests.post")
     def test_existing_coros_connection_is_preserved_when_connecting_garmin(self, post):
@@ -198,10 +223,10 @@ class GarminConnectionTests(TestCase):
         self.client.get(reverse("garmin_callback"), {"code": "x", "state": "wrong"})
         post.assert_not_called()
         self.begin()
-        pending = self.client.session["garmin_oauth_pending"]
+        pending = GarminAuthorizationAttempt.objects.get(athlete=self.athlete)
         self.athlete.garmin_connection_enabled = False
         self.athlete.save()
-        self.assertEqual(self.client.get(reverse("garmin_callback"), {"code": "x", "state": pending["state"]}).status_code, 403)
+        self.assertEqual(self.client.get(reverse("garmin_callback"), {"code": "x", "state": pending.state}).status_code, 403)
         post.assert_not_called()
 
     @patch("core.views.garmin.requests.delete")
@@ -252,7 +277,7 @@ class GarminConnectionTests(TestCase):
         self.begin()
         self.assertEqual(self.client.get(reverse("garmin_withdraw")).status_code, 405)
         self.client.post(reverse("garmin_withdraw"))
-        self.assertNotIn("garmin_oauth_pending", self.client.session)
+        self.assertFalse(GarminAuthorizationAttempt.objects.filter(athlete=self.athlete).exists())
         self.client.force_login(self.coach)
         self.assertEqual(self.client.post(reverse("garmin_withdraw")).status_code, 403)
 
