@@ -382,7 +382,7 @@ def _dashboard(status):
     return redirect(f"{reverse('planning_overview')}?section=hardware&garmin={status}")
 
 
-@login_required
+@login_required(login_url="login")
 @require_POST
 def garmin_connect_view(request):
     athlete = _athlete_user(request)
@@ -408,17 +408,20 @@ def garmin_connect_view(request):
     }))
 
 
-@login_required
 @require_GET
 def garmin_callback_view(request):
+    if not request.user.is_authenticated:
+        # Restart from Hardware after login instead of forwarding OAuth credentials.
+        return redirect(f"{reverse('login')}?{urlencode({'next': _dashboard('session_expired').url})}")
     athlete = _athlete_user(request)
     pending = request.session.pop(SESSION_KEY, None)
     if not athlete or not athlete.garmin_connection_enabled:
         return HttpResponseForbidden()
-    if (not pending or pending.get("athlete_id") != athlete.pk
+    if not pending or timezone.now().timestamp() - pending.get("created", 0) > 600:
+        return _dashboard("session_expired")
+    if (pending.get("athlete_id") != athlete.pk
             or pending.get("user_id") != request.user.pk
-            or not secrets.compare_digest(str(pending.get("state", "")), request.GET.get("state", ""))
-            or timezone.now().timestamp() - pending.get("created", 0) > 600):
+            or not secrets.compare_digest(str(pending.get("state", "")), request.GET.get("state", ""))):
         return _dashboard("authorization_failed")
     if request.GET.get("error") or not request.GET.get("code") or not configured():
         return _dashboard("authorization_failed")

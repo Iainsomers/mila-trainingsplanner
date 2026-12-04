@@ -2,11 +2,11 @@ from urllib.parse import parse_qs, urlsplit
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Athlete, GarminConnection
+from core.models import Athlete, CorosMCPConnection, GarminConnection
 from core.views.garmin import CONSENT_VERSION, ai_allowed
 
 
@@ -34,6 +34,33 @@ class GarminConnectionTests(TestCase):
     def enable(self):
         self.athlete.garmin_connection_enabled = True
         self.athlete.save()
+
+    @patch("core.views.garmin.requests.post")
+    def test_callback_in_browser_without_session_restarts_from_real_login(self, post):
+        response = Client().get(reverse("garmin_callback"), {"code": "test-code", "state": "test-state"})
+        self.assertEqual(response.status_code, 302)
+        location = urlsplit(response.url)
+        self.assertEqual(location.path, reverse("login"))
+        self.assertEqual(parse_qs(location.query), {
+            "next": [reverse("planning_overview") + "?section=hardware&garmin=session_expired"],
+        })
+        self.assertEqual(Client().get(response.url).status_code, 200)
+        post.assert_not_called()
+
+    @patch("core.views.garmin.requests.post")
+    def test_existing_coros_connection_is_preserved_when_connecting_garmin(self, post):
+        self.enable()
+        self.athlete.coros_connection_enabled = True
+        self.athlete.save(update_fields=["coros_connection_enabled"])
+        connection = CorosMCPConnection.objects.create(
+            athlete=self.athlete, client_id="coros-client", access_token="coros-token",
+            consented_at=timezone.now(),
+        )
+        response = self.callback(post)
+        self.assertIn("garmin=connected", response.url)
+        self.assertTrue(GarminConnection.objects.filter(athlete=self.athlete).exists())
+        connection.refresh_from_db()
+        self.assertEqual(connection.access_token, "coros-token")
 
     def begin(self, ai=True):
         data = {"consent_garmin_data": "on"}

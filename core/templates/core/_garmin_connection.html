@@ -14,6 +14,8 @@
             <p class="alert alert-warning py-2" role="alert">Please confirm permission to process Garmin activity data.</p>
           {% elif garmin_status == 'authorization_failed' %}
             <p class="alert alert-warning py-2" role="alert">Garmin could not be connected. Please try again.</p>
+          {% elif garmin_status == 'session_expired' %}
+            <p class="alert alert-warning py-2" role="alert">Your Garmin connection session expired or was opened in a different browser. Start Connect Garmin again here.</p>
           {% endif %}
           {% if garmin_connection %}
             <p>Your Garmin account is connected.</p>

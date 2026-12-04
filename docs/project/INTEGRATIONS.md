@@ -52,3 +52,5 @@ De Hardware-pagina bevat in de COROS-kaart de afzonderlijke, expliciete **AI ana
 - Drie bestaande Oura-tests lopen vast op stringdatums in de activity-eventregistratie. Zie DEVELOPMENT; dit is nog niet gerepareerd.
 - Garmin E bewaart correcties binnen het gesprek en gebruikt verbeterde rep/pauze-instructies. Er is geen algemene zelflerende trainings- of feedbackpipeline gebouwd. Het doel is reconstructie van uitgevoerde training, niet zelfstandig trainingsadvies.
 - Push naar `main` is geen bevestiging van een geslaagde Render-deploy of ingestelde productiegeheimen. De werkelijke configuratie/deploy moet afzonderlijk worden gecontroleerd.
+
+Garmin en COROS kunnen tegelijk verbonden zijn. Als de inlogsessie ontbreekt bij terugkeer uit Garmin, opent MiLa de eigen login en daarna Hardware om de Garmin-koppeling opnieuw te starten. De autorisatiecode wordt niet doorgestuurd naar de login.
