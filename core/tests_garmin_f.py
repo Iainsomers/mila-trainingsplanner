@@ -10,7 +10,7 @@ from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from core.garmin_f import template_fields, checked_alternative_edit, checked_mapping, find_laps, matches_target, targets
+from core.garmin_f import template_fields, checked_alternative_edit, checked_planned_alternative, checked_mapping, find_laps, matches_target, targets
 from core.models import Athlete, GarminActivity, GarminActivitySummary, GarminEConversation, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
 from core.watch_processing import structured_segment_loads, align_watch_loads
@@ -25,6 +25,19 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
+        durations = [600] + [45, 15] * 39 + [45, 629]
+        part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",
+                "alternative_laps": [{"seconds": seconds} for seconds in durations]}
+        fields, loads = checked_planned_alternative(
+            part, ["XT 5' Z1", 'XT 40*(45"z3-15" z1)', "XT 5' Z1"]
+        )
+        self.assertIn('40*(45"z3-15" z1)', fields["alt"])
+        self.assertEqual([load["seconds"] for load in loads], [600, 2400, 614])
+        self.assertEqual([lap["zone"] for lap in loads[1]["alt_laps"]], ["3", "1"] * 40)
+        self.assertEqual(loads[1]["alt_laps"][-1]["lap"], 81)
+        self.assertEqual(loads[2]["alt_laps"][0]["lap"], 81)
+
     def test_pending_clock_uses_the_session_summary_row(self):
         cell = {"pending_watch": True, "day": datetime(2026, 11, 14).date(),
                 "slot_index": 1, "session_km": "8.0", "slot": SimpleNamespace(source="planned")}
@@ -194,6 +207,11 @@ class GarminFEndpointTests(TestCase):
 
     def test_auto_match_requires_opt_in_and_cannot_save_twice(self):
         from core.models import TrainingPlan
+        summary = GarminActivitySummary.objects.get(athlete=self.athlete)
+        summary.analysis_data["laps"][0]["distance"] = 1100
+        summary.analysis_data["laps"][-1]["distance"] = 1400
+        summary.distance_m += 500
+        summary.save(update_fields=["analysis_data", "distance_m"])
         plan = TrainingPlan.objects.create(owner=self.coach, name=f"Flex Planner {self.coach.pk}")
         planned = TrainingSlot.objects.create(plan=plan, athlete=self.athlete, date="2026-11-14", slot_index=1)
         planned.segments.create(type="WU", text=self.template["wu"])
@@ -202,13 +220,15 @@ class GarminFEndpointTests(TestCase):
         diary = reverse("athlete_year_calendar") + "?" + urlencode(
             dict(athlete=self.athlete.pk, start="2026-11-09"))
         self.assertContains(self.client.get(diary), 'data-pending-watch data-date="2026-11-14" data-slot="1"')
-        payload = {"action": "auto_match", "slot": "1", "template": json.dumps(self.template)}
+        payload = {"action": "auto_match", "slot": "1",
+                   "template": json.dumps(dict(self.template, wu="6km z1", cd="4km z1"))}
         self.assertEqual(self.client.post(self.url, payload).status_code, 403)
         with patch("core.views.garmin_f.ask_model") as model:
             preview = self.client.post(self.url, {**payload, "action": "match_plan",
                 "start": self.client.get(self.url).json()["results"][0]["start"]}).json()
         model.assert_not_called()
         self.assertTrue(preview["ok"], preview)
+        self.assertEqual((preview["fields"]["wu"], preview["fields"]["cd"]), ("1100m", "1400m"))
         self.assertNotIn("f_auto_slot", preview["watch_loads"][0])
         planned.refresh_from_db()
         self.assertEqual(planned.source, "planned")

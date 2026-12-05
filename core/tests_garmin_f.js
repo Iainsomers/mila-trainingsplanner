@@ -259,6 +259,12 @@ async function main(){
   finish({ok:true,template:plan,mapping:{main1:[[1]]},recovery:[],fields:{main:plan.main1},watch_loads:[]});await tick();
   assert.equal(all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='textarea')[1].value,plan.main1);
   assert.equal(calls.length,postCount,'A successful plan match skips the Model E request');
+  const planDom=all(nodes.suggestInputPlaceholderBody);
+  planDom.find(n=>n.tag==='button' && n.textContent==='AI').onclick();
+  assert.equal(calls.at(-1).body.data.action,'suggest');
+  finish({ok:false,message:'No suggestion'});await tick();
+  planDom.find(n=>n.tag==='button' && n.textContent==='Plan').onclick();
+  assert.equal(calls.at(-1).body.data.action,'match_plan');
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

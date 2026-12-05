@@ -1888,7 +1888,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             if (not original_slot or getattr(original_slot, "source", "planned") != "planned"
                     or getattr(original_slot, "watch_training_snapshot", None)
                     or _slot_has_race(original_slot) or planned["alt_text"] or planned["sprint_text"]
-                    or any(planned[key] != request.POST.get(key, "") for key in ("wu_text", "core_text", "cd_text"))):
+                    or planned["core_text"] != request.POST.get("core_text", "")):
                 return HttpResponse("The planned training has changed.", status=409)
         append_running = bool(running_add and getattr(original_slot, "watch_loads", None)
                               and any(segment.type == "CORE" for segment in original_slot.segments.all()))

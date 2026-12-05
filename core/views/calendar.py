@@ -316,7 +316,11 @@ def _model_f_plan_template(slot):
     elif slot.source != "planned":
         return ""
     fields = _slot_modal_prefill_texts(slot)
-    if not fields["core_text"] or fields["alt_text"] or fields["sprint_text"] or _slot_has_race(slot):
+    if fields["sprint_text"] or _slot_has_race(slot):
+        return ""
+    if fields["alt_text"] and not fields["core_text"]:
+        return json.dumps({"alt": split_alternative_segments(fields["alt_text"])})
+    if not fields["core_text"] or fields["alt_text"]:
         return ""
     main = fields["core_text"].split(" // ")
     if len(main) > 3:

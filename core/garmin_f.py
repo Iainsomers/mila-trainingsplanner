@@ -274,6 +274,72 @@ def checked_alternative_edit(part, edits, athlete):
     return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
 
+def checked_planned_alternative(part, sections):
+    """Match the planned work sequence by time and use measured laps for its edges."""
+    from core.alternative import expand_time_notation
+    from core.garmin_e import alternative_measured_load, lap_facts
+
+    if not isinstance(sections, list) or not 1 <= len(sections) <= 5 or any(
+        not isinstance(text, str) or len(text) > 500 for text in sections
+    ):
+        raise ValueError
+    parsed = [expand_time_notation(text) for text in sections]
+    if len(sections) > 1 and parsed[0] and len(parsed[0]) == 1 and parsed[0][0][0] == "1":
+        sections, parsed = sections[1:], parsed[1:]
+    if len(sections) > 1 and parsed[-1] and len(parsed[-1]) == 1 and parsed[-1][0][0] == "1":
+        sections, parsed = sections[:-1], parsed[:-1]
+    if len(sections) > 3 or not all(parsed):
+        raise ValueError
+    atoms = [atom for block in parsed for atom in block]
+    facts = lap_facts(part)
+    if not 1 <= len(atoms) <= len(facts) <= 200:
+        raise ValueError
+    matches = []
+    for offset in range(len(facts) - len(atoms) + 1):
+        measured = [fact["duration_s"] for fact in facts[offset:offset+len(atoms)]]
+        if any(abs(actual - target) > max(2, target * .06)
+               for actual, (_, target) in zip(measured[:-1], atoms[:-1])):
+            continue
+        last_zone, target = atoms[-1]
+        tail = measured[-1] - target
+        if abs(tail) <= max(2, target * .06):
+            matches.append((offset, 0))
+        elif len(atoms) > 1 and last_zone == "1" and target <= 180 and tail > 30:
+            matches.append((offset, tail))
+    if len(matches) != 1:
+        raise ValueError
+    offset, split = matches[0]
+    prefix = part.get("alternative_label") or "Alternative"
+    loads = []
+
+    def edge(ids, role, removed=0):
+        seconds = sum(facts[i-1]["duration_s"] for i in ids) - removed
+        load = alternative_measured_load(part, [{"ids": ids, "zone": "1", "role": role, "explicit_zone": True}],
+                                         f"{prefix} {seconds:g}s Z1")
+        if removed:
+            lap = load["alt_laps"][0]
+            lap.update(seconds=lap["seconds"]-removed, average_hr=None, end_hr=None)
+            load["seconds"] -= removed
+        loads.append(load)
+
+    if offset:
+        edge(list(range(1, offset+1)), "Warm-up")
+    for text, block in zip(sections, parsed):
+        body = re.split(r"(?=\d|\()", text, maxsplit=1)[-1]
+        entries = [{"ids": [offset+i], "zone": zone, "role": "Work", "explicit_zone": True}
+                   for i, (zone, _) in enumerate(block, 1)]
+        loads.append(alternative_measured_load(part, entries, f"{prefix} {body}"))
+        offset += len(block)
+    if split:
+        lap = loads[-1]["alt_laps"][-1]
+        lap.update(seconds=lap["seconds"]-split, average_hr=None, end_hr=None)
+        loads[-1]["seconds"] -= split
+        edge(list(range(offset, len(facts)+1)), "Cooldown", atoms[-1][1])
+    elif offset < len(facts):
+        edge(list(range(offset+1, len(facts)+1)), "Cooldown")
+    return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
+
+
 def matches_target(meters, seconds, target_m, target_s):
     if target_m:
         return abs(meters - target_m) <= distance_tolerance(target_m)

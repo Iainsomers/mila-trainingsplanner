@@ -25,12 +25,20 @@ def record_match_sources(loads, session):
 def checked_planned_match(part, raw_template):
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
-    template = template_fields(json.loads(raw_template))
+    template = template_fields({**json.loads(raw_template), "wu": "", "cd": ""})
     if not any(template[key] for key in ("main1", "main2", "main3")):
         raise ValueError
     facts = lap_facts({"watch_loads": part.get("watch_loads")})
     expected = {key: segment_targets(key, text) for key, text in template.items()}
     mapping = match_planned_laps(facts, expected)
+    work = [lap for groups in mapping.values() for group in groups for lap in group]
+    for key, boundary in (("wu", range(1, work[0])), ("cd", range(work[-1]+1, len(facts)+1))):
+        laps = list(boundary)
+        if laps:
+            meters = sum(facts[lap-1]["distance_m"] for lap in laps)
+            seconds = sum(facts[lap-1]["duration_s"] for lap in laps)
+            template[key] = f"{round(meters)}m" if meters >= 1 else f"{seconds:g}s"
+            mapping[key] = [laps]
     fields, loads = checked_mapping(part, template, mapping, [])
     recovery = [i for i, load in enumerate(loads, 1) if not load.get("work_rep")]
     if any(loads[i-1]["seconds"] > 180 for i in recovery):
@@ -43,6 +51,17 @@ def alternative_response(request, athlete, fields, loads, session):
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
         preview_digest(fields, loads)], salt="garmin-f-save")
     return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
+
+
+def mark_alternative_hr_differences(athlete, part, loads):
+    correction = max(0, int(athlete.alternative_hr_correction or 0))
+    for load in loads:
+        for lap in load["alt_laps"]:
+            raw = part["alternative_laps"][lap["lap"] - 1]
+            rate = raw.get("end_hr") or raw.get("average_hr")
+            measured_zone = hr_zone(athlete, rate + correction) if rate and 0 < rate < 300 else None
+            if measured_zone and measured_zone != lap["zone"]:
+                lap["measured_zone"] = measured_zone
 
 
 def session_ai_allowed(athlete, session):
@@ -164,6 +183,11 @@ def garmin_type_f_ayc_view(request):
     is_alternative = bool((part.get("training_fields") or {}).get("alt"))
     if action == "match_plan":
         try:
+            if is_alternative:
+                from core.garmin_f import checked_planned_alternative
+                fields, loads = checked_planned_alternative(part, json.loads(request.POST.get("template", "{}"))["alt"])
+                mark_alternative_hr_differences(athlete, part, loads)
+                return alternative_response(request, athlete, fields, loads, session)
             template, mapping, recovery, fields, loads = checked_planned_match(part, request.POST.get("template", "{}"))
         except (ValueError, KeyError, TypeError):
             return JsonResponse({"ok": False, "message": "The planned training did not match the recorded laps."})
@@ -213,14 +237,7 @@ def garmin_type_f_ayc_view(request):
             fields, loads = checked_alternative_edit(part, edits, athlete)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
-        correction = max(0, int(athlete.alternative_hr_correction or 0))
-        for load in loads:
-            for lap in load["alt_laps"]:
-                raw = part["alternative_laps"][lap["lap"] - 1]
-                rate = raw.get("end_hr") or raw.get("average_hr")
-                measured_zone = hr_zone(athlete, rate + correction) if rate and 0 < rate < 300 else None
-                if measured_zone and measured_zone != lap["zone"]:
-                    lap["measured_zone"] = measured_zone
+        mark_alternative_hr_differences(athlete, part, loads)
         return alternative_response(request, athlete, fields, loads, session)
     elif is_alternative:
         return JsonResponse({"ok": False, "message": "Use the checked Alternative proposal."}, status=400)

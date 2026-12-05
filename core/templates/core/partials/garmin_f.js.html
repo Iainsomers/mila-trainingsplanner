@@ -3,6 +3,7 @@
     var evaluationSlot = activeEvaluationSlot;
     var plannedTemplate = document.querySelector?.('[data-model-f-plan][data-day="' + date +
       '"][data-slot="' + evaluationSlot + '"]')?.dataset.modelFPlan;
+    var alternativePlan = plannedTemplate && Array.isArray(JSON.parse(plannedTemplate).alt);
     var host = document.getElementById("suggestInputPlaceholderBody");
     document.getElementById("suggestInputPlaceholderText").textContent = "Model F";
     var popup = document.getElementById("suggestInputPlaceholder");
@@ -74,6 +75,29 @@
         button.onclick=function(){onClick(index%2+1,index>=2,button);};
         return button;
       });
+    }
+    function proposalButtons(parent, canPlan, canAI, choose) {
+      var group=element("div",parent);
+      group.className="btn-group btn-group-sm";
+      group.setAttribute("role","group");
+      group.setAttribute("aria-label","Proposal source");
+      var available=[canPlan,canAI];
+      var buttons=["Plan","AI"].map(function(label,index){
+        var button=element("button",group,label);
+        button.type="button";button.className="btn btn-sm btn-outline-primary";
+        button.disabled=!available[index];
+        button.setAttribute("aria-pressed","false");
+        button.onclick=function(){choose(index===0?"match_plan":"suggest");};
+        return button;
+      });
+      return {
+        busy:function(value){buttons.forEach((button,index)=>{button.disabled=value||!available[index];});},
+        select:function(action){buttons.forEach(function(button,index){
+          var active=index===(action==="match_plan"?0:1);
+          button.className="btn btn-sm "+(active?"btn-primary":"btn-outline-primary");
+          button.setAttribute("aria-pressed",String(active));
+        });}
+      };
     }
     function groups(text) {
       if (!text.trim()) return [];
@@ -247,6 +271,7 @@
             if(alternativeBusy) return;
             var payload=recordingPayload(action,session,partIndex);
             var checking=action==="check_alternative";
+            if(action==="match_plan") payload.append("template",plannedTemplate);
             if(checking){
               try{
                 payload.append("blocks",JSON.stringify(alternativeEdits.filter(edit=>edit.text.value.trim()).map(function(edit){
@@ -255,13 +280,15 @@
               }catch(error){notice.textContent=error.message;return;}
             }
             var version=alternativeVersion;
-            alternativeBusy=true;retry.disabled=true;check.disabled=true;
-            notice.textContent=checking?"Checking recorded laps...":"Getting an Alternative suggestion from Model E...";
+            alternativeBusy=true;retry.disabled=true;check.disabled=true;proposalSource.busy(true);
+            notice.textContent=checking?"Checking recorded laps...":action==="match_plan"?
+              "Matching the planned training...":"Getting an Alternative suggestion from Model E...";
             return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
               .then(function(r){return r.json();}).then(function(result){
                 if(!current(box) || version!==alternativeVersion) return;
                 if(result.ok){
                   checkedAlternative=result;
+                  if(!checking) proposalSource.select(action);
                   if(result.fields.strength){
                     preview.replaceChildren();
                     alternativeEdits=[];
@@ -274,15 +301,20 @@
                         showAlternativeInputs();
                       }
                       fillAlternativeInputs(result.watch_loads);
+                      if(action==="match_plan") showCheckedAlternativeLaps(result.watch_loads);
                     }else showCheckedAlternativeLaps(result.watch_loads);
-                    notice.textContent=checking?"Laps matched. Choose Use AM/PM or Add AM/PM to save.":"Checked Alternative preview";
+                    notice.textContent=checking || action==="match_plan"?
+                      "Laps matched. Choose Use AM/PM or Add AM/PM to save.":"Checked Alternative preview";
                   }
                   useButtons.forEach(function(button){button.disabled=false;});
                 }else notice.textContent=result.message;
+                return result.ok;
               }).catch(function(){
                 if(current(box) && version===alternativeVersion) notice.textContent="Could not check the Alternative preview.";
-              }).finally(function(){alternativeBusy=false;retry.disabled=!session.f_ai_allowed;check.disabled=!alternativeEdits.length;});
+                return false;
+              }).finally(function(){alternativeBusy=false;proposalSource.busy(false);retry.disabled=!session.f_ai_allowed;check.disabled=!alternativeEdits.length;});
           }
+          var proposalSource=proposalButtons(actions,alternativePlan,part.f_auto_suggest,getAlternative);
           var retry=element("button",actions,"Analyze training");
           retry.type="button";retry.className="btn btn-sm btn-outline-primary";retry.disabled=!session.f_ai_allowed;
           retry.onclick=function(){getAlternative(alternativeEdited?"check_alternative":"retry_alternative");};
@@ -307,7 +339,14 @@
               +lap.end_hr>0?Math.round(lap.end_hr):"—"].forEach(function(value){element("td",row,String(value));});
             alternativeLapCells.push(element("td",row));
           });
-          if(part.f_auto_suggest) queueSuggestion(box,function(){return getAlternative("suggest");});
+          if(alternativePlan || part.f_auto_suggest) queueSuggestion(box,async function(){
+            if(alternativeVersion) return;
+            if(alternativePlan){
+              var matched=await getAlternative("match_plan");
+              if(matched || alternativeVersion || !current(box)) return;
+            }
+            if(part.f_auto_suggest) return getAlternative("suggest");
+          });
           return;
         }
         var grid = element("div",box); grid.style.cssText=segmentGridStyle;
@@ -362,7 +401,7 @@
             recovery=[].concat.apply([],groups(action==="match"?enteredRecovery:recoveryInput.value));
             payload.append("recovery",JSON.stringify(recovery));
           } catch(e) {status.textContent=e.message;return;}
-          invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;
+          invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;runningProposalSource.busy(true);
           payload.append("template",action==="match_plan"?plannedTemplate:JSON.stringify(template));
           payload.append("mapping",JSON.stringify(mapping));
           payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
@@ -391,12 +430,14 @@
             }
             if(result.ok){
               validated=result;
+              if(action==="suggest" || action==="match_plan") runningProposalSource.select(action);
               buttons.forEach(function(b,index){b.disabled=index>=2 && !result.fields.main;});
             }
             return result.ok;
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";return false;})
-          .finally(function(){busy=false;match.disabled=!session.f_ai_allowed;manual.disabled=false;});
+          .finally(function(){busy=false;runningProposalSource.busy(false);match.disabled=!session.f_ai_allowed;manual.disabled=false;});
         }
+        var runningProposalSource=proposalButtons(controls,!!plannedTemplate&&!alternativePlan,part.f_auto_suggest,submit);
         var match=element("button",controls,"Match laps with AI");match.type="button";match.className="btn btn-sm btn-outline-primary";match.disabled=!session.f_ai_allowed;match.onclick=function(){submit("match");};
         var manual=element("button",controls,"Check assigned laps");manual.type="button";manual.className="btn btn-sm btn-outline-primary";manual.onclick=function(){submit("manual");};
         buttons=daypartButtons(controls,function(slotIndex,add,button){
@@ -420,9 +461,9 @@
             if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
         });
-        if(plannedTemplate || part.f_auto_suggest) queueSuggestion(box,async function(){
+        if((plannedTemplate && !alternativePlan) || part.f_auto_suggest) queueSuggestion(box,async function(){
           if(generation) return;
-          if(plannedTemplate){
+          if(plannedTemplate && !alternativePlan){
             var matched=await submit("match_plan");
             if(matched || generation!==1 || !current(box)) return;
           }

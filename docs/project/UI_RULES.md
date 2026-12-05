@@ -541,7 +541,8 @@ De klokpopup toont Counted zone bij de gemeten herhalingen van Model E en F. Als
 
 Naast Recovery laps staat Zone determination. De schakelaar begint per geopende Model F-opname op Speed. Wisselen naar HR vereist een nieuwe controle van de koppeling voordat opslaan weer mogelijk is.
 
-Bij openen probeert Model F eerst de geplande hardlooptraining van het dagdeel te koppelen. Een eenduidige match vult de bewerkbare preview in. Anders kan Model E een voorstel doen met de bestaande toestemming. Handmatige invoer krijgt voorrang op een laat antwoord. Meer dan drie Main-blokken verschijnen als melding bij de opname.
+Bij openen probeert Model F eerst de geplande hardloop- of Alternative-training van het dagdeel te koppelen. Model F zoekt de Main-blokken in de opname en leidt WU en CD af uit de gemeten rondes aan weerszijden. Een eenduidige match vult de bewerkbare preview in. Anders kan Model E een voorstel doen met de bestaande toestemming. Handmatige invoer krijgt voorrang op een laat antwoord. Meer dan drie Main-blokken verschijnen als melding bij de opname.
+Met Plan en AI kiest de gebruiker welke bron een nieuw voorstel geeft. De gekozen bron wordt bij een geldige preview gemarkeerd.
 
 De vijf Alternative-vakken verschijnen per opname, ook bij tweede en volgende opnames van dezelfde dag.
 Na Check assigned laps toont Model F de gekoppelde bronrondes in de invoervakken en het segment per ronde in de tabel. Een ronde die over twee blokken loopt toont beide labels.
