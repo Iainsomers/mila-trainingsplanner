@@ -189,7 +189,7 @@ def checked_alternative_edit(part, edits, athlete):
         if not isinstance(edit, dict) or not isinstance(edit.get("text"), str) or not isinstance(edit.get("laps"), list):
             raise ValueError(f"Block {index}: invalid input.")
         text = edit["text"].strip()
-        if not text or len(text) > 500 or "//" in text:
+        if not text or len(text) > 6000 or "//" in text:
             raise ValueError(f"Block {index}: enter one timed block.")
         start = re.search(r"\d|\(", text)
         section = text[start.start():] if start else ""
@@ -197,7 +197,7 @@ def checked_alternative_edit(part, edits, athlete):
         if not atoms:
             atoms = expand_time_notation(section + " Z1")
         if not atoms:
-            raise ValueError(f"Block {index}: use time notation such as 8' Z3 of 5*(8' Z3 - 90s Z1).")
+            raise ValueError(f"Block {index}: use time notation such as 8' Z3 or 5*(8' Z3 - 90s Z1).")
         laps = edit["laps"]
         if any(type(lap) is not int or not 1 <= lap <= len(facts) for lap in laps) or laps != sorted(set(laps)):
             raise ValueError(f"Block {index}: enter valid source laps in ascending order.")
@@ -256,7 +256,7 @@ def matches_target(meters, seconds, target_m, target_s):
 
 def first_complete_match(facts, reps, recovery):
     """Choose the earliest ending group for each rep, leaving maximum room for the rest."""
-    distances = list(accumulate((lap["distance_m"] for lap in facts), initial=0))
+    distances = list(accumulate((lap["distance_m"] or 0 for lap in facts), initial=0))
     durations = list(accumulate((lap["duration_s"] for lap in facts), initial=0))
     groups = []
     start = end = 0

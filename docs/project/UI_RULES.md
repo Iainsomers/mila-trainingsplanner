@@ -543,9 +543,9 @@ Naast Recovery laps staat Zone determination. De schakelaar begint per geopende 
 
 Model F kan bij openen een bewerkbaar Model E-voorstel tonen met bronrondes. Handmatige invoer krijgt voorrang op een laat antwoord. Meer dan drie Main-blokken verschijnen als melding bij de opname.
 
-Een gecontroleerd Alternative-voorstel in Model F toont een afzonderlijk previewblok per opgeslagen segment, met de bijbehorende bronrondes. Dit geldt ook voor tweede en volgende opnames van dezelfde dag.
+De vijf Alternative-vakken verschijnen per opname, ook bij tweede en volgende opnames van dezelfde dag.
 
-In Model F zijn de tekst en bronrondes van Alternative-blokken bewerkbaar. Wijzigingen schakelen Use AM/PM uit totdat Check assigned laps opnieuw een ondertekende preview geeft.
+Model F toont voor Alternative vijf bewerkbare vakken met bronrondes: WU, Main 1, Main 2, Main 3 en CD. Lange voorstellen met losse werk- en herstelrondes worden in een Main-vak gebundeld. Lege velden worden overgeslagen en de gecontroleerde blokken worden samen in het Alternative-veld opgeslagen. Wijzigingen schakelen Use en Add uit totdat Check assigned laps opnieuw een ondertekende preview geeft.
 
 Bij Use AM/PM vraagt Model F om Yes of No als een gecontroleerde zone afwijkt van het Model E-voorstel voor dezelfde opname. Een wijziging in afstand of duur geeft op zichzelf geen waarschuwing. No laat de ingevulde template open. Yes bewaart de gecontroleerde handmatige indeling.
 

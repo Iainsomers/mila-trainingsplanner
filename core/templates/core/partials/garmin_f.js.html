@@ -29,6 +29,10 @@
     function alternativeZoneKey(text) {
       return JSON.stringify(Array.from(text.matchAll(/\bZ\s*([1-6])\b/gi), match=>match[1]));
     }
+    var segmentLabels=["WU","Main 1","Main 2","Main 3","CD"];
+    var segmentColors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"];
+    var segmentShades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
+    var segmentGridStyle="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
     function confirmOverwrite(button, save) {
       var dialog=element("dialog",popup);
       dialog.className="border rounded p-3 shadow";
@@ -146,8 +150,9 @@
         if(part.f_is_alternative){
           element("p",box,part.alternative_label||"Alternative");
           var preview=element("div",box);
-          preview.className="d-flex flex-wrap gap-2 mb-2";
-          var notice=element("p",box,session.f_ai_allowed?"":"AI permission is required for a checked Alternative proposal.");
+          preview.className="mb-2";
+          preview.style.cssText=segmentGridStyle;
+          var notice=element("p",box,session.f_ai_allowed?"":"AI permission is required for an automatic suggestion.");
           notice.setAttribute("role","status");
           var actions=element("div",box);actions.className="d-flex flex-wrap gap-2 mb-2";
           var checkedAlternative=null, alternativeBaseline=null, alternativeBusy=false, alternativeEdits=[], alternativeVersion=0;
@@ -157,39 +162,66 @@
             useButtons.forEach(function(button){button.disabled=true;});
             notice.textContent="Check the edited blocks before saving.";
           }
-          function showAlternativeBlocks(loads){
-            preview.replaceChildren();
-            alternativeEdits=[];
-            var main=0;
+          function showAlternativeInputs(){
+            alternativeEdits=segmentLabels.map(function(label,index){
+              var block=element("div",preview);
+              block.style.cssText="border-top:4px solid "+segmentColors[index]+";padding:6px;background:"+segmentShades[index];
+              var textLabel=element("label",block,label);textLabel.className="d-block fw-bold";
+              var text=element("textarea",textLabel);text.className="form-control form-control-sm";text.rows=2;
+              var sourceLabel=element("label",block,"Source laps");sourceLabel.className="d-block";
+              var source=element("input",sourceLabel);source.type="text";source.className="form-control form-control-sm";
+              text.addEventListener("input",invalidateAlternative);
+              source.addEventListener("input",invalidateAlternative);
+              return {text:text,source:source,role:index===0?"Warm-up":index===4?"Cooldown":"Work"};
+            });
+          }
+          function fillAlternativeInputs(loads){
+            var slots=[[],[],[],[],[]], mains=[];
             loads.forEach(function(load){
               var laps=load.alt_laps||[];
               var role=laps[0]?.role;
-              var uniform=laps.length && laps.every(lap=>lap.role===role);
-              var label=uniform && (role==="Warm-up" || role==="Warmup")?"WU":
-                uniform && role==="Cooldown"?"CD":uniform && role==="Recovery"?"Recovery":"Main "+(++main);
-              var color=label==="WU"?"#1976d2":label==="CD"?"#228348":label==="Recovery"?"#687078":"#cf3030";
-              var block=element("div",preview);
-              block.className="border rounded p-2 flex-fill";
-              block.style.borderTop="4px solid "+color;
-              var textLabel=element("label",block,label);textLabel.className="d-block fw-bold";
-              var text=element("textarea",textLabel);text.className="form-control form-control-sm";text.rows=2;
-              text.value=load.alt_text;
-              var sourceLaps=[...new Set(laps.map(lap=>lap.lap).filter(Number.isInteger))];
-              var sourceLabel=element("label",block,"Source laps");sourceLabel.className="d-block";
-              var source=element("input",sourceLabel);source.type="text";source.className="form-control form-control-sm";
-              source.value=sourceLaps.join(", ");
-              text.addEventListener("input",invalidateAlternative);
-              source.addEventListener("input",invalidateAlternative);
-              alternativeEdits.push({text:text,source:source,role:label==="WU"?"Warm-up":label==="CD"?"Cooldown":label==="Recovery"?"Recovery":"Work"});
+              if(!laps.every(lap=>lap.role===role)) role="Work";
+              if(role==="Warm-up" || role==="Warmup") slots[0].push(load);
+              else if(role==="Cooldown") slots[4].push(load);
+              else mains.push(load);
+            });
+            if(mains.length>3) slots[1]=mains;
+            else mains.forEach((load,index)=>slots[index+1].push(load));
+            slots.forEach(function(blocks,index){
+              var labels=blocks.map(load=>load.alt_text);
+              if(labels.length>1){
+                labels=labels.map(function(label){
+                  var section=label.replace(/^[^\d(]*/, "");
+                  return /\bZ[1-6]\b/i.test(section)?section:section+" Z1";
+                });
+                var terms=[];
+                for(var i=0;i<labels.length;){
+                  var count=1;
+                  while(count<60 && i+count*2+1<labels.length &&
+                    labels[i]===labels[i+count*2] && labels[i+1]===labels[i+count*2+1]) count++;
+                  if(count>1){
+                    terms.push(count+"×("+labels[i]+" - "+labels[i+1]+")");
+                    i+=count*2;
+                  }else terms.push(labels[i++]);
+                }
+                labels=terms;
+              }
+              alternativeEdits[index].text.value=labels.join(" - ");
+              alternativeEdits[index].source.value=[...new Set(blocks.flatMap(load=>(load.alt_laps||[])
+                .map(lap=>lap.lap).filter(Number.isInteger)))].join(", ");
             });
           }
+          function editedAlternativeZones(){
+            return alternativeZoneKey(alternativeEdits.map(edit=>edit.text.value).join(" "));
+          }
+          showAlternativeInputs();
           function getAlternative(action){
             if(alternativeBusy) return;
             var payload=recordingPayload(action,session,partIndex);
             var checking=action==="check_alternative";
             if(checking){
               try{
-                payload.append("blocks",JSON.stringify(alternativeEdits.map(function(edit){
+                payload.append("blocks",JSON.stringify(alternativeEdits.filter(edit=>edit.text.value.trim()).map(function(edit){
                   return {text:edit.text.value,laps:groups(edit.source.value).flat(),role:edit.role};
                 })));
               }catch(error){notice.textContent=error.message;return;}
@@ -204,11 +236,18 @@
                   checkedAlternative=result;
                   if(result.fields.strength){
                     preview.replaceChildren();
+                    alternativeEdits=[];
                     element("strong",preview,result.fields.strength);
                     notice.textContent="Checked Strength preview";
                   }else{
-                    if(!checking) alternativeBaseline=alternativeZoneKey(result.fields.alt);
-                    showAlternativeBlocks(result.watch_loads);
+                    if(!checking){
+                      if(!alternativeEdits.length){
+                        preview.replaceChildren();
+                        showAlternativeInputs();
+                      }
+                      fillAlternativeInputs(result.watch_loads);
+                      alternativeBaseline=editedAlternativeZones();
+                    }
                     notice.textContent="Checked Alternative preview";
                   }
                   useButtons.forEach(function(button){button.disabled=false;});
@@ -221,12 +260,12 @@
           retry.type="button";retry.className="btn btn-sm btn-outline-primary";retry.disabled=!session.f_ai_allowed;
           retry.onclick=function(){getAlternative("retry_alternative");};
           var check=element("button",actions,"Check assigned laps");
-          check.type="button";check.className="btn btn-sm btn-outline-primary";check.disabled=true;
+          check.type="button";check.className="btn btn-sm btn-outline-primary";check.disabled=!alternativeEdits.length;
           check.onclick=function(){getAlternative("check_alternative");};
           var useButtons=daypartButtons(actions,function(slot,add,button){
             var proposal=checkedAlternative;
             if(current(box) && proposal && !alternativeBusy)
-              saveProposal(proposal,alternativeBaseline!==null && alternativeZoneKey(proposal.fields.alt)!==alternativeBaseline,
+              saveProposal(proposal,alternativeBaseline!==null && editedAlternativeZones()!==alternativeBaseline,
                 slot,add,button,()=>current(box) && checkedAlternative===proposal);
           });
           var lapScroll=element("div",box);lapScroll.className="table-responsive";
@@ -243,14 +282,13 @@
           if(part.f_auto_suggest) queueSuggestion(box,function(){return getAlternative("suggest");});
           return;
         }
-        var grid = element("div",box); grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px";
-        var keys=["wu","main1","main2","main3","cd"], labels=["WU","Main 1","Main 2","Main 3","CD"];
-        var colors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"], shades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
+        var grid = element("div",box); grid.style.cssText=segmentGridStyle;
+        var keys=["wu","main1","main2","main3","cd"];
         var texts={}, sources={}, entered={}, manualSources=new Set(), enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         keys.forEach(function(key,i) {
-          var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+colors[i]+";padding:6px;background:"+shades[i];
-          var label=element("label",cell,labels[i]);label.style.display="block";
+          var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+segmentColors[i]+";padding:6px;background:"+segmentShades[i];
+          var label=element("label",cell,segmentLabels[i]);label.style.display="block";
           var input=element("textarea",label);input.rows=2;input.style.cssText="width:100%;box-sizing:border-box";
           texts[key]=input;
           var sourceLabel=element("label",cell,"Source laps (one rep per ;)");
@@ -286,7 +324,7 @@
         var controls=element("div",box);controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0";
         function paint(mapping,recovery) {
           rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";});
-          keys.forEach(function(key,i){(mapping[key]||[]).forEach(function(group){if(!Array.isArray(group))return;group.forEach(function(n){if(rows[n-1]){rows[n-1].style.background=shades[i];rows[n-1].lastChild.textContent=labels[i];}});});});
+          keys.forEach(function(key,i){(mapping[key]||[]).forEach(function(group){if(!Array.isArray(group))return;group.forEach(function(n){if(rows[n-1]){rows[n-1].style.background=segmentShades[i];rows[n-1].lastChild.textContent=segmentLabels[i];}});});});
           (recovery||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Recovery";});
         }
         function submit(action) {

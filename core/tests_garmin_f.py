@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from core.garmin_f import template_fields, checked_mapping, find_laps, matches_target, targets
+from core.garmin_f import template_fields, checked_alternative_edit, checked_mapping, find_laps, matches_target, targets
 from core.models import Athlete, GarminActivity, GarminActivitySummary, GarminEConversation, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
 from core.watch_processing import structured_segment_loads, align_watch_loads
@@ -24,6 +24,23 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_alternative_five_fields_compile_into_one_alternative_with_measured_laps(self):
+        edits = [
+            {"text": "10'", "laps": [1], "role": "Warm-up"},
+            {"text": "39×(45s Z3 - 15s Z3) - 45s Z3", "laps": list(range(2, 81)), "role": "Work"},
+            {"text": "10'29", "laps": [81], "role": "Cooldown"},
+        ]
+        durations = [600] + [45, 15] * 39 + [45, 629]
+        part = {
+            "training_fields": {"alt": "Elliptical"},
+            "alternative_label": "Elliptical",
+            "alternative_laps": [{"seconds": seconds} for seconds in durations],
+        }
+        fields, loads = checked_alternative_edit(part, edits, SimpleNamespace(alternative_hr_correction=0))
+        self.assertEqual(list(fields), ["alt"])
+        self.assertEqual(len(fields["alt"].split(" // ")), 3)
+        self.assertEqual([lap["seconds"] for load in loads for lap in load["alt_laps"]], durations)
+
     def test_matches_sprints_and_mixed_reps_before_fast_200s(self):
         distances = [24, 78, 31, 81, 31, 845, 314, 560, 913, 310, 560, 916, 306,
                      561, 916, 306, 565, 900, 299, 562, 108, 205, 114, 202, 249,

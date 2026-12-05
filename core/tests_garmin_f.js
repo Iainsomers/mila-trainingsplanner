@@ -147,7 +147,7 @@ async function main(){
   context.showGarminF();await tick();
   const altBox=nodes.suggestInputPlaceholderBody.children.find(n=>n.children[0]?.textContent==='Session 2 · 16:00');
   const altDom=all(altBox);
-  assert.equal(altDom.filter(n=>n.tag==='textarea').length,0);
+  assert.equal(altDom.filter(n=>n.tag==='textarea').length,5);
   assert(altDom.some(n=>n.tag==='td' && n.textContent==='5:00.00'));
   assert(altDom.some(n=>n.tag==='td' && n.textContent==='126'));
   assert.equal(calls.at(-1).body.data.action,'suggest');
@@ -159,7 +159,7 @@ async function main(){
   ],validation:'signed-alt'});
   await tick();
   const altPreview=all(altBox);
-  for(const label of ['WU','Main 1','CD','Source laps']){
+  for(const label of ['WU','Main 1','Main 2','Main 3','CD','Source laps']){
     assert(altPreview.some(n=>n.textContent===label));
   }
   const useAlt=altDom.find(n=>n.textContent==='Use PM');
@@ -199,6 +199,21 @@ async function main(){
   finish({ok:false,message:'Check the edited duration'});await tick();
   assert.equal(altTexts[1].value,"Elliptical 8'01\" Z3");
   assert.equal(useAlt.disabled,true);
+  alternative=true;twoRuns=false;
+  delete nodes.suggestInputPlaceholderBody;
+  context.showGarminF();await tick();
+  const manyLaps=Array.from({length:81},(_,index)=>{
+    const role=index===0?'Warm-up':index===80?'Cooldown':index%2?'Work':'Recovery';
+    const text=role==='Work'?'45s Z3':role==='Recovery'?'15s Z3':"10'";
+    return {alt_text:`Elliptical ${role} ${text}`,alt_laps:[{lap:index+1,role}]};
+  });
+  finish({ok:true,fields:{alt:manyLaps.map(load=>load.alt_text).join(' // ')},watch_loads:manyLaps});
+  await tick();
+  const compactBox=nodes.suggestInputPlaceholderBody.children.find(n=>n.children[0]?.textContent==='Session 2 · 16:00');
+  const compactFields=all(compactBox).filter(n=>n.tag==='textarea');
+  assert.equal(compactFields.length,5);
+  assert.equal(compactFields[1].value,'39×(45s Z3 - 15s Z3) - 45s Z3');
+  assert.equal(compactFields[4].value,"Elliptical Cooldown 10'");
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
