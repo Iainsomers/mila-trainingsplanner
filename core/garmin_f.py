@@ -340,13 +340,13 @@ def checked_planned_alternative(part, sections):
     return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
 
-def matches_target(meters, seconds, target_m, target_s):
+def matches_target(meters, seconds, target_m, target_s, *, distance_margin=distance_tolerance):
     if target_m:
-        return abs(meters - target_m) <= distance_tolerance(target_m)
+        return abs(meters - target_m) <= distance_margin(target_m)
     return abs(seconds - target_s) <= max(15, target_s * .06)
 
 
-def first_complete_match(facts, reps, recovery):
+def first_complete_match(facts, reps, recovery, *, distance_margin=distance_tolerance):
     """Choose the earliest ending group for each rep, leaving maximum room for the rest."""
     distances = list(accumulate((lap["distance_m"] or 0 for lap in facts), initial=0))
     durations = list(accumulate((lap["duration_s"] for lap in facts), initial=0))
@@ -355,7 +355,7 @@ def first_complete_match(facts, reps, recovery):
     for meters, seconds, _ in reps:
         totals = distances if meters else durations
         target = meters or seconds
-        tolerance = distance_tolerance(meters) if meters else max(15, seconds * .06)
+        tolerance = distance_margin(meters) if meters else max(15, seconds * .06)
         while end < len(facts):
             end += 1
             if facts[end - 1]["lap"] in recovery:
@@ -371,11 +371,11 @@ def first_complete_match(facts, reps, recovery):
     return groups
 
 
-def match_planned_laps(facts, expected):
+def match_planned_laps(facts, expected, *, distance_margin=distance_tolerance):
     """Require the same complete assignment from both chronological directions."""
     reps = [rep for key in FIELDS for rep in expected[key]]
-    forward = first_complete_match(facts, reps, set())
-    backward = first_complete_match(facts[::-1], reps[::-1], set())
+    forward = first_complete_match(facts, reps, set(), distance_margin=distance_margin)
+    backward = first_complete_match(facts[::-1], reps[::-1], set(), distance_margin=distance_margin)
     if not forward or not backward or forward != [group[::-1] for group in reversed(backward)]:
         raise ValueError("The plan did not match one unambiguous sequence.")
     mapping = {}
@@ -426,7 +426,7 @@ def find_laps(facts, expected, entered, recovery):
             return mapping
 
 
-def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed"):
+def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance):
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
         raise ValueError("Choose Speed or HR for zone determination.")
@@ -472,7 +472,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed"):
             block = [raw[i-1] for i in ids]
             actual_m = sum(float(load["meters"]) for load in block)
             actual_s = sum(float(load["seconds"]) for load in block)
-            if not matches_target(actual_m, actual_s, meters, seconds):
+            if not matches_target(actual_m, actual_s, meters, seconds, distance_margin=distance_margin):
                 target, actual, unit = (meters, actual_m, "m") if meters else (seconds, actual_s, "s")
                 raise ValueError(f"{label} (laps {laps}): expected {target:g} {unit}, measured {actual:.1f} {unit}.")
             rep_number += 1

@@ -13,6 +13,7 @@ from django.urls import reverse
 from core.garmin_f import template_fields, checked_alternative_edit, checked_planned_alternative, checked_mapping, find_laps, matches_target, targets
 from core.models import Athlete, GarminActivity, GarminActivitySummary, GarminEConversation, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
+from core.views.garmin_f import checked_planned_match
 from core.watch_processing import structured_segment_loads, align_watch_loads
 
 
@@ -25,6 +26,23 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_planned_forest_intervals_match_with_measured_warmup_and_cooldown(self):
+        meters = [10027.58, 1685.03, 108.61, 1198.76, 184.37, 614.59, 303.66,
+                  1657.51, 205.97, 1156.6, 112.48, 612.49, 185]
+        times = [2550.75, 360.38, 63.73, 240.76, 60.45, 120.16, 120.65,
+                 360.23, 60.72, 240.25, 62.16, 120.99, 53.2]
+        part = {"watch_loads": [
+            {"meters": distance, "seconds": seconds} for distance, seconds in zip(meters, times)
+        ]}
+        template = dict(wu="2000m", main1="2*(1700m - 1200m - 600m) Z2",
+                        main2="", main3="", cd="1500m")
+        with self.assertRaises(ValueError):
+            checked_planned_match(part, json.dumps(template))
+        _, mapping, recovery, fields, _ = checked_planned_match(part, json.dumps(template), preview=True)
+        self.assertEqual(mapping["main1"], [[2], [4], [6], [8], [10], [12]])
+        self.assertEqual(recovery, [3, 5, 7, 9, 11])
+        self.assertEqual((fields["wu"], fields["cd"]), ("10028m", "185m"))
+
     def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
         durations = [600] + [45, 15] * 39 + [45, 629]
         part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",

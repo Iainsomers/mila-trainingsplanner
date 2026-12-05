@@ -22,7 +22,7 @@ def record_match_sources(loads, session):
         load["f_recording_starts"] = starts
 
 
-def checked_planned_match(part, raw_template):
+def checked_planned_match(part, raw_template, *, preview=False):
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
     template = template_fields({**json.loads(raw_template), "wu": "", "cd": ""})
@@ -30,7 +30,10 @@ def checked_planned_match(part, raw_template):
         raise ValueError
     facts = lap_facts({"watch_loads": part.get("watch_loads")})
     expected = {key: segment_targets(key, text) for key, text in template.items()}
-    mapping = match_planned_laps(facts, expected)
+    def distance_margin(meters):
+        return max(distance_tolerance(meters), meters * .05) if preview else distance_tolerance(meters)
+
+    mapping = match_planned_laps(facts, expected, distance_margin=distance_margin)
     work = [lap for groups in mapping.values() for group in groups for lap in group]
     for key, boundary in (("wu", range(1, work[0])), ("cd", range(work[-1]+1, len(facts)+1))):
         laps = list(boundary)
@@ -39,7 +42,7 @@ def checked_planned_match(part, raw_template):
             seconds = sum(facts[lap-1]["duration_s"] for lap in laps)
             template[key] = f"{round(meters)}m" if meters >= 1 else f"{seconds:g}s"
             mapping[key] = [laps]
-    fields, loads = checked_mapping(part, template, mapping, [])
+    fields, loads = checked_mapping(part, template, mapping, [], distance_margin=distance_margin)
     recovery = [i for i, load in enumerate(loads, 1) if not load.get("work_rep")]
     if any(loads[i-1]["seconds"] > 180 for i in recovery):
         raise ValueError
@@ -189,9 +192,13 @@ def garmin_type_f_ayc_view(request):
                 fields, loads = checked_planned_alternative(part, json.loads(request.POST.get("template", "{}"))["alt"])
                 mark_alternative_hr_differences(athlete, part, loads)
                 return alternative_response(request, athlete, fields, loads, session)
-            template, mapping, recovery, fields, loads = checked_planned_match(part, request.POST.get("template", "{}"))
-        except (ValueError, KeyError, TypeError):
-            return JsonResponse({"ok": False, "message": "The planned training did not match the recorded laps."})
+            template, mapping, recovery, fields, loads = checked_planned_match(
+                part, request.POST.get("template", "{}"), preview=True,
+            )
+        except (ValueError, KeyError, TypeError) as exc:
+            detail = str(exc) if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError) else ""
+            message = "The planned training did not match the recorded laps."
+            return JsonResponse({"ok": False, "message": f"{message} {detail}".strip()})
         record_match_sources(loads, session)
         token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
                                preview_digest(fields, loads)], salt="garmin-f-save")

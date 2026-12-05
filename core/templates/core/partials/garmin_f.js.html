@@ -111,7 +111,8 @@
       });
     }
     function render(data, original) {
-      if (sequence !== watchPreviewSequence || date !== activeDate || athlete !== activeAthlete || !host.isConnected) return;
+      if (sequence !== watchPreviewSequence || date !== activeDate || athlete !== activeAthlete ||
+          evaluationSlot !== activeEvaluationSlot || !host.isConnected) return;
       host.textContent = "";
       if (!data.ok) { host.textContent = data.message || "Could not load laps."; return; }
       if (!(data.results || []).length) {
@@ -170,7 +171,7 @@
       }
       var suggestionQueue=Promise.resolve();
       function current(box) {
-        return sequence===watchPreviewSequence && date===activeDate && athlete===activeAthlete &&
+        return sequence===watchPreviewSequence && date===activeDate && athlete===activeAthlete && evaluationSlot===activeEvaluationSlot &&
           box.isConnected && popup.style.display!=="none";
       }
       function queueSuggestion(box, run) {
@@ -394,7 +395,7 @@
           keys.forEach(function(key,i){(mapping[key]||[]).forEach(function(group){if(!Array.isArray(group))return;group.forEach(function(n){if(rows[n-1]){rows[n-1].style.background=segmentShades[i];rows[n-1].lastChild.textContent=segmentLabels[i];}});});});
           (recovery||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Recovery";});
         }
-        function submit(action) {
+        function submit(action, planFailure) {
           if(busy)return;
           var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery;
           try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(action==="match"?entered[k]||"":sources[k].value);});
@@ -409,8 +410,8 @@
             action==="match_plan"?"Matching the planned training...":"Matching recorded laps...";
           return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
           .then(function(r){return r.json();}).then(function(result){
-            if(sequence!==watchPreviewSequence || version!==generation || date!==activeDate || athlete!==activeAthlete || !box.isConnected || popup.style.display==="none")return;
-            status.textContent=result.message;
+            if(version!==generation || !current(box))return;
+            status.textContent=[planFailure,result.message].filter(Boolean).join(" ");
             // Partial AI output helps the user locate missing segments, but is never saveable.
             if(result.mapping && typeof result.mapping==="object") {
               if((action==="suggest" || action==="match_plan") && result.template){
@@ -433,7 +434,7 @@
               if(action==="suggest" || action==="match_plan") runningProposalSource.select(action);
               buttons.forEach(function(b,index){b.disabled=index>=2 && !result.fields.main;});
             }
-            return result.ok;
+            return result;
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";return false;})
           .finally(function(){busy=false;runningProposalSource.busy(false);match.disabled=!session.f_ai_allowed;manual.disabled=false;});
         }
@@ -464,8 +465,9 @@
         if((plannedTemplate && !alternativePlan) || part.f_auto_suggest) queueSuggestion(box,async function(){
           if(generation) return;
           if(plannedTemplate && !alternativePlan){
-            var matched=await submit("match_plan");
-            if(matched || generation!==1 || !current(box)) return;
+            var result=await submit("match_plan");
+            if(result?.ok || generation!==1 || !current(box)) return;
+            if(part.f_auto_suggest) return submit("suggest",result?.message);
           }
           if(part.f_auto_suggest) return submit("suggest");
         });
