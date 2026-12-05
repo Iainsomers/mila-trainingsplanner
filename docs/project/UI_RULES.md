@@ -553,6 +553,7 @@ Bij hardlopen vraagt Model F om Yes of No als een gecontroleerde zone afwijkt va
 In de klokpopup staat een meegetelde Main-zone rood als die bij opslaan afweek van dezelfde ronde in het gecontroleerde Model E-voorstel. Die markering zit in de gevalideerde rondedata en wordt bij oudere trainingen niet achteraf ingevuld.
 
 Model F nummert de sessies. Selecteer bovenaan twee of meer sessies en kies Combine voor één nieuwe preview. Back to sessions opent de oorspronkelijke opnames opnieuw.
+Vanuit de AM-evaluatie toont Model F alleen opnames die vóór 13:00 beginnen. Vanuit PM toont Model F alleen opnames die na 12:00 beginnen. De tijd in de opname bepaalt het dagdeel.
 
 Bij het wijzigen van een hardloopblok in Model F vervallen alleen de automatisch ingevulde bronrondes van dat blok. Handmatig ingevulde rondes blijven staan. Dit geldt ook bij gecombineerde opnames.
 

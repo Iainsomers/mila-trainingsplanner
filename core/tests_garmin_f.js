@@ -40,7 +40,8 @@ testBackdropDismissal();
 async function main(){
   const nodes={}, calls=[], saved=[];
   let finish, autoSuggest=false, alternative=false, twoRuns=false;
-  const context={activeDate:'2026-11-14',activeAthlete:42,watchPreviewSequence:0,
+  const boundaryStarts=['12:00:00','12:00:01','12:59:59','13:00:00'];
+  const context={activeDate:'2026-11-14',activeEvaluationSlot:'',activeAthlete:42,watchPreviewSequence:0,
     document:{getElementById(id){return nodes[id] ||= new Element();},createElement(tag){return new Element(tag);}},
     FormData:class {constructor(){this.data={};}append(k,v){this.data[k]=v;}},
     getCookie(){return 'csrf';},
@@ -51,7 +52,10 @@ async function main(){
         ...(alternative?[{start:'16:00',f_ai_allowed:true,parts:[
           {f_is_alternative:true,f_auto_suggest:true,alternative_label:'Elliptical',alternative_laps:[{seconds:300,end_hr:126}]}
         ]}]:[]),
-        ...(twoRuns?[{start:'16:00',f_ai_allowed:true,parts:[{watch_loads:[{meters:400,seconds:100}]}]}]:[])
+        ...(twoRuns?[{start:'16:00',f_ai_allowed:true,parts:[{watch_loads:[{meters:400,seconds:100}]}]}]:[]),
+        ...(context.activeEvaluationSlot?boundaryStarts.map(time=>({
+          start:'2026-11-14T'+time+'+01:00',parts:[{watch_loads:[{meters:400,seconds:100}]}]
+        })):[])
       ]})});}
   };
   vm.createContext(context);vm.runInContext(source,context);context.showGarminF();await tick();
@@ -226,6 +230,18 @@ async function main(){
   assert.equal(compactSources[1].value,"2-81");
   assert(compactDom.some(n=>n.tag==='td' && n.textContent==='WU'));
   assert(compactDom.some(n=>n.textContent?.startsWith('Laps matched.')));
+  for(const [slot,expected] of [
+    ['1',['10:00','12:00','12:00','12:59']],
+    ['2',['16:00','12:00','12:59','13:00']],
+  ]){
+    context.activeEvaluationSlot=slot;
+    delete nodes.suggestInputPlaceholderBody;
+    context.showGarminF();await tick();
+    const sessions=all(nodes.suggestInputPlaceholderBody)
+      .filter(n=>n.tag==='strong' && n.textContent?.startsWith('Session '))
+      .map(n=>n.textContent.split(' · ').at(-1));
+    assert.deepEqual(sessions,expected);
+  }
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

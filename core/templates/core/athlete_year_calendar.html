@@ -2643,6 +2643,7 @@
 <script>
 (function() {
   var activeDate = "";
+  var activeEvaluationSlot = "";
   var activeAthlete = "{{ selected_athlete_id }}";
   var SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
   var activeVoiceRecognition = null;
@@ -3561,6 +3562,7 @@
       var t1Enabled = selectedSlot === "1" && t1Available;
       var t2Enabled = selectedSlot === "2" && t2Available;
       if (!t1Enabled && !t2Enabled) return;
+      activeEvaluationSlot = selectedSlot;
       setSectionVisible("reportT1", t1Enabled);
       setSectionVisible("reportT2", t2Enabled);
       updateReportGrid();

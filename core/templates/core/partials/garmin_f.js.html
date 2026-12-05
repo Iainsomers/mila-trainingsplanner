@@ -1,5 +1,6 @@
   function showGarminF() {
     var date = activeDate, athlete = activeAthlete, sequence = ++watchPreviewSequence;
+    var evaluationSlot = activeEvaluationSlot;
     var host = document.getElementById("suggestInputPlaceholderBody");
     document.getElementById("suggestInputPlaceholderText").textContent = "Model F";
     var popup = document.getElementById("suggestInputPlaceholder");
@@ -18,6 +19,13 @@
     function sessionDate(value) {
       var match=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})/);
       return match?match[3]+"-"+match[2]+"-"+match[1]+" · "+match[4]:value;
+    }
+    function inEvaluationDaypart(session) {
+      if (evaluationSlot !== "1" && evaluationSlot !== "2") return true;
+      var time = String(session.start || "").match(/(?:^|[T ])(\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?/);
+      if (!time) return false;
+      var seconds = Number(time[1])*3600 + Number(time[2])*60 + Number(time[3] || 0);
+      return evaluationSlot === "1" ? seconds < 13*3600 : seconds > 12*3600;
     }
     function frameLapColumn(cell, index, edge) {
       var border="1px solid #9aa8b5";
@@ -80,7 +88,11 @@
       if (sequence !== watchPreviewSequence || date !== activeDate || athlete !== activeAthlete || !host.isConnected) return;
       host.textContent = "";
       if (!data.ok) { host.textContent = data.message || "Could not load laps."; return; }
-      if (!(data.results || []).length) { host.textContent = "No recordings for this date."; return; }
+      if (!(data.results || []).length) {
+        host.textContent = evaluationSlot === "1" ? "No recordings starting before 13:00."
+          : evaluationSlot === "2" ? "No recordings starting after 12:00." : "No recordings for this date.";
+        return;
+      }
       if(data.combine_token){
         var back=element("button",host,"Back to sessions");
         back.type="button";back.className="btn btn-sm btn-outline-secondary mb-2";
@@ -408,7 +420,10 @@
         });
       });});
     }
-    fetch(endpoint,{credentials:"same-origin"}).then(r=>r.json()).then(data=>render(data,data))
+    fetch(endpoint,{credentials:"same-origin"}).then(r=>r.json()).then(function(data){
+      if(data.ok) data.results=(data.results||[]).filter(inEvaluationDaypart);
+      render(data,data);
+    })
       .catch(function(){if(sequence===watchPreviewSequence)host.textContent="Could not load recorded laps.";});
   }
   if(document.getElementById("suggestInputBtnF")) document.getElementById("suggestInputBtnF").addEventListener("click",showGarminF);
