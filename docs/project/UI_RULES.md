@@ -556,6 +556,7 @@ Model F nummert de sessies. Selecteer bovenaan twee of meer sessies en kies Comb
 Vanuit de AM-evaluatie toont Model F alleen opnames die vóór 12:00 beginnen. Vanuit PM toont Model F alleen opnames die na 12:00 beginnen. De tijd in de opname bepaalt het dagdeel.
 
 Een rood Diary-klokje meldt een openstaande opname en opent Model F wanneer dat model beschikbaar is. Het klokje bij opgeslagen rondes is groen als de opname handmatig is verwerkt en paars bij een automatische koppeling. In Athlete Info kunnen coach en atleet automatische koppeling aanzetten. Die staat standaard uit en vereist Model F. Bij openen van de Diary controleert Model F geplande hardloopsessies met één opname in het dagdeel op een volledige, eenduidige koppeling.
+Het rode klokje staat op dezelfde regel als het sessietotaal. Bij een leeg dagdeel blijft het klokje rechts uitgelijnd.
 
 Bij het wijzigen van een hardloopblok in Model F vervallen alleen de automatisch ingevulde bronrondes van dat blok. Handmatig ingevulde rondes blijven staan. Dit geldt ook bij gecombineerde opnames.
 

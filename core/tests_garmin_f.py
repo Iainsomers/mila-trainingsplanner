@@ -6,6 +6,7 @@ from unittest.mock import patch
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
@@ -24,6 +25,16 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_pending_clock_uses_the_session_summary_row(self):
+        cell = {"pending_watch": True, "day": datetime(2026, 11, 14).date(),
+                "slot_index": 1, "session_km": "8.0", "slot": SimpleNamespace(source="planned")}
+        html = render_to_string("core/partials/ayc_slot_segments.html",
+                                {"cell": cell, "show_session_km": True})
+        self.assertRegex(html, r'(?s)class="session-summary-label"[^>]*>\s*<button.*?data-pending-watch.*?</button>\s*<div class="session-km-label">T 8\.0')
+        html = render_to_string("core/partials/ayc_pending_watch.html",
+                                {"cell": cell, "standalone": True})
+        self.assertRegex(html, r'(?s)class="session-summary-label"[^>]*>\s*<button.*?data-pending-watch')
+
     def test_alternative_five_fields_compile_into_one_alternative_with_measured_laps(self):
         edits = [
             {"text": "10'", "laps": [1], "role": "Warm-up"},

@@ -1,7 +1,9 @@
 {% if cell.pending_watch and not simple_diary_view %}
+  {% if standalone %}<div class="session-summary-label">{% endif %}
   <button type="button" class="watch-source-indicator watch-pending"
           data-pending-watch data-date="{{ cell.day|date:'Y-m-d' }}" data-slot="{{ cell.slot_index }}"
           title="Unmatched recording" aria-label="Unmatched recording">
     <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M8 4.25V8l2.5 1.5"/></svg>
   </button>
+  {% if standalone %}</div>{% endif %}
 {% endif %}
