@@ -145,6 +145,28 @@ def model_e_suggestion(part, proposal):
     fields = proposal.get("training_fields") or {}
     main = fields.get("main", "")
     blocks = [text.strip() for text in main.split("//") if text.strip()]
+    # Model E can emit each effort as a separate block. Fold repeated
+    # sequences without changing the order or number of their source groups.
+    if len(blocks) > 3:
+        compact = []
+        index = 0
+        while index < len(blocks):
+            best_count, best_width = 1, 1
+            for width in range(1, (len(blocks) - index) // 2 + 1):
+                pattern = blocks[index:index+width]
+                count = 1
+                while blocks[index+count*width:index+(count+1)*width] == pattern:
+                    count += 1
+                if count > 1 and count * width > best_count * best_width:
+                    best_count, best_width = count, width
+            if best_count > 1:
+                body = " - ".join(blocks[index:index+best_width])
+                compact.append(f"{best_count}×({body})" if best_width > 1 else f"{best_count}×{body}")
+            else:
+                compact.append(blocks[index])
+            index += best_count * best_width
+        if len(compact) <= 3:
+            blocks = compact
     if len(blocks) > 3:
         raise ValueError(f"Model E found {len(blocks)} Main blocks. Group them manually: {main}")
     raw = part.get("watch_loads") or []
@@ -184,6 +206,10 @@ def model_e_suggestion(part, proposal):
 
 def distance_tolerance(meters):
     return max(20, meters * .02)
+
+
+def preview_distance_tolerance(meters):
+    return max(distance_tolerance(meters), meters * .05)
 
 
 def checked_alternative_edit(part, edits, athlete):

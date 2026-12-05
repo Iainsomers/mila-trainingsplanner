@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete, GarminEConversation
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, recording_daypart, segment_targets, template_fields
+from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import conversation_identity, garmin_type_e_ayc_view, preview_digest
@@ -30,9 +30,7 @@ def checked_planned_match(part, raw_template, *, preview=False):
         raise ValueError
     facts = lap_facts({"watch_loads": part.get("watch_loads")})
     expected = {key: segment_targets(key, text) for key, text in template.items()}
-    def distance_margin(meters):
-        return max(distance_tolerance(meters), meters * .05) if preview else distance_tolerance(meters)
-
+    distance_margin = preview_distance_tolerance if preview else distance_tolerance
     mapping = match_planned_laps(facts, expected, distance_margin=distance_margin)
     work = [lap for groups in mapping.values() for group in groups for lap in group]
     for key, boundary in (("wu", range(1, work[0])), ("cd", range(work[-1]+1, len(facts)+1))):
@@ -84,7 +82,8 @@ def mark_overwritten_zones(user, athlete, session, part, loads, zone_basis):
         if not state:
             return
         template, mapping = model_e_suggestion(part, state["part"])
-        _, baseline = checked_mapping(part, template, mapping, [], zone_basis=zone_basis)
+        _, baseline = checked_mapping(part, template, mapping, [], zone_basis=zone_basis,
+                                      distance_margin=preview_distance_tolerance)
     except (ValueError, KeyError, TypeError):
         return
     for before, after in zip(baseline, loads):
@@ -315,7 +314,8 @@ def garmin_type_f_ayc_view(request):
     prefill = {"template": template} if action == "suggest" else {}
     zone_basis = request.POST.get("zone_basis", "speed")
     try:
-        fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis)
+        fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
+                                        distance_margin=preview_distance_tolerance if prefill else distance_tolerance)
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]

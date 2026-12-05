@@ -10,7 +10,7 @@ from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from core.garmin_f import template_fields, checked_alternative_edit, checked_planned_alternative, checked_mapping, find_laps, matches_target, targets
+from core.garmin_f import template_fields, checked_alternative_edit, checked_planned_alternative, checked_mapping, find_laps, matches_target, model_e_suggestion, preview_distance_tolerance, targets
 from core.models import Athlete, GarminActivity, GarminActivitySummary, GarminEConversation, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
 from core.views.garmin_f import checked_planned_match
@@ -42,6 +42,18 @@ class GarminFMappingTests(SimpleTestCase):
         self.assertEqual(mapping["main1"], [[2], [4], [6], [8], [10], [12]])
         self.assertEqual(recovery, [3, 5, 7, 9, 11])
         self.assertEqual((fields["wu"], fields["cd"]), ("10028m", "185m"))
+        ai_loads = deepcopy(part["watch_loads"])
+        ai_loads[0]["segment"] = "WU"
+        for rep, lap in enumerate([2, 4, 6, 8, 10, 12, 13], 1):
+            ai_loads[lap-1].update(segment="CORE", work_rep=True, ai_rep=rep)
+        proposal = {"e_usable": True, "watch_loads": ai_loads, "training_fields": {
+            "main": " // ".join(["1700 m Z2", "1200 m Z2", "600 m Z2"] * 2 + ["185 m Z1"]),
+        }}
+        suggested, assigned = model_e_suggestion(part, proposal)
+        self.assertEqual(suggested["wu"], "10028m")
+        self.assertEqual(assigned["main1"], [[2], [4], [6], [8], [10], [12]])
+        self.assertEqual(assigned["main2"], [[13]])
+        checked_mapping(part, suggested, assigned, [], distance_margin=preview_distance_tolerance)
 
     def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
         durations = [600] + [45, 15] * 39 + [45, 629]
