@@ -82,7 +82,7 @@ async function main(){
   buttons.find(b=>b.textContent==='Use PM').onclick();assert.equal(saved[1][2],2);
   buttons.find(b=>b.textContent==='Add AM').onclick();assert.equal(saved.at(-1)[2],1);assert.equal(saved.at(-1)[5],true);
   texts[1].value='1000m z3';texts[1].listeners.input();assert.equal(use.disabled,true,'Editing invalidates signed assignment');
-  assert.equal(dom.filter(n=>n.tag==='input')[1].value,'','Editing a block clears suggested laps');
+  assert.equal(dom.filter(n=>n.tag==='input')[1].value,'1','Editing a block retains suggested laps');
   ai.onclick();texts[1].value='1000m z4';texts[1].listeners.input();
   finish({ok:true,message:'stale',fields:{main:'1000m z3'},validation:'old'});await tick();
   assert.equal(use.disabled,true,'Late AI response cannot reinstate old assignment');assert.equal(texts[1].value,'1000m z4');
@@ -121,9 +121,10 @@ async function main(){
   assert.equal(saved.at(-1)[0].main,'1000m z2>z3');
   const cooldown=suggestionDom.filter(n=>n.tag==='textarea')[4];
   cooldown.value='1500m';cooldown.listeners.input();
-  assert.equal(suggestionDom.filter(n=>n.tag==='input')[4].value,'');
+  assert.equal(suggestionDom.filter(n=>n.tag==='input')[4].value,'2');
   assert.equal(suggestionDom.filter(n=>n.tag==='input')[1].value,'1');
   suggestionDom.find(n=>n.textContent==='Check assigned laps').onclick();
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.mapping).cd,[[2]]);
   finish({ok:true,fields:{main:'1000m z2>z3',cd:'1500m'},watch_loads:[{zone:'2'}],
     mapping:{main1:[[1]]},recovery:[],validation:'distance-only'});
   await tick();
@@ -132,7 +133,7 @@ async function main(){
   assert(!all(nodes.suggestInputPlaceholder).some(n=>n.tag==='dialog'));
   suggestedMain.value='1000m z4';suggestedMain.listeners.input();
   suggestionDom.find(n=>n.textContent==='Match laps with AI').onclick();
-  assert.deepEqual(JSON.parse(calls.at(-1).body.data.mapping).main1,[]);
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.mapping).main1,[[1]]);
   finish({ok:true,fields:{main:'1000m z4'},watch_loads:[{zone:'4',f_zone_overwritten:true}],
     mapping:{main1:[[1]]},recovery:[],validation:'manual-signature'});
   await tick();
@@ -267,7 +268,7 @@ async function main(){
   const planMain=all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='textarea')[1];
   planMain.value='1000m Z';
   planMain.listeners.input();
-  assert.equal(planInputs[1].value,'');
+  assert.equal(planInputs[1].value,'1');
   planMain.value='';
   planMain.listeners.input();
   assert.equal(planInputs[1].value,'');

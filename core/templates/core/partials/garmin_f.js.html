@@ -361,7 +361,7 @@
           cd:[segmentLabels[4],segmentColors[4],segmentShades[4]]
         };
         var cells={};
-        var texts={}, sources={}, entered={}, clearedSources={}, manualSources=new Set(), enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
+        var texts={}, sources={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         function recheckAfterExclusion() {
           if(!keys.some(key=>texts[key].value.trim())){
@@ -389,31 +389,19 @@
           var sourceLabel=element("label",cell,"Source laps (one rep per ;)");
           var source=element("input",sourceLabel);source.type="text";source.style.cssText="width:100%;box-sizing:border-box";sources[key]=source;
           input.addEventListener("input",function(){
-            var oldSource=source.value.trim() || clearedSources[key];
+            var oldSource=source.value.trim();
             var removedBlock=!input.value.trim() && oldSource;
             if(removedBlock){
               try {
                 excludedInput.value=[...new Set(groups(excludedInput.value).flat().concat(groups(oldSource).flat()))].join(",");
               }catch(error){invalidate();status.textContent=error.message;return;}
-              manualSources.delete(key);
-              delete clearedSources[key];
               source.value="";
-              delete entered[key];
-            }else if(!manualSources.has(key)){
-              if(oldSource) clearedSources[key]=oldSource;
-              source.value="";
-              delete entered[key];
             }
             invalidate();
             status.textContent="";
             if(removedBlock) recheckAfterExclusion();
           });
-          source.addEventListener("input",function(){
-            manualSources.add(key);
-            delete clearedSources[key];
-            entered[key]=source.value;
-            invalidate();
-          });
+          source.addEventListener("input",invalidate);
         }
         keys.forEach(renderBlock);
         function addBlock(key) {
@@ -473,7 +461,7 @@
         function submit(action, planFailure) {
           if(busy)return;
           var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery,excluded=[];
-          try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(action==="match"?entered[k]||"":sources[k].value);});
+          try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(sources[k].value);});
             recovery=[].concat.apply([],groups(action==="match"?enteredRecovery:recoveryInput.value));
             payload.append("recovery",JSON.stringify(recovery));
             if(action==="manual" || action==="match"){
@@ -495,13 +483,10 @@
             if(result.mapping && typeof result.mapping==="object") {
               if((action==="suggest" || action==="match_plan") && result.template){
                 excludedInput.value="";
-                clearedSources={};
-                manualSources.clear();
                 Object.keys(result.template).filter(k=>k==="sprint" || /^main(?:[4-9]|10)$/.test(k)).forEach(addBlock);
                 keys.forEach(function(k){
                   texts[k].value=result.template[k]||"";
                   sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");
-                  entered[k]=sources[k].value;
                 });
               }
               if(action==="match"){
