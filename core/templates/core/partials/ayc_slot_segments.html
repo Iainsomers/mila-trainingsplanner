@@ -1,4 +1,5 @@
 {% if not simple_diary_view %}{% include "core/partials/whereabout_dots.html" with cell=cell %}{% endif %}
+{% if cell.model_f_plan %}<span hidden data-model-f-plan="{{ cell.model_f_plan }}" data-day="{{ cell.day|date:'Y-m-d' }}" data-slot="{{ cell.slot_index }}"></span>{% endif %}
 {% with watch_source=cell.slot.watch_display_source|default:cell.slot.source %}
 {% if cell.pending_watch and not simple_diary_view or cell.session_km or cell.session_zones or cell.session_alt_zones or watch_source == "watch_a" or watch_source == "watch_b" or watch_source == "watch_c" or watch_source == "watch_d" or watch_source == "watch_e" or watch_source == "watch_f" %}
   <div class="session-summary-label">

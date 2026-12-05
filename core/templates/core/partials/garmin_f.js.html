@@ -1,6 +1,8 @@
   function showGarminF() {
     var date = activeDate, athlete = activeAthlete, sequence = ++watchPreviewSequence;
     var evaluationSlot = activeEvaluationSlot;
+    var plannedTemplate = document.querySelector?.('[data-model-f-plan][data-day="' + date +
+      '"][data-slot="' + evaluationSlot + '"]')?.dataset.modelFPlan;
     var host = document.getElementById("suggestInputPlaceholderBody");
     document.getElementById("suggestInputPlaceholderText").textContent = "Model F";
     var popup = document.getElementById("suggestInputPlaceholder");
@@ -361,16 +363,18 @@
             payload.append("recovery",JSON.stringify(recovery));
           } catch(e) {status.textContent=e.message;return;}
           invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;
-          payload.append("template",JSON.stringify(template));payload.append("mapping",JSON.stringify(mapping));
+          payload.append("template",action==="match_plan"?plannedTemplate:JSON.stringify(template));
+          payload.append("mapping",JSON.stringify(mapping));
           payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
-          status.textContent=action==="suggest"?"Getting a suggestion from Model E...":"Matching recorded laps...";
+          status.textContent=action==="suggest"?"Getting a suggestion from Model E...":
+            action==="match_plan"?"Matching the planned training...":"Matching recorded laps...";
           return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
           .then(function(r){return r.json();}).then(function(result){
             if(sequence!==watchPreviewSequence || version!==generation || date!==activeDate || athlete!==activeAthlete || !box.isConnected || popup.style.display==="none")return;
             status.textContent=result.message;
             // Partial AI output helps the user locate missing segments, but is never saveable.
             if(result.mapping && typeof result.mapping==="object") {
-              if(action==="suggest" && result.template){
+              if((action==="suggest" || action==="match_plan") && result.template){
                 keys.forEach(function(k){
                   texts[k].value=result.template[k]||"";
                   sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");
@@ -389,7 +393,8 @@
               validated=result;
               buttons.forEach(function(b,index){b.disabled=index>=2 && !result.fields.main;});
             }
-          }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";})
+            return result.ok;
+          }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";return false;})
           .finally(function(){busy=false;match.disabled=!session.f_ai_allowed;manual.disabled=false;});
         }
         var match=element("button",controls,"Match laps with AI");match.type="button";match.className="btn btn-sm btn-outline-primary";match.disabled=!session.f_ai_allowed;match.onclick=function(){submit("match");};
@@ -415,8 +420,13 @@
             if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
         });
-        if(part.f_auto_suggest) queueSuggestion(box,function(){
-          if(!generation) return submit("suggest");
+        if(plannedTemplate || part.f_auto_suggest) queueSuggestion(box,async function(){
+          if(generation) return;
+          if(plannedTemplate){
+            var matched=await submit("match_plan");
+            if(matched || generation!==1 || !current(box)) return;
+          }
+          if(part.f_auto_suggest) return submit("suggest");
         });
       });});
     }

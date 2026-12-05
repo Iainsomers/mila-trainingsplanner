@@ -22,6 +22,22 @@ def record_match_sources(loads, session):
         load["f_recording_starts"] = starts
 
 
+def checked_planned_match(part, raw_template):
+    if (part.get("training_fields") or {}).get("alt"):
+        raise ValueError
+    template = template_fields(json.loads(raw_template))
+    if not any(template[key] for key in ("main1", "main2", "main3")):
+        raise ValueError
+    facts = lap_facts({"watch_loads": part.get("watch_loads")})
+    expected = {key: segment_targets(key, text) for key, text in template.items()}
+    mapping = match_planned_laps(facts, expected)
+    fields, loads = checked_mapping(part, template, mapping, [])
+    recovery = [i for i, load in enumerate(loads, 1) if not load.get("work_rep")]
+    if any(loads[i-1]["seconds"] > 180 for i in recovery):
+        raise ValueError
+    return template, mapping, recovery, fields, loads
+
+
 def alternative_response(request, athlete, fields, loads, session):
     record_match_sources(loads, session)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
@@ -128,18 +144,7 @@ def garmin_type_f_ayc_view(request):
             sessions = [s for s in data.get("results", []) if recording_daypart(s.get("start")) == slot]
             if slot not in (1, 2) or len(sessions) != 1 or len(sessions[0]["parts"]) != 1:
                 raise ValueError
-            part = sessions[0]["parts"][0]
-            if (part.get("training_fields") or {}).get("alt"):
-                raise ValueError
-            template = template_fields(json.loads(request.POST.get("template", "{}")))
-            if not any(template[key] for key in ("main1", "main2", "main3")):
-                raise ValueError
-            facts = lap_facts({"watch_loads": part.get("watch_loads")})
-            expected = {key: segment_targets(key, text) for key, text in template.items()}
-            mapping = match_planned_laps(facts, expected)
-            fields, loads = checked_mapping(part, template, mapping, [])
-            if any(not load.get("work_rep") and load["seconds"] > 180 for load in loads):
-                raise ValueError
+            _, _, _, fields, loads = checked_planned_match(sessions[0]["parts"][0], request.POST.get("template", "{}"))
         except (ValueError, KeyError, TypeError):
             return JsonResponse({"ok": False})
         for load in loads:
@@ -157,6 +162,17 @@ def garmin_type_f_ayc_view(request):
     except (ValueError, KeyError, IndexError, StopIteration):
         return JsonResponse({"ok": False, "message": "The selected recording or part could not be found. Reopen the recording."}, status=400)
     is_alternative = bool((part.get("training_fields") or {}).get("alt"))
+    if action == "match_plan":
+        try:
+            template, mapping, recovery, fields, loads = checked_planned_match(part, request.POST.get("template", "{}"))
+        except (ValueError, KeyError, TypeError):
+            return JsonResponse({"ok": False, "message": "The planned training did not match the recorded laps."})
+        record_match_sources(loads, session)
+        token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
+                               preview_digest(fields, loads)], salt="garmin-f-save")
+        return JsonResponse({"ok": True, "message": "Planned training matched. Review the laps before saving.",
+                             "template": template, "mapping": mapping, "recovery": recovery,
+                             "fields": fields, "watch_loads": loads, "validation": token})
     if action == "suggest" or (action == "retry_alternative" and is_alternative):
         permitted = session_ai_allowed(athlete, session)
         if not permitted:

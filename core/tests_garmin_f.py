@@ -204,6 +204,14 @@ class GarminFEndpointTests(TestCase):
         self.assertContains(self.client.get(diary), 'data-pending-watch data-date="2026-11-14" data-slot="1"')
         payload = {"action": "auto_match", "slot": "1", "template": json.dumps(self.template)}
         self.assertEqual(self.client.post(self.url, payload).status_code, 403)
+        with patch("core.views.garmin_f.ask_model") as model:
+            preview = self.client.post(self.url, {**payload, "action": "match_plan",
+                "start": self.client.get(self.url).json()["results"][0]["start"]}).json()
+        model.assert_not_called()
+        self.assertTrue(preview["ok"], preview)
+        self.assertNotIn("f_auto_slot", preview["watch_loads"][0])
+        planned.refresh_from_db()
+        self.assertEqual(planned.source, "planned")
         self.athlete.garmin_model_f_auto_match = True
         self.athlete.save(update_fields=["garmin_model_f_auto_match"])
         self.assertFalse(self.client.post(self.url, {**payload, "slot": "2"}).json()["ok"])

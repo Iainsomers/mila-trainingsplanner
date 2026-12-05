@@ -255,7 +255,7 @@ Model F zoekt lokaal naar groepen opeenvolgende bronrondes waarvan de som bij he
 
 Een gevonden blok kan de zoekruimte van eerdere blokken verkleinen. Model F probeert open blokken daarom opnieuw na elke zoekronde die nieuwe koppelingen oplevert. Voor het laatste open blok met doelen in Z3 of hoger kunnen gemeten rondes die een segment vereisen afstandsambiguïteit oplossen als ze één-op-één op de doelen passen.
 
-Bij openen vraagt Model F met bestaande AI-toestemming automatisch het eerste gecontroleerde Model E-voorstel op. De Model E-analyse en conversatiecache worden hergebruikt. Model F koppelt de oorspronkelijke rondegroepen aan zijn eigen velden en voert zijn eigen validatie uit voordat Use AM/PM beschikbaar wordt. Geen migratie nodig.
+Bij openen probeert Model F voor hardlopen eerst action match_plan met de geplande WU, Main-blokken en CD. Deze actie deelt de lokale validatie met auto_match en geeft uitsluitend een ondertekende preview terug. Bij geen match gebruikt Model F met bestaande AI-toestemming het gecontroleerde Model E-voorstel en de conversatiecache. Geen migratie nodig.
 
 Model F haalt ook gecontroleerde Model E-voorstellen voor Alternative op. De ondertekende F-opslag gebruikt dezelfde gemeten alt_laps per segment als Model E. Geen migratie nodig.
 

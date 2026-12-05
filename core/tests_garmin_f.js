@@ -242,6 +242,23 @@ async function main(){
       .map(n=>n.textContent.split(' · ').at(-1));
     assert.deepEqual(sessions,expected);
   }
+  alternative=false;twoRuns=false;autoSuggest=true;
+  context.activeEvaluationSlot='1';
+  const plan={wu:'',main1:'1000m Z2',main2:'',main3:'',cd:''};
+  context.document.querySelector=()=>({dataset:{modelFPlan:JSON.stringify(plan)}});
+  delete nodes.suggestInputPlaceholderBody;
+  context.showGarminF();await tick();
+  assert.equal(calls.at(-1).body.data.action,'match_plan');
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.template),plan);
+  finish({ok:false,message:'Plan mismatch'});await tick();
+  assert.equal(calls.at(-1).body.data.action,'suggest');
+  finish({ok:false,message:'No suggestion'});await tick();
+  delete nodes.suggestInputPlaceholderBody;
+  context.showGarminF();await tick();
+  const postCount=calls.length;
+  finish({ok:true,template:plan,mapping:{main1:[[1]]},recovery:[],fields:{main:plan.main1},watch_loads:[]});await tick();
+  assert.equal(all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='textarea')[1].value,plan.main1);
+  assert.equal(calls.length,postCount,'A successful plan match skips the Model E request');
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

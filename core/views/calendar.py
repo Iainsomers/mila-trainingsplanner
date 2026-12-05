@@ -307,6 +307,26 @@ def _slot_modal_prefill_texts(slot):
     return fields
 
 
+def _model_f_plan_template(slot):
+    if not slot:
+        return ""
+    if isinstance(slot.watch_plan_snapshot, dict):
+        from types import SimpleNamespace
+        slot = _VirtualSlot([SimpleNamespace(**segment) for segment in slot.watch_plan_snapshot.get("segments", [])])
+    elif slot.source != "planned":
+        return ""
+    fields = _slot_modal_prefill_texts(slot)
+    if not fields["core_text"] or fields["alt_text"] or fields["sprint_text"] or _slot_has_race(slot):
+        return ""
+    main = fields["core_text"].split(" // ")
+    if len(main) > 3:
+        return ""
+    return json.dumps({
+        "wu": fields["wu_text"], "cd": fields["cd_text"],
+        **{f"main{i + 1}": main[i] if i < len(main) else "" for i in range(3)},
+    })
+
+
 def _slot_has_race(slot) -> bool:
     if not slot:
         return False
@@ -4473,6 +4493,7 @@ def athlete_year_calendar_view(request):
                 "check": check1,
                 "slot_index": 1,
                 "pending_watch": pending_watch(day, 1, slot1),
+                "model_f_plan": _model_f_plan_template(slot1) if selected_athlete and selected_athlete.garmin_model_f_enabled else "",
                 "plan_id": slot1.plan_id if slot1 and getattr(slot1, "plan_id", None) else (plan1.id if plan1 else ""),
                 "modal_prefill": _slot_modal_prefill_texts(slot1),
                 "watch_main_reps_json": json.dumps(getattr(slot1, "watch_main_reps", []) or [], separators=(",", ":")),
@@ -4490,6 +4511,7 @@ def athlete_year_calendar_view(request):
                 "check": check2,
                 "slot_index": 2,
                 "pending_watch": pending_watch(day, 2, slot2),
+                "model_f_plan": _model_f_plan_template(slot2) if selected_athlete and selected_athlete.garmin_model_f_enabled else "",
                 "plan_id": slot2.plan_id if slot2 and getattr(slot2, "plan_id", None) else (plan2.id if plan2 else ""),
                 "modal_prefill": _slot_modal_prefill_texts(slot2),
                 "watch_main_reps_json": json.dumps(getattr(slot2, "watch_main_reps", []) or [], separators=(",", ":")),
