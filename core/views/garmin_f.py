@@ -88,6 +88,7 @@ def mark_overwritten_zones(user, athlete, session, part, loads, zone_basis):
         if before["segment"] == after["segment"] == "CORE" and before["work_rep"] and after["work_rep"]:
             if before["zone"] != after["zone"]:
                 after["f_zone_overwritten"] = True
+                after["f_comparison_zone"] = before["zone"]
 
 
 @login_required

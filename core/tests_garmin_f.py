@@ -390,6 +390,8 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         slot = TrainingSlot.objects.get(athlete=self.athlete, slot_index=1)
         self.assertEqual([rep["overwritten_zones"] for rep in slot.watch_main_reps], [["4"], ["4"], []])
+        self.assertEqual(slot.watch_main_reps[0]["counted_zones"], ["4"])
+        self.assertEqual(slot.watch_main_reps[0]["comparison_zones"], {"4": [data["watch_loads"][1]["zone"]]})
         self.athlete.garmin_ai_consent_at = None
         self.athlete.save(update_fields=["garmin_ai_consent_at"])
         self.assertEqual(self.assign("suggest").status_code, 403)

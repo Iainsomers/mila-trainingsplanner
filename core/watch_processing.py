@@ -413,6 +413,13 @@ def processed_main_reps(slot):
                     distance = block[0].get("ai_nominal_m") or round(meters)
                     if meters <= 0 or seconds <= 0:
                         continue
+                    comparison_zones = {}
+                    for load in block:
+                        if load.get("f_zone_overwritten"):
+                            counted = str(load.get("zone"))
+                            other = str(load.get("f_comparison_zone") or load.get("pace_zone") or "").removeprefix("Z")
+                            if other in set("1234567") and other != counted:
+                                comparison_zones.setdefault(counted, set()).add(other)
                     output.append({
                         "rep": len(output) + 1,
                         "distance_m": distance,
@@ -426,6 +433,7 @@ def processed_main_reps(slot):
                         "counted_zones": sorted({str(load.get("zone")) for load in block} & set("1234567")),
                         "overwritten_zones": sorted({str(load.get("zone")) for load in block
                                                      if load.get("f_zone_overwritten")} & set("1234567")),
+                        "comparison_zones": {zone: sorted(values) for zone, values in comparison_zones.items()},
                     })
                 return output
 

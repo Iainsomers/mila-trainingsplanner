@@ -551,7 +551,7 @@ Model F toont voor Alternative vijf bewerkbare vakken met bronrondes: WU, Main 1
 
 Bij hardlopen vraagt Model F om Yes of No als een gecontroleerde zone afwijkt van het Model E-voorstel. Bij handmatig ingevulde Alternative-blokken tellen de gekozen zones rechtstreeks en worden tijden en rondes lokaal gecontroleerd. Als de gemeten HR-zone afwijkt, toont het klokje de gemeten zone in rood. De getelde zone staat in de tooltip.
 
-In de klokpopup staat een meegetelde Main-zone rood als die bij opslaan afweek van dezelfde ronde in het gecontroleerde Model E-voorstel. Die markering zit in de gevalideerde rondedata en wordt bij oudere trainingen niet achteraf ingevuld.
+In de klokpopup staat bij een afwijkende Main-zone de zone uit het gecontroleerde Model E-voorstel in rood. De getelde zone staat in de tooltip. Voor eerder gemarkeerde rondes zonder opgeslagen voorstelzone gebruikt de popup de beschikbare tempozone als die afwijkt.
 
 Model F nummert de sessies. Selecteer bovenaan twee of meer sessies en kies Combine voor één nieuwe preview. Back to sessions opent de oorspronkelijke opnames opnieuw.
 Vanuit de AM-evaluatie toont Model F alleen opnames die vóór 12:00 beginnen. Vanuit PM toont Model F alleen opnames die na 12:00 beginnen. De tijd in de opname bepaalt het dagdeel.

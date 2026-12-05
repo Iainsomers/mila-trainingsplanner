@@ -4318,7 +4318,7 @@
       const headers = [hasSplits ? "Lap" : "Rep", "Distance", "Time", "min/km", "Avg HR",
                        useEndHr ? "HR last 10%" : "Last 15s HR"];
       const showCountedZones = reps.some(rep => rep.counted_zones?.length);
-      if (showCountedZones) headers.push("Counted zone");
+      if (showCountedZones) headers.push("Zone");
       const columns = [["lactate", "Lac"], ["rpe", "RPE"]].filter(([field]) =>
         reps.some(rep => rep.measurements?.[field]));
       headers.push(...columns.map(([, label]) => label));
@@ -4351,7 +4351,10 @@
               if (index) td.append(" / ");
               var badge = document.createElement("span"); badge.textContent = "Z" + zone;
               if (rep.overwritten_zones.includes(zone)) {
-                badge.className = "text-danger fw-bold"; badge.title = "Manually overwritten zone";
+                const compared = rep.comparison_zones?.[zone];
+                badge.className = "text-danger fw-bold";
+                if (compared?.length) badge.textContent = compared.map(value => "Z" + value).join(" / ");
+                badge.title = "Counted as Z" + zone;
               }
               td.appendChild(badge);
             });
