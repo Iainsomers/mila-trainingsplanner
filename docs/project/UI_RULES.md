@@ -567,5 +567,5 @@ Model F toont de opnamedatum als DD-MM-JJJJ met uren en minuten uit de opname. D
 
 De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar ook begon. Tekst selecteren vanuit een invoerveld houdt de pop-up open.
 - In de trainingsweergave worden duren boven 20 minuten bij Alternative en Strength afgerond op de dichtstbijzijnde hele minuut. De oorspronkelijke tekst en gemeten tijden blijven beschikbaar.
-- In Coach Settings staat het vinkje On/off naast Riegel formula. Save settings bewaart de stand, de testafstand en per zone de factor, cutoff en 1000 m-tijd. De schakelaar heeft voorlopig geen effect op de berekeningen. Het afstandsveld staat boven de tabel, zodat de kolomtitels op één rij staan.
+- Coach Settings slaat wijzigingen automatisch per veld op. Vinkjes en keuzelijsten slaan direct op. Invoervelden slaan op zodra je het veld verlaat of op Enter drukt. De Riegel-schakelaar heeft voorlopig geen effect op de berekeningen.
 - De Riegel-tabel toont twee Result-kolommen, met op de tweede kopregel 400 m en de gekozen afstand. Resultaten staan in seconden met één decimaal en de 1000 m-invoer gebruikt m:ss.

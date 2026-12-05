@@ -2,10 +2,37 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import CoachSettings
+from core.models import CoachAccess, CoachEvaluationSharing, CoachSettings
 
 
 class RiegelSettingsTests(TestCase):
+    def test_autosave_updates_only_the_submitted_field(self):
+        users = get_user_model().objects
+        coach = users.create_user(username="autosave-coach", is_staff=True)
+        colleague = users.create_user(username="autosave-colleague", is_staff=True)
+        CoachAccess.objects.create(owner=coach, grantee=colleague)
+        self.client.force_login(coach)
+        url = reverse("settings")
+        self.assertNotContains(self.client.get(url), "Save settings")
+
+        def save(field, value):
+            return self.client.post(url, {"action": "autosave", "field": field, "value": value})
+
+        self.assertEqual(save("riegel_factor_2", "1,06").status_code, 204)
+        self.assertEqual(save("riegel_reference_2", "4:00").status_code, 204)
+        self.assertEqual(save("riegel_cutoff_2", "").status_code, 400)
+        self.assertEqual(save("see_session_km", "off").status_code, 204)
+        self.assertEqual(save(f"evaluation-share-{colleague.pk}-week", "on").status_code, 204)
+        self.assertEqual(save(f"evaluation-share-{colleague.pk}-training", "on").status_code, 204)
+        self.assertEqual(save(f"evaluation-share-{colleague.pk}-week", "off").status_code, 204)
+        settings = CoachSettings.objects.get(user=coach)
+        self.assertEqual(settings.riegel_zones["2"], {"factor": "1.06", "cutoff": 1000, "reference": "4:00"})
+        self.assertTrue(settings.evaluations_enabled)
+        self.assertFalse(settings.see_session_km)
+        share = CoachEvaluationSharing.objects.get(owner=coach, grantee=colleague)
+        self.assertTrue(share.training)
+        self.assertFalse(share.week)
+
     def test_coach_can_save_four_zone_settings(self):
         coach = get_user_model().objects.create_user(username="riegel-coach", is_staff=True)
         self.client.force_login(coach)

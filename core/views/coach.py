@@ -10777,7 +10777,12 @@ def settings_view(request):
         CoachSettings.objects.update_or_create(
             user=request.user, defaults={"individual_plans_day_cards": layout == "day_cards"},
         )
+        if request.POST.get("autosave") == "1":
+            return HttpResponse(status=204)
         return redirect("settings")
+
+    if request.method == "POST" and request.POST.get("action") == "autosave":
+        return _autosave_coach_setting(request)
 
     # Settings follow the currently selected coach view, just like planning data.
     # This matters for an admin who is working in another coach's account.
@@ -10905,6 +10910,66 @@ def settings_view(request):
         "riegel_distance_m": coach_settings.riegel_distance_m,
         "can_edit_settings": can_edit_settings,
     })
+
+
+def _autosave_coach_setting(request):
+    field = request.POST.get("field", "")
+    value = request.POST.get("value", "").strip()
+    toggles = {
+        "detailed_camps_enabled", "focus_points_enabled", "live_sharing_training_schedules",
+        "see_session_km", "evaluations_enabled", "under_dev_enabled",
+        "training_evaluation_pain_enabled", "evaluation_sharing_enabled",
+        "riegel_enabled",
+    }
+    if request.user.pk != _active_coach_user(request).pk:
+        return HttpResponse("Only the coach can change these settings.", status=403)
+
+    if field in toggles and value in {"on", "off"}:
+        update = {field: value == "on"}
+    elif field == "pause_mode" and value in dict(CoachSettings.PAUSE_MODE_CHOICES):
+        update = {field: value}
+    elif field == "riegel_distance_m" and (not value or re.fullmatch(r"[0-9]{1,9}", value) and int(value) > 0):
+        update = {field: int(value) if value else None}
+    else:
+        update = None
+    if update is not None:
+        CoachSettings.objects.update_or_create(user=request.user, defaults=update)
+        return HttpResponse(status=204)
+
+    zone_field = re.fullmatch(r"riegel_(factor|cutoff|reference)_([2-5])", field)
+    sharing_field = re.fullmatch(r"evaluation-share-([0-9]{1,18})-(training|week|vitals)", field)
+    if zone_field:
+        key, zone = zone_field.groups()
+        if key == "factor":
+            value = value.replace(",", ".")
+            if not re.fullmatch(r"[0-9]{1,2}(?:\.[0-9]{1,2})?", value) or float(value) <= 0:
+                return HttpResponse("Enter a positive factor with up to two decimals.", status=400)
+            value = f"{float(value):.2f}"
+        elif key == "cutoff":
+            if not re.fullmatch(r"[0-9]{1,9}", value) or int(value) <= 0:
+                return HttpResponse("Enter a positive cutoff in whole meters.", status=400)
+            value = int(value)
+        elif value and not re.fullmatch(r"[0-9]{1,6}:[0-5][0-9](?:[.,][0-9]{1,3})?", value):
+            return HttpResponse("Enter the 1000 m time as m:ss.", status=400)
+        with transaction.atomic():
+            settings, _ = CoachSettings.objects.select_for_update().get_or_create(user=request.user)
+            row = settings.riegel_zones.setdefault(zone, {"factor": "1.00", "cutoff": 1000})
+            row[key] = value
+            settings.save(update_fields=["riegel_zones", "updated_at"])
+    elif sharing_field and value in {"on", "off"}:
+        grantee_id, key = sharing_field.groups()
+        with transaction.atomic():
+            access = CoachAccess.objects.select_for_update().filter(owner=request.user, grantee_id=grantee_id).first()
+            if not access or access.grantee_id == request.user.pk:
+                return HttpResponse("This coach has no sharing access.", status=403)
+            share, _ = CoachEvaluationSharing.objects.update_or_create(
+                owner=request.user, grantee_id=grantee_id, defaults={key: value == "on"},
+            )
+            if not (share.training or share.week or share.vitals):
+                share.delete()
+    else:
+        return HttpResponse("Invalid setting or value.", status=400)
+    return HttpResponse(status=204)
 
 
 @login_required

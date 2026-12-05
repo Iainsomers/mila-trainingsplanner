@@ -10,7 +10,7 @@
 
   </div>
 
-  <form method="post" class="card">
+  <form method="post" class="card" id="coach-settings">
     {% csrf_token %}
     <div class="card-body">
       <h2 class="h5 mb-3">Planning</h2>
@@ -35,7 +35,7 @@
         </select>
       </div>
       <div class="form-check form-switch">
-        <input class="form-check-input" type="checkbox" role="switch" id="individual-plans-mobile-layout" name="individual_plans_mobile_layout" value="day_cards" {% if individual_plans_day_cards %}checked{% endif %} form="mobileLayoutSettings" onchange="this.form.submit()">
+        <input class="form-check-input" type="checkbox" role="switch" id="individual-plans-mobile-layout" name="individual_plans_mobile_layout" value="day_cards" {% if individual_plans_day_cards %}checked{% endif %}>
         <label class="form-check-label" for="individual-plans-mobile-layout">Use daycards in individual plans</label>
       </div>
       <h2 class="h5 mt-4 mb-3">Modules</h2>
@@ -107,14 +107,56 @@
     </div>
     <div class="card-footer bg-white d-flex justify-content-between align-items-center">
       <a href="{% url 'password_change' %}" class="small text-muted">Change password</a>
-      {% if can_edit_settings %}<button type="submit" class="btn btn-primary">Save settings</button>{% endif %}
+      <span id="coach-settings-status" class="small text-muted" role="status"></span>
     </div>
   </form>
-  <form method="post" id="mobileLayoutSettings" action="{% url 'settings' %}">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="save_mobile_layout">
-  </form>
 </div>
+<script>
+  (() => {
+    const form = document.getElementById("coach-settings");
+    const status = document.getElementById("coach-settings-status");
+    const errors = new Map();
+    let queue = Promise.resolve();
+
+    form.addEventListener("submit", event => event.preventDefault());
+    form.addEventListener("keydown", event => {
+      if (event.key === "Enter" && event.target.matches("input[type=text], input[type=number], input:not([type])")) {
+        event.preventDefault();
+        event.target.blur();
+      }
+    });
+    form.addEventListener("change", event => {
+      const field = event.target;
+      if (!field.name || field.disabled || !field.matches("input, select")) return;
+      if (!field.reportValidity()) return;
+      const data = new FormData();
+      data.set("csrfmiddlewaretoken", form.elements.csrfmiddlewaretoken.value);
+      if (field.name === "individual_plans_mobile_layout") {
+        data.set("action", "save_mobile_layout");
+        data.set("autosave", "1");
+        data.set(field.name, field.checked ? "day_cards" : "week_grid");
+      } else {
+        data.set("action", "autosave");
+        data.set("field", field.name);
+        data.set("value", field.type === "checkbox" ? (field.checked ? "on" : "off") : field.value);
+      }
+      queue = queue.then(async () => {
+        status.textContent = "Saving…";
+        try {
+          const response = await fetch(form.action, {method: "POST", body: data, keepalive: true});
+          if (response.status !== 204) {
+            throw new Error(response.status === 400 ? await response.text() : "This setting could not be saved.");
+          }
+          errors.delete(field.name);
+        } catch (error) {
+          errors.set(field.name, error.message || "This setting could not be saved.");
+        }
+        status.textContent = errors.values().next().value || "Saved";
+        status.classList.toggle("text-danger", errors.size > 0);
+      });
+    });
+  })();
+</script>
 {% if can_edit_settings %}
 <script>
   (() => {
