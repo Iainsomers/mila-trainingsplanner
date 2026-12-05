@@ -15,7 +15,8 @@ class RiegelSettingsTests(TestCase):
             page.context["riegel_rows"],
             [{"zone": zone, "factor": "1.00", "cutoff": 1000} for zone in range(2, 6)],
         )
-        self.assertContains(page, "400 m result")
+        self.assertContains(page, ">Result</th>", count=2)
+        self.assertContains(page, '<td class="text-end pt-0">400 m</td>', html=True)
         data = {"save_riegel": "1"}
         for zone in range(2, 6):
             data.update({f"riegel_factor_{zone}": "1,06", f"riegel_cutoff_{zone}": "800"})

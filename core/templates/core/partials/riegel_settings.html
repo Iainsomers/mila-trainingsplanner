@@ -19,12 +19,16 @@
     <table class="table table-sm align-middle mb-1" style="min-width: 33rem;">
       <thead class="text-nowrap">
         <tr>
-          <th scope="col">Zone</th>
-          <th scope="col">Factor</th>
-          <th scope="col">Cutoff (m)</th>
-          <th scope="col">1000 m time</th>
-          <th scope="col">400 m result</th>
-          <th scope="col">Distance result</th>
+          <th scope="col" rowspan="2" class="align-bottom">Zone</th>
+          <th scope="col" rowspan="2" class="align-bottom">Factor</th>
+          <th scope="col" rowspan="2" class="align-bottom">Cutoff (m)</th>
+          <th scope="col" rowspan="2" class="align-bottom">1000 m time</th>
+          <th scope="col" class="text-end border-bottom-0 pb-0">Result</th>
+          <th scope="col" class="text-end border-bottom-0 pb-0">Result</th>
+        </tr>
+        <tr class="small text-muted">
+          <td class="text-end pt-0">400 m</td>
+          <td id="riegel-result-distance-label" class="text-end pt-0">—</td>
         </tr>
       </thead>
       <tbody>
@@ -38,19 +42,20 @@
           <td><input class="form-control form-control-sm" name="riegel_reference_{{ row.zone }}" data-reference placeholder="m:ss"
                      value="{{ row.reference|default:'' }}" maxlength="13" pattern="[0-9]{1,6}:[0-5][0-9]([.,][0-9]{1,3})?"
                      aria-label="Z{{ row.zone }} 1000 meter time" autocomplete="off"></td>
-          <td><output data-result-400 aria-label="Z{{ row.zone }} 400 meter result"></output></td>
-          <td><output data-result-distance aria-label="Z{{ row.zone }} custom distance result"></output></td>
+          <td class="text-end"><output data-result-400 aria-label="Z{{ row.zone }} 400 meter result in seconds"></output></td>
+          <td class="text-end"><output data-result-distance aria-label="Z{{ row.zone }} custom distance result in seconds"></output></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="form-text mb-0">Use m:ss for the 1000 m time. Beyond the cutoff, the pace at the cutoff stays constant.</p>
+  <p class="form-text mb-0">Enter the 1000 m time as m:ss. Results are in seconds. Beyond the cutoff, the pace at the cutoff stays constant.</p>
 </section>
 <script>
 (() => {
   const section = document.getElementById("riegel-settings");
   const distanceInput = section.querySelector("#riegel-distance");
+  const distanceLabel = section.querySelector("#riegel-result-distance-label");
   const rows = section.querySelectorAll("[data-riegel-zone]");
 
   function referenceSeconds(value) {
@@ -67,10 +72,12 @@
   function formatTime(seconds) {
     const tenths = Math.round(seconds * 10);
     if (!Number.isSafeInteger(tenths)) return "";
-    return Math.floor(tenths / 600) + ":" + ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
+    return (tenths / 10).toFixed(1);
   }
 
   function update() {
+    const distance = distanceInput.valueAsNumber;
+    distanceLabel.textContent = Number.isInteger(distance) && distance > 0 ? distance + " m" : "—";
     for (const row of rows) {
       const factorInput = row.querySelector("[data-factor]");
       const factor = Number(factorInput.value.replace(",", "."));
@@ -82,7 +89,7 @@
         return formatTime(reference * distanceWeight(distance, cutoff, factor) / distanceWeight(1000, cutoff, factor));
       }
       row.querySelector("[data-result-400]").value = result(400);
-      row.querySelector("[data-result-distance]").value = result(distanceInput.valueAsNumber);
+      row.querySelector("[data-result-distance]").value = result(distance);
     }
   }
 
