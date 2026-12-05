@@ -82,7 +82,16 @@ def session_ai_allowed(athlete, session):
 
 
 def mark_overwritten_zones(user, athlete, session, part, loads, zone_basis):
-    """Compare counted zones to the cached E suggestion with the same zone basis."""
+    """Compare counted zones to HR measurements or the cached speed suggestion."""
+    if zone_basis == "hr":
+        for load in loads:
+            if load.get("f_field") == "excluded" or load.get("segment") != "CORE" or not load.get("work_rep"):
+                continue
+            measured = (load.get("hr_zone") or load.get("pace_zone") or "").removeprefix("Z")
+            if measured in set("1234567") and measured != load["zone"]:
+                load["f_zone_overwritten"] = True
+                load["f_comparison_zone"] = measured
+        return
     try:
         identity = conversation_identity(user.pk, athlete.pk, session["start"], lap_facts(part))
         state = GarminEConversation.objects.filter(

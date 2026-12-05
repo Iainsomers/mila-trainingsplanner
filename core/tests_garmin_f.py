@@ -55,6 +55,18 @@ class GarminFMappingTests(SimpleTestCase):
         self.assertEqual(assigned["main2"], [[13]])
         checked_mapping(part, suggested, assigned, [], distance_margin=preview_distance_tolerance)
 
+    def test_hr_comparison_uses_measured_zone_instead_of_speed_suggestion(self):
+        from core.views.garmin_f import mark_overwritten_zones
+
+        loads = [
+            dict(segment="CORE", work_rep=True, zone="3", hr_zone="Z3", pace_zone="Z4"),
+            dict(segment="CORE", work_rep=True, zone="3", hr_zone="Z3", pace_zone="Z4"),
+            dict(segment="CORE", work_rep=True, zone="4", hr_zone="Z3", pace_zone="Z4"),
+            dict(segment="CORE", work_rep=True, zone="3", hr_zone=None, pace_zone="Z4"),
+        ]
+        mark_overwritten_zones(None, None, {}, {}, loads, "hr")
+        self.assertEqual([lap.get("f_comparison_zone") for lap in loads], [None, None, "3", "4"])
+
     def test_removed_high_zone_lap_is_excluded_before_recovery_validation(self):
         template, part, mapping, recovery = example()
         template["main2"] = ""
