@@ -969,6 +969,9 @@ def _clone_slot_for_display(slot):
     watch_loads = clone.watch_loads
     if clone.source == "planned" and isinstance(clone.watch_training_snapshot, dict):
         watch_loads = clone.watch_training_snapshot.get("watch_loads", [])
+    clone.watch_has_no_recording = not (
+        watch_loads or clone.watch_main_reps or watch_alternative_blocks(clone)
+    )
     clone.watch_automatched = any(
         isinstance(load, dict) and load.get("f_auto_slot") for load in (watch_loads or [])
     )
@@ -4060,9 +4063,9 @@ def athlete_year_calendar_view(request):
     def pending_watch(day, daypart, slot):
         recordings = recorded_dayparts.get((day, daypart), set())
         if not str(getattr(slot, "watch_display_source", "")).startswith("watch_"):
-            return bool(recordings)
+            return sorted(recordings)
         matched = getattr(slot, "matched_watch_starts", set())
-        return bool(matched and recordings - matched)
+        return sorted(recordings - matched) if matched else []
 
     whereabouts_owner = selected_athlete.owner if selected_athlete else None
     whereabouts_dots = _whereabout_dots(

@@ -22,6 +22,10 @@ def record_match_sources(loads, session):
         load["f_recording_starts"] = starts
 
 
+def has_recorded_laps(session):
+    return any(part.get("watch_loads") or part.get("alternative_laps") for part in session.get("parts", []))
+
+
 def checked_planned_match(part, raw_template, *, preview=False):
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
@@ -106,7 +110,8 @@ def garmin_type_f_ayc_view(request):
         athlete = _athlete_for_user(request.user)
         if athlete and str(athlete.pk) != athlete_id:
             athlete = None
-    if not athlete or not athlete.garmin_model_f_enabled:
+    availability_only = request.method == "GET" and request.GET.get("availability") == "1"
+    if not athlete or (not availability_only and not athlete.garmin_model_f_enabled):
         return JsonResponse({"ok": False, "message": "Model F is unavailable for this athlete."}, status=403)
     measured = copy(request)
     measured.method = "GET"
@@ -119,6 +124,11 @@ def garmin_type_f_ayc_view(request):
     if response.status_code != 200:
         return response
     data = json.loads(response.content)
+    if availability_only:
+        return JsonResponse({"ok": data["ok"], "starts": [
+            session["start"] for session in data.get("results", [])
+            if session.get("start") and recording_daypart(session["start"]) is not None and has_recorded_laps(session)
+        ]})
     action = request.POST.get("action")
     combined_session = None
     combine_token = request.POST.get("combine_token")
@@ -150,6 +160,7 @@ def garmin_type_f_ayc_view(request):
                 load["hr_zone"] = f"Z{zone}" if zone else None
     if request.method == "GET" or action == "combine":
         # Never initialize F from C's inferred training text.
+        data["results"] = [session for session in data.get("results", []) if has_recorded_laps(session)]
         for session in data.get("results", []):
             session["f_ai_allowed"] = session_ai_allowed(athlete, session)
             for part in session.get("parts", []):

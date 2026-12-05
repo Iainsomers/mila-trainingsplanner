@@ -321,7 +321,11 @@ class GarminFEndpointTests(TestCase):
             athlete=self.athlete, activity_id="second-am", activity_date="2026-11-14",
             activity_start=datetime(2026, 11, 14, 9, tzinfo=timezone.utc),
         )
-        self.assertContains(self.client.get(diary), 'data-pending-watch data-date="2026-11-14" data-slot="1"')
+        self.assertContains(self.client.get(diary), '<button hidden type="button" class="watch-source-indicator watch-pending"')
+        starts = self.client.get(self.url + "&availability=1").json()["starts"]
+        self.assertEqual(len(starts), 1)
+        self.assertEqual(datetime.fromisoformat(starts[0]), datetime(2026, 11, 14, 10, tzinfo=timezone.utc))
+        self.assertEqual([session["start"] for session in self.client.get(self.url).json()["results"]], starts)
 
     def test_open_never_asks_ai_and_optin_enforced(self):
         with patch("core.views.garmin_f.ask_model") as model:

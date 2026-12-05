@@ -264,6 +264,7 @@
   }
 
   .watch-source-indicator:hover { color: #0d6efd; }
+  .watch-source-indicator[hidden] { display: none; }
   .watch-source-indicator.watch-pending { color: #b42318; }
   .watch-source-indicator.watch-matched { color: #167447; }
   .watch-source-indicator.watch-automatic { color: #7639a4; }
@@ -3698,7 +3699,31 @@
   if (polarButtonA) polarButtonA.addEventListener("click", function() { showWatchModel("A"); });
   if (polarButtonB) polarButtonB.addEventListener("click", function() { showWatchModel("B"); });
   {% include "core/partials/garmin_f.js.html" %}
+  var pendingWatchDays = new Map();
+  async function checkPendingRecording(button) {
+    var day = button.dataset.date;
+    if (!pendingWatchDays.has(day)) {
+      pendingWatchDays.set(day, fetch("/integrations/garmin/type-f-ayc/?availability=1&athlete=" +
+        encodeURIComponent(activeAthlete) + "&date=" + encodeURIComponent(day), {credentials:"same-origin"})
+        .then(response => response.ok ? response.json() : null)
+        .then(data => data?.ok ? data.starts : [])
+        .catch(() => []));
+    }
+    var starts = await pendingWatchDays.get(day);
+    var available = button.dataset.recordedStarts.split("|").some(start => starts.includes(start));
+    button.hidden = !available;
+    return available;
+  }
+  var pendingObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (!entry.isIntersecting) return;
+      pendingObserver.unobserve(entry.target);
+      entry.target.querySelectorAll("[data-pending-watch]").forEach(checkPendingRecording);
+    });
+  }) : null;
   document.querySelectorAll("[data-pending-watch]").forEach(function(button) {
+    if (pendingObserver) pendingObserver.observe(button.parentElement);
+    else checkPendingRecording(button);
     button.addEventListener("click", function(event) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -3721,6 +3746,7 @@
     var saved = false;
     for (var {button, box} of pending.values()) {
       if (watchPreviewSequence || document.getElementById("commentModal").style.display === "flex") break;
+      if (!await checkPendingRecording(button)) continue;
       var day = button.dataset.date, daypart = button.dataset.slot;
       var mains = box.dataset.prefillCore.split(" // ");
       if (mains.length > 3) continue;

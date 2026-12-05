@@ -559,6 +559,7 @@ Vanuit de AM-evaluatie toont Model F alleen opnames die vóór 12:00 beginnen. V
 
 Een rood Diary-klokje meldt een openstaande opname en opent Model F wanneer dat model beschikbaar is. Het klokje bij opgeslagen rondes is groen als de opname handmatig is verwerkt en paars bij een automatische koppeling. In Athlete Info kunnen coach en atleet automatische koppeling aanzetten. Die staat standaard uit en vereist Model F. Bij openen van de Diary controleert Model F geplande hardloopsessies met één opname in het dagdeel op een volledige, eenduidige koppeling.
 Het rode klokje staat op dezelfde regel als het sessietotaal. Bij een leeg dagdeel blijft het klokje rechts uitgelijnd.
+Het rode klokje verschijnt pas nadat de horlogelezer voor dat dagdeel een opname heeft bevestigd die in Model F kan worden geopend. Opgeslagen trainingen zonder meetgegevens hebben geen klokje.
 
 Bij het wijzigen van een hardloopblok in Model F vervallen alleen de automatisch ingevulde bronrondes van dat blok. Handmatig ingevulde rondes blijven staan. Dit geldt ook bij gecombineerde opnames.
 Als de gebruiker een hardloopblok leegmaakt, gaan de bijbehorende bronrondes naar Excluded laps en controleert Model F de overige koppelingen automatisch. Uitgesloten rondes blijven zichtbaar in de preview en worden niet opgeslagen als belasting of herstel. Check assigned laps gebruikt voor handmatig gecontroleerde koppelingen dezelfde afstandsmarge als de planpreview.
