@@ -282,22 +282,40 @@ def first_complete_match(facts, reps, recovery):
 def find_laps(facts, expected, entered, recovery):
     """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)
-    for key in ("main1", "main2", "main3", "wu", "cd"):
-        index = FIELDS.index(key)
-        reps = expected[key]
-        if mapping.get(key) or not reps:
-            continue
-        earlier = [lap for field in FIELDS[:index] for group in mapping.get(field, []) for lap in group]
-        later = [lap for field in FIELDS[index+1:] for group in mapping.get(field, []) for lap in group]
-        start = max(earlier, default=0)
-        end = min(later, default=len(facts)+1)
-        candidates = [fact for fact in facts if start < fact["lap"] < end]
-        forward = first_complete_match(candidates, reps, recovery)
-        if forward:
+    while True:
+        filled = 0
+        for key in ("main1", "main2", "main3", "wu", "cd"):
+            index = FIELDS.index(key)
+            reps = expected[key]
+            if mapping.get(key) or not reps:
+                continue
+            earlier = [lap for field in FIELDS[:index] for group in mapping.get(field, []) for lap in group]
+            later = [lap for field in FIELDS[index+1:] for group in mapping.get(field, []) for lap in group]
+            start = max(earlier, default=0)
+            end = min(later, default=len(facts)+1)
+            candidates = [fact for fact in facts if start < fact["lap"] < end]
+            forward = first_complete_match(candidates, reps, recovery)
+            if not forward:
+                continue
             backward = first_complete_match(candidates[::-1], reps[::-1], recovery)
             if backward and forward == [group[::-1] for group in reversed(backward)]:
                 mapping[key] = forward
-    return mapping
+                filled += 1
+                continue
+            # A matching slow lap can imitate a work rep by distance alone.
+            # These faster laps must be assigned because they cannot be recovery.
+            work = [lap for lap in candidates if lap.get("requires_segment") and lap["lap"] not in recovery]
+            if (
+                len(work) == len(reps)
+                and all(not expected[field] or mapping.get(field) for field in FIELDS[index+1:])
+                and all(zone in {"3", "4", "5", "6"}
+                        and matches_target(lap["distance_m"], lap["duration_s"], m, s)
+                        for lap, (m, s, zone) in zip(work, reps))
+            ):
+                mapping[key] = [[lap["lap"]] for lap in work]
+                filled += 1
+        if not filled:
+            return mapping
 
 
 def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed"):

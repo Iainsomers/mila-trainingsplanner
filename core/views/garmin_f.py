@@ -191,6 +191,10 @@ def garmin_type_f_ayc_view(request):
             return JsonResponse({"ok": False, "message": "The recording contains incomplete lap measurements."}, status=400)
         if not facts:
             return JsonResponse({"ok": False, "message": "No usable running laps are available."}, status=400)
+        for fact, load in zip(facts, part["watch_loads"]):
+            fact["requires_segment"] = any(
+                load.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"} for key in ("pace_zone", "hr_zone")
+            )
         expected = {key: segment_targets(key, value) for key, value in template.items()}
         mapping = find_laps(facts, expected, mapping, set(recovery))
         context = {

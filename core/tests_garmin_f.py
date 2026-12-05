@@ -24,6 +24,26 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_matches_sprints_and_mixed_reps_before_fast_200s(self):
+        distances = [24, 78, 31, 81, 31, 845, 314, 560, 913, 310, 560, 916, 306,
+                     561, 916, 306, 565, 900, 299, 562, 108, 205, 114, 202, 249,
+                     198, 247, 199, 243, 202, 238, 205, 245, 203, 240, 201, 238, 199, 22]
+        fast_laps = set(range(24, 39, 2))
+        template = dict(wu="", main1="3*30m z6", main2="5*(300m z5-560m z2)",
+                        main3="8*200m z4", cd="")
+        expected = {key: targets(value) if value else [] for key, value in template.items()}
+        facts = [dict(lap=i, distance_m=distance, duration_s=40, requires_segment=i in fast_laps)
+                 for i, distance in enumerate(distances, 1)]
+        mapping = find_laps(facts, expected, {}, set())
+        self.assertEqual(mapping, dict(main1=[[1], [3], [5]],
+                                       main2=[[i] for i in (7, 8, 10, 11, 13, 14, 16, 17, 19, 20)],
+                                       main3=[[i] for i in sorted(fast_laps)]))
+        part = {"watch_loads": [
+            dict(meters=m, seconds=40, pace_zone="Z4" if i in fast_laps else "Z1")
+            for i, m in enumerate(distances, 1)
+        ]}
+        checked_mapping(part, template, mapping, [])
+
     def test_group_matching_leaves_ambiguous_or_interrupted_groups_open(self):
         expected = dict(wu=[], main1=targets("2000m z2"), main2=[], main3=[], cd=[])
         facts = [dict(lap=i, distance_m=1000, duration_s=240) for i in range(1, 4)]
