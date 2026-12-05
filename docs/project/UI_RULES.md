@@ -567,3 +567,4 @@ Model F toont de opnamedatum als DD-MM-JJJJ met uren en minuten uit de opname. D
 
 De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar ook begon. Tekst selecteren vanuit een invoerveld houdt de pop-up open.
 - In de trainingsweergave worden duren boven 20 minuten bij Alternative en Strength afgerond op de dichtstbijzijnde hele minuut. De oorspronkelijke tekst en gemeten tijden blijven beschikbaar.
+- In Coach Settings staat het vinkje On/off naast Riegel formula. Het vinkje dient voorlopig als visuele schakelaar. Het afstandsveld staat boven de tabel, zodat de kolomtitels op één rij staan.
