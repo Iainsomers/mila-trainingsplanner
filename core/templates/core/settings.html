@@ -60,8 +60,6 @@
         <div class="form-text">Show the Improvements page under Planning.</div>
       </div>
 
-      {% include "core/partials/riegel_settings.html" %}
-
       <h2 class="h5 mt-4 mb-3">Privacy settings</h2>
       <div class="form-check form-switch mt-3">
         <input class="form-check-input" type="checkbox" role="switch" id="evaluation-sharing-enabled" name="evaluation_sharing_enabled" {% if evaluation_sharing_enabled %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
@@ -119,12 +117,6 @@
     let queue = Promise.resolve();
 
     form.addEventListener("submit", event => event.preventDefault());
-    form.addEventListener("keydown", event => {
-      if (event.key === "Enter" && event.target.matches("input[type=text], input[type=number], input:not([type])")) {
-        event.preventDefault();
-        event.target.blur();
-      }
-    });
     form.addEventListener("change", event => {
       const field = event.target;
       if (!field.name || field.disabled || !field.matches("input, select")) return;

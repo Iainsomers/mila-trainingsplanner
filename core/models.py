@@ -68,6 +68,7 @@ class CoachSettings(models.Model):
 
     # Coach Console
     zone_input_unit = models.CharField(max_length=10, default="pace")
+    # Keep stored values from the retired calculator.
     riegel_zones = models.JSONField(default=dict, blank=True)
     riegel_enabled = models.BooleanField(default=False)
     riegel_distance_m = models.PositiveIntegerField(null=True, blank=True)
