@@ -68,6 +68,7 @@ class CoachSettings(models.Model):
 
     # Coach Console
     zone_input_unit = models.CharField(max_length=10, default="pace")
+    riegel_zones = models.JSONField(default=dict, blank=True)
 
     # Optional long-term planning modules.
     evaluations_enabled = models.BooleanField(default=True)

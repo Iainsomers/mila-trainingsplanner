@@ -10795,6 +10795,19 @@ def settings_view(request):
     if request.method == "POST":
         if not can_edit_settings:
             return HttpResponse("Only the coach can change these settings.", status=403)
+        riegel_fields = []
+        if request.POST.get("save_riegel") == "1":
+            riegel_zones = {}
+            for zone in range(2, 6):
+                factor = request.POST.get(f"riegel_factor_{zone}", "").strip().replace(",", ".")
+                cutoff = request.POST.get(f"riegel_cutoff_{zone}", "").strip()
+                if (not re.fullmatch(r"[0-9]{1,2}(?:\.[0-9]{1,2})?", factor)
+                        or float(factor) <= 0 or not re.fullmatch(r"[0-9]{1,9}", cutoff)
+                        or int(cutoff) <= 0):
+                    return HttpResponse(f"Z{zone}: enter a positive factor with up to two decimals and a positive cutoff in whole meters.", status=400)
+                riegel_zones[str(zone)] = {"factor": f"{float(factor):.2f}", "cutoff": int(cutoff)}
+            coach_settings.riegel_zones = riegel_zones
+            riegel_fields.append("riegel_zones")
         coach_settings.detailed_camps_enabled = (request.POST.get("detailed_camps_enabled") == "on")
         coach_settings.focus_points_enabled = (request.POST.get("focus_points_enabled") == "on")
         coach_settings.live_sharing_training_schedules = (request.POST.get("live_sharing_training_schedules") == "on")
@@ -10819,6 +10832,7 @@ def settings_view(request):
             "see_session_km",
             "pause_mode",
             "updated_at",
+            *riegel_fields,
         ])
         for access in shared_coaches:
             values = {
@@ -10869,6 +10883,10 @@ def settings_view(request):
         ).exists(),
         "pause_mode": coach_settings.pause_mode,
         "pause_mode_choices": CoachSettings.PAUSE_MODE_CHOICES,
+        "riegel_rows": [
+            {"zone": zone, **coach_settings.riegel_zones.get(str(zone), {"factor": "1.00", "cutoff": 1000})}
+            for zone in range(2, 6)
+        ],
         "can_edit_settings": can_edit_settings,
     })
 

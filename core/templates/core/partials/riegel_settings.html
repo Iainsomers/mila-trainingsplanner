@@ -1,0 +1,80 @@
+<section id="riegel-settings" aria-labelledby="riegel-title">
+  <h2 id="riegel-title" class="h5 mt-4 mb-2">Riegel formula</h2>
+  {% if can_edit_settings %}<input type="hidden" name="save_riegel" value="1">{% endif %}
+  <div class="table-responsive" tabindex="0" aria-label="Riegel formula settings">
+    <table class="table table-sm align-middle mb-1" style="min-width: 33rem;">
+      <thead>
+        <tr>
+          <th scope="col">Zone</th>
+          <th scope="col">Factor</th>
+          <th scope="col">Cutoff (m)</th>
+          <th scope="col">1000 m time</th>
+          <th scope="col" class="text-nowrap">400 m result</th>
+          <th scope="col">
+            <label for="riegel-distance">Distance (m)</label>
+            <input id="riegel-distance" class="form-control form-control-sm" type="number" min="1" step="1" inputmode="numeric">
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in riegel_rows %}
+        <tr data-riegel-zone>
+          <th scope="row">Z{{ row.zone }}</th>
+          <td><input class="form-control form-control-sm" name="riegel_factor_{{ row.zone }}" data-factor inputmode="decimal"
+                     aria-label="Z{{ row.zone }} factor" value="{{ row.factor }}" pattern="[0-9]{1,2}([.,][0-9]{1,2})?" required {% if not can_edit_settings %}disabled{% endif %}></td>
+          <td><input class="form-control form-control-sm" name="riegel_cutoff_{{ row.zone }}" data-cutoff type="number" min="1" max="999999999"
+                     step="1" inputmode="numeric" aria-label="Z{{ row.zone }} cutoff in meters" value="{{ row.cutoff|stringformat:'d' }}" required {% if not can_edit_settings %}disabled{% endif %}></td>
+          <td><input class="form-control form-control-sm" data-reference placeholder="m:ss"
+                     aria-label="Z{{ row.zone }} 1000 meter time" autocomplete="off"></td>
+          <td><output data-result-400 aria-label="Z{{ row.zone }} 400 meter result"></output></td>
+          <td><output data-result-distance aria-label="Z{{ row.zone }} custom distance result"></output></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="form-text mb-0">Use m:ss for the 1000 m time. Beyond the cutoff, the pace at the cutoff stays constant.</p>
+</section>
+<script>
+(() => {
+  const section = document.getElementById("riegel-settings");
+  const distanceInput = section.querySelector("#riegel-distance");
+  const rows = section.querySelectorAll("[data-riegel-zone]");
+
+  function referenceSeconds(value) {
+    const match = value.trim().match(/^(\d+):([0-5]\d)(?:[.,](\d+))?$/);
+    if (!match) return 0;
+    const seconds = Number(match[1]) * 60 + Number(match[2] + "." + (match[3] || "0"));
+    return Number.isFinite(seconds) ? seconds : 0;
+  }
+
+  function distanceWeight(distance, cutoff, factor) {
+    return Math.pow(Math.min(distance, cutoff) / cutoff, factor) * Math.max(1, distance / cutoff);
+  }
+
+  function formatTime(seconds) {
+    const tenths = Math.round(seconds * 10);
+    if (!Number.isSafeInteger(tenths)) return "";
+    return Math.floor(tenths / 600) + ":" + ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
+  }
+
+  function update() {
+    for (const row of rows) {
+      const factorInput = row.querySelector("[data-factor]");
+      const factor = Number(factorInput.value.replace(",", "."));
+      const cutoff = row.querySelector("[data-cutoff]").valueAsNumber;
+      const reference = referenceSeconds(row.querySelector("[data-reference]").value);
+      function result(distance) {
+        if (!(reference > 0 && factor > 0 && cutoff > 0 && distance > 0)
+            || !factorInput.validity.valid || !Number.isInteger(cutoff) || !Number.isInteger(distance)) return "";
+        return formatTime(reference * distanceWeight(distance, cutoff, factor) / distanceWeight(1000, cutoff, factor));
+      }
+      row.querySelector("[data-result-400]").value = result(400);
+      row.querySelector("[data-result-distance]").value = result(distanceInput.valueAsNumber);
+    }
+  }
+
+  section.addEventListener("input", update);
+  update();
+})();
+</script>
