@@ -87,7 +87,9 @@ def mark_overwritten_zones(user, athlete, session, part, loads, zone_basis):
     except (ValueError, KeyError, TypeError):
         return
     for before, after in zip(baseline, loads):
-        if before["segment"] == after["segment"] == "CORE" and before["work_rep"] and after["work_rep"]:
+        if (after.get("f_field") != "excluded"
+                and before.get("segment") == after.get("segment") == "CORE"
+                and before.get("work_rep") and after.get("work_rep")):
             if before["zone"] != after["zone"]:
                 after["f_zone_overwritten"] = True
                 after["f_comparison_zone"] = before["zone"]

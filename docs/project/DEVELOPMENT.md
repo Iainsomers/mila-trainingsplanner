@@ -263,6 +263,8 @@ Handmatige Alternative-blokken in Model F koppelen lokaal op duur en volgorde. D
 
 De Model F-rondetabel formatteert duur binnen dezelfde JavaScript-scope voor hardloop- en Alternative-rondes. De JavaScript-regressie roept de Alternative-popup aan zonder formatter uit de afzonderlijke klokpopup.
 
+Bij Model F blijven uitgesloten hardlooprondes tijdens de vergelijking met Model E op hun oorspronkelijke index staan. De zonevergelijking slaat die rondes over. Pas vóór het ondertekenen van de opslagpreview worden ze uit de trainingsgegevens gefilterd.
+
 Model F Combine haalt geselecteerde opnames opnieuw op uit de gemeten bron, verlengt de rondetabel in chronologische volgorde en bindt de selectie aan gebruiker, atleet en datum met een ondertekend token. Opslaan loopt via de gewone F-validatie. Hardloopsessies en Alternative-sessies van dezelfde sport zijn combineerbaar. AI vereist toestemming voor alle geselecteerde bronnen. Geen migratie nodig.
 
 Migratie 0178 bewaart lopende Garmin-autorisaties kort in de database zodat Safari na een sessiewissel kan hervatten. De poging blijft gebonden aan dezelfde MiLa-gebruiker en atleet, gebruikt PKCE en wordt bij voltooiing verbruikt. Een nieuwe poging vervangt de vorige voor dezelfde atleet. Neem de migratie mee in de Render-uitrol.

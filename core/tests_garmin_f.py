@@ -457,6 +457,18 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual([rep["overwritten_zones"] for rep in slot.watch_main_reps], [["4"], ["4"], []])
         self.assertEqual(slot.watch_main_reps[0]["counted_zones"], ["4"])
         self.assertEqual(slot.watch_main_reps[0]["comparison_zones"], {"4": [data["watch_loads"][1]["zone"]]})
+        session = self.client.get(self.url).json()["results"][0]
+        preview = self.client.post(self.url, {
+            "action": "manual", "start": session["start"],
+            "template": json.dumps({**self.template, "main2": ""}),
+            "mapping": json.dumps({**self.mapping, "main2": []}),
+            "recovery": json.dumps(self.recovery), "excluded": "[6]",
+        }).json()
+        self.assertTrue(preview["ok"], preview)
+        self.assertEqual(len(preview["watch_loads"]), 6)
+        self.assertEqual([lap["f_comparison_zone"] for lap in preview["watch_loads"]
+                          if lap.get("f_zone_overwritten")],
+                         [data["watch_loads"][i]["zone"] for i in (1, 3)])
         self.athlete.garmin_ai_consent_at = None
         self.athlete.save(update_fields=["garmin_ai_consent_at"])
         self.assertEqual(self.assign("suggest").status_code, 403)
