@@ -561,7 +561,7 @@ Een rood Diary-klokje meldt een openstaande opname en opent Model F wanneer dat 
 Het rode klokje staat op dezelfde regel als het sessietotaal. Bij een leeg dagdeel blijft het klokje rechts uitgelijnd.
 
 Bij het wijzigen van een hardloopblok in Model F vervallen alleen de automatisch ingevulde bronrondes van dat blok. Handmatig ingevulde rondes blijven staan. Dit geldt ook bij gecombineerde opnames.
-Als de gebruiker een hardloopblok leegmaakt, gaan de bijbehorende bronrondes naar Excluded laps. Ze blijven zichtbaar in de preview en worden niet opgeslagen als belasting of herstel. Check assigned laps gebruikt voor handmatig gecontroleerde koppelingen dezelfde afstandsmarge als de planpreview.
+Als de gebruiker een hardloopblok leegmaakt, gaan de bijbehorende bronrondes naar Excluded laps en controleert Model F de overige koppelingen automatisch. Uitgesloten rondes blijven zichtbaar in de preview en worden niet opgeslagen als belasting of herstel. Check assigned laps gebruikt voor handmatig gecontroleerde koppelingen dezelfde afstandsmarge als de planpreview.
 
 In Model F staan Add AM en Add PM naast Use AM en Use PM. Add gebruikt dezelfde toevoegflow als Model E. Een herkende Pilates- of Strength-opname verschijnt als gecontroleerde krachttraining en kan aan bestaande training worden toegevoegd.
 

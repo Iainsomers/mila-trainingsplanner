@@ -41,7 +41,9 @@ async function main(){
   const nodes={}, calls=[], saved=[];
   let finish, autoSuggest=false, alternative=false, twoRuns=false;
   const boundaryStarts=['12:00:00','12:00:01','12:59:59','13:00:00'];
+  const rechecks=[];
   const context={activeDate:'2026-11-14',activeEvaluationSlot:'',activeAthlete:42,watchPreviewSequence:0,
+    window:{setTimeout(fn){rechecks.push(fn);}},
     document:{getElementById(id){return nodes[id] ||= new Element();},createElement(tag){return new Element(tag);}},
     FormData:class {constructor(){this.data={};}append(k,v){this.data[k]=v;}},
     getCookie(){return 'csrf';},
@@ -256,7 +258,8 @@ async function main(){
   delete nodes.suggestInputPlaceholderBody;
   context.showGarminF();await tick();
   const postCount=calls.length;
-  finish({ok:true,template:plan,mapping:{main1:[[1]]},recovery:[],fields:{main:plan.main1},watch_loads:[]});await tick();
+  finish({ok:true,template:{...plan,wu:'1000m'},mapping:{main1:[[1]],wu:[[2]]},
+    recovery:[],fields:{main:plan.main1,wu:'1000m'},watch_loads:[]});await tick();
   assert.equal(all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='textarea')[1].value,plan.main1);
   assert.equal(calls.length,postCount,'A successful plan match skips the Model E request');
   const planInputs=all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='input');
@@ -268,9 +271,12 @@ async function main(){
   planMain.listeners.input();
   assert.equal(planInputs[1].value,'');
   assert.equal(planInputs[6].value,'1');
-  all(nodes.suggestInputPlaceholderBody).find(n=>n.textContent==='Check assigned laps').onclick();
+  assert.equal(rechecks.length,1);
+  rechecks.shift()();
+  assert.equal(calls.at(-1).body.data.action,'manual');
   assert.deepEqual(JSON.parse(calls.at(-1).body.data.excluded),[1]);
-  finish({ok:false,message:'Enter at least one training block'});await tick();
+  finish({ok:true,fields:{wu:'1000m'},watch_loads:[{zone:'1'}],mapping:{wu:[[2]]},recovery:[]});await tick();
+  assert.equal(all(nodes.suggestInputPlaceholderBody).find(n=>n.textContent==='Use AM').disabled,false);
   const planDom=all(nodes.suggestInputPlaceholderBody);
   planDom.find(n=>n.tag==='button' && n.textContent==='AI').onclick();
   assert.equal(calls.at(-1).body.data.action,'suggest');

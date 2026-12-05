@@ -354,6 +354,20 @@
         var keys=["wu","main1","main2","main3","cd"];
         var texts={}, sources={}, entered={}, clearedSources={}, manualSources=new Set(), enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
+        function recheckAfterExclusion() {
+          if(!keys.some(key=>texts[key].value.trim())){
+            status.textContent="All blocks are empty. Keep a block to save this training.";
+            return;
+          }
+          status.textContent="Laps excluded. Checking the remaining assignments...";
+          var version=generation;
+          function recheck(){
+            if(version!==generation || !current(box)) return;
+            if(busy) window.setTimeout(recheck,300);
+            else submit("manual");
+          }
+          window.setTimeout(recheck,300);
+        }
         keys.forEach(function(key,i) {
           var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+segmentColors[i]+";padding:6px;background:"+segmentShades[i];
           var label=element("label",cell,segmentLabels[i]);label.style.display="block";
@@ -363,7 +377,8 @@
           var source=element("input",sourceLabel);source.type="text";source.style.cssText="width:100%;box-sizing:border-box";sources[key]=source;
           input.addEventListener("input",function(){
             var oldSource=source.value.trim() || clearedSources[key];
-            if(!input.value.trim() && oldSource){
+            var removedBlock=!input.value.trim() && oldSource;
+            if(removedBlock){
               try {
                 excludedInput.value=[...new Set(groups(excludedInput.value).flat().concat(groups(oldSource).flat()))].join(",");
               }catch(error){invalidate();status.textContent=error.message;return;}
@@ -378,6 +393,7 @@
             }
             invalidate();
             status.textContent="";
+            if(removedBlock) recheckAfterExclusion();
           });
           source.addEventListener("input",function(){
             manualSources.add(key);
@@ -390,7 +406,7 @@
         var recoveryLabel=element("label",options,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);
         recoveryInput.addEventListener("input",function(){enteredRecovery=recoveryInput.value;invalidate();});
         var excludedLabel=element("label",options,"Excluded laps: ");var excludedInput=element("input",excludedLabel);
-        excludedInput.addEventListener("input",invalidate);
+        excludedInput.addEventListener("input",function(){invalidate();recheckAfterExclusion();});
         var zoneLabel=element("label",options,"Zone determination");
         zoneLabel.className="form-check form-switch d-inline-flex align-items-center gap-2 mb-0";
         var zoneSwitch=element("input",zoneLabel);zoneSwitch.type="checkbox";zoneSwitch.className="form-check-input m-0";
