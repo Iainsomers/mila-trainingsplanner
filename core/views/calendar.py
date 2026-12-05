@@ -316,19 +316,24 @@ def _model_f_plan_template(slot):
     elif slot.source != "planned":
         return ""
     fields = _slot_modal_prefill_texts(slot)
-    if fields["sprint_text"] or _slot_has_race(slot):
+    from core.garmin_f import MAIN_FIELDS
+
+    if _slot_has_race(slot):
         return ""
-    if fields["alt_text"] and not fields["core_text"]:
+    if fields["alt_text"] and not (fields["core_text"] or fields["sprint_text"]):
         return json.dumps({"alt": split_alternative_segments(fields["alt_text"])})
-    if not fields["core_text"] or fields["alt_text"]:
+    if not (fields["core_text"] or fields["sprint_text"]) or fields["alt_text"]:
         return ""
     main = fields["core_text"].split(" // ")
-    if len(main) > 3:
+    if len(main) > len(MAIN_FIELDS):
         return ""
-    return json.dumps({
+    template = {
         "wu": fields["wu_text"], "cd": fields["cd_text"],
-        **{f"main{i + 1}": main[i] if i < len(main) else "" for i in range(3)},
-    })
+        **{key: main[i] if i < len(main) else "" for i, key in enumerate(MAIN_FIELDS[:max(3, len(main))])},
+    }
+    if fields["sprint_text"]:
+        template["sprint"] = fields["sprint_text"]
+    return json.dumps(template)
 
 
 def _slot_has_race(slot) -> bool:

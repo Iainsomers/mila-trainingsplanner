@@ -541,12 +541,14 @@ De klokpopup toont Counted zone bij de gemeten herhalingen van Model E en F. Als
 
 Naast Recovery laps staat Zone determination. De schakelaar begint per geopende Model F-opname op Speed. Wisselen naar HR vereist een nieuwe controle van de koppeling voordat opslaan weer mogelijk is.
 
-Bij openen probeert Model F eerst de geplande hardloop- of Alternative-training van het dagdeel te koppelen. Model F zoekt de Main-blokken in de opname en leidt WU en CD af uit de gemeten rondes aan weerszijden. Een eenduidige match vult de bewerkbare preview in. Anders kan Model E een voorstel doen met de bestaande toestemming. Model F groepeert identieke herhaalde reeksen uit Model E als het voorstel anders meer dan drie Main-blokken zou hebben. Als dat niet past, verschijnt een melding. Handmatige invoer krijgt voorrang op een laat antwoord.
+Bij openen probeert Model F eerst de geplande hardloop- of Alternative-training van het dagdeel te koppelen. Model F zoekt de Main-blokken in de opname en leidt WU en CD af uit de gemeten rondes aan weerszijden. Een eenduidige match vult de bewerkbare preview in. Anders kan Model E een voorstel doen met de bestaande toestemming. Model F groepeert identieke herhaalde reeksen uit Model E als die samen in drie Main-blokken passen. Anders krijgt het voorstel extra Main-vakken, tot maximaal tien. Handmatige invoer krijgt voorrang op een laat antwoord.
 Met Plan en AI kiest de gebruiker welke bron een nieuw voorstel geeft. De gekozen bron wordt bij een geldige preview gemarkeerd.
 Bij een handmatig te controleren planpreview mogen gemeten afstanden tot 5% afwijken wanneer de hoofdblokken nog steeds maar op één manier te koppelen zijn. Als Model F terugvalt op Model E, blijft de reden voor de gemiste planmatch zichtbaar.
 
 De vijf Alternative-vakken verschijnen per opname, ook bij tweede en volgende opnames van dezelfde dag.
 Na Check assigned laps toont Model F de gekoppelde bronrondes in de invoervakken en het segment per ronde in de tabel. Een ronde die over twee blokken loopt toont beide labels.
+
+Bij hardlopen biedt Add block de keuzes Main en Sprint. Een Sprint staat direct na WU en extra Main-blokken verschijnen vóór CD. Elk blok heeft eigen Source laps. Er is plek voor één Sprint en in totaal tien Main-blokken. Op mobiel lopen de vakken om naar volgende rijen.
 
 Model F toont voor Alternative vijf bewerkbare vakken met bronrondes: WU, Main 1, Main 2, Main 3 en CD. Lange voorstellen met losse werk- en herstelrondes worden in een Main-vak gebundeld. Lege velden worden overgeslagen en de gecontroleerde blokken worden samen in het Alternative-veld opgeslagen. Wijzigingen schakelen Use en Add uit totdat Check assigned laps opnieuw een ondertekende preview geeft.
 

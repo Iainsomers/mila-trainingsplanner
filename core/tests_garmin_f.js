@@ -5,6 +5,7 @@ const source = fs.readFileSync('core/templates/core/partials/garmin_f.js.html','
 class Element {
   constructor(tag='div') {this.tag=tag;this.children=[];this.style={};this.listeners={};this.isConnected=true;this.value='';}
   appendChild(child){this.children.push(child);child.parentElement=this;return child;}
+  insertBefore(child,before){this.children=this.children.filter(node=>node!==child);this.children.splice(this.children.indexOf(before),0,child);}
   replaceChildren(...children){this.children=children;}
   showModal(){this.open=true;}
   close(){this.open=false;this.listeners.close?.();}
@@ -283,6 +284,18 @@ async function main(){
   finish({ok:false,message:'No suggestion'});await tick();
   planDom.find(n=>n.tag==='button' && n.textContent==='Plan').onclick();
   assert.equal(calls.at(-1).body.data.action,'match_plan');
+  finish({ok:false,message:'No plan'});await tick();
+  planDom.find(n=>n.tag==='button' && n.textContent==='Main').onclick();
+  planDom.find(n=>n.tag==='button' && n.textContent==='Sprint').onclick();
+  const expanded=all(nodes.suggestInputPlaceholderBody);
+  assert.deepEqual(expanded.filter(n=>n.tag==='textarea').map(n=>n.parentElement.textContent),
+                   ['WU','Sprint','Main 1','Main 2','Main 3','Main 4','CD']);
+  expanded.find(n=>n.textContent==='Sprint' && n.tag==='label').children[0].value='5*80m';
+  expanded.find(n=>n.textContent==='Main 4' && n.tag==='label').children[0].value='800m Z4';
+  expanded.find(n=>n.textContent==='Check assigned laps').onclick();
+  const submitted=JSON.parse(calls.at(-1).body.data.template);
+  assert.equal(submitted.sprint,'5*80m');
+  assert.equal(submitted.main4,'800m Z4');
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

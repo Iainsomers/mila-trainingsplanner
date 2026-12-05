@@ -9,7 +9,10 @@ import math
 from core.parser import parse_segment_text
 
 FIELDS = ("wu", "main1", "main2", "main3", "cd")
-LABELS = dict(zip(FIELDS, ("WU", "Main 1", "Main 2", "Main 3", "CD")))
+MAIN_FIELDS = tuple(f"main{i}" for i in range(1, 11))
+BLOCK_FIELDS = ("wu", "sprint", *MAIN_FIELDS, "cd")
+LABELS = {"wu": "WU", "sprint": "Sprint", "cd": "CD",
+          **{key: f"Main {i}" for i, key in enumerate(MAIN_FIELDS, 1)}}
 
 
 def recording_daypart(start):
@@ -25,6 +28,7 @@ def recording_daypart(start):
 SYSTEM = """Match measured laps to the immutable user template. Never rewrite training text,
 zones, distances, times or measurements. Return JSON: reply (short Dutch question if
 uncertain), mapping {wu:[[1,2]],main1:[[3],[5]],main2:[],main3:[],cd:[]}.
+Use the keys supplied in expanded_targets, including sprint and extra Main keys when present.
 Each inner array is one uninterrupted work rep. Preserve chronological
 order; every lap at most once. Consecutive auto laps may form one rep. Recoveries
 between reps stay outside the mapping; the server checks recovery separately. A repeated mixed block
@@ -112,6 +116,8 @@ def segment_targets(key, text):
     if not text:
         return []
     if key not in {"wu", "cd"}:
+        if key == "sprint" and not re.search(r"\bz\s*[1-6]\b", text, re.I):
+            text += " Z6"
         return targets(text)
     if not re.search(r"\bz\s*[1-6]\b", text, re.I):
         text += " Z1"
@@ -122,10 +128,12 @@ def segment_targets(key, text):
 
 
 def template_fields(value):
-    if not isinstance(value, dict) or set(value) != set(FIELDS):
-        raise ValueError("The template must contain all five fields. Leave unused fields empty.")
+    if not isinstance(value, dict) or not set(FIELDS) <= set(value) <= set(BLOCK_FIELDS):
+        raise ValueError("The template must contain WU, Main 1–3 and CD. Add up to ten Main blocks and one Sprint.")
     result = {}
-    for key in FIELDS:
+    for key in BLOCK_FIELDS:
+        if key not in value:
+            continue
         if not isinstance(value[key], str) or len(value[key]) > 500 or "//" in value[key] or "\n" in value[key]:
             raise ValueError(f"{LABELS[key]}: Enter one training block per field (up to 500 characters).")
         result[key] = value[key].strip()
@@ -168,7 +176,7 @@ def model_e_suggestion(part, proposal):
             index += best_count * best_width
         if len(compact) <= 3:
             blocks = compact
-    if len(blocks) > 3:
+    if len(blocks) > len(MAIN_FIELDS):
         raise ValueError(f"Model E found {len(blocks)} Main blocks. Group them manually: {main}")
     raw = part.get("watch_loads") or []
     loads = proposal.get("watch_loads") or []
@@ -177,8 +185,8 @@ def model_e_suggestion(part, proposal):
         for before, after in zip(raw, loads)
     ):
         raise ValueError("Could not transfer the source laps from the Model E proposal.")
-    template = dict.fromkeys(FIELDS, "")
-    mapping = {key: [] for key in FIELDS}
+    template = dict.fromkeys((*FIELDS, *MAIN_FIELDS[3:len(blocks)]), "")
+    mapping = {key: [] for key in template}
     for key in ("wu", "cd"):
         laps = [i for i, load in enumerate(loads, 1) if load.get("segment") == key.upper()]
         if laps:
@@ -192,7 +200,7 @@ def model_e_suggestion(part, proposal):
             reps.setdefault(load["ai_rep"], []).append(i)
     groups = list(reps.values())
     offset = 0
-    for key, text in zip(FIELDS[1:4], blocks):
+    for key, text in zip(MAIN_FIELDS, blocks):
         template[key] = text
         try:
             count = len(segment_targets(key, text))
@@ -400,14 +408,14 @@ def first_complete_match(facts, reps, recovery, *, distance_margin=distance_tole
 
 def match_planned_laps(facts, expected, *, distance_margin=distance_tolerance):
     """Require the same complete assignment from both chronological directions."""
-    reps = [rep for key in FIELDS for rep in expected[key]]
+    reps = [rep for key in expected for rep in expected[key]]
     forward = first_complete_match(facts, reps, set(), distance_margin=distance_margin)
     backward = first_complete_match(facts[::-1], reps[::-1], set(), distance_margin=distance_margin)
     if not forward or not backward or forward != [group[::-1] for group in reversed(backward)]:
         raise ValueError("The plan did not match one unambiguous sequence.")
     mapping = {}
     offset = 0
-    for key in FIELDS:
+    for key in expected:
         count = len(expected[key])
         mapping[key] = forward[offset:offset + count]
         offset += count
@@ -417,15 +425,16 @@ def match_planned_laps(facts, expected, *, distance_margin=distance_tolerance):
 def find_laps(facts, expected, entered, recovery):
     """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)
+    keys = tuple(expected)
     while True:
         filled = 0
-        for key in ("main1", "main2", "main3", "wu", "cd"):
-            index = FIELDS.index(key)
+        for key in (*keys[1:-1], "wu", "cd"):
+            index = keys.index(key)
             reps = expected[key]
             if mapping.get(key) or not reps:
                 continue
-            earlier = [lap for field in FIELDS[:index] for group in mapping.get(field, []) for lap in group]
-            later = [lap for field in FIELDS[index+1:] for group in mapping.get(field, []) for lap in group]
+            earlier = [lap for field in keys[:index] for group in mapping.get(field, []) for lap in group]
+            later = [lap for field in keys[index+1:] for group in mapping.get(field, []) for lap in group]
             start = max(earlier, default=0)
             end = min(later, default=len(facts)+1)
             candidates = [fact for fact in facts if start < fact["lap"] < end]
@@ -442,7 +451,7 @@ def find_laps(facts, expected, entered, recovery):
             work = [lap for lap in candidates if lap.get("requires_segment") and lap["lap"] not in recovery]
             if (
                 len(work) == len(reps)
-                and all(not expected[field] or mapping.get(field) for field in FIELDS[index+1:])
+                and all(not expected[field] or mapping.get(field) for field in keys[index+1:])
                 and all(zone in {"3", "4", "5", "6"}
                         and matches_target(lap["distance_m"], lap["duration_s"], m, s)
                         for lap, (m, s, zone) in zip(work, reps))
@@ -457,7 +466,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
         raise ValueError("Choose Speed or HR for zone determination.")
-    if not isinstance(mapping, dict) or set(mapping) - set(FIELDS) or not isinstance(recovery, list):
+    if not isinstance(mapping, dict) or set(mapping) - set(template) or not isinstance(recovery, list):
         raise ValueError("Assign source laps to each segment.")
     raw = part.get("watch_loads") or []
     if not raw or len(raw) > 2000:
@@ -482,7 +491,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
         if not isinstance(ids, list) or not ids or any(type(i) is not int or i < 1 or i > len(raw) or i in seen for i in ids) or len(set(ids)) != len(ids):
             raise ValueError(f"{label}: Source laps are missing, duplicated, or out of range.")
         seen.update(ids)
-    for key in FIELDS:
+    for index, key in enumerate(template):
         groups = mapping.get(key, [])
         expected = segment_targets(key, template[key])
         if not isinstance(groups, list):
@@ -505,8 +514,8 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             rep_number += 1
             for i in ids:
                 loads[i-1].update(f_field=key, f_text=template[key], ai_rep=rep_number,
-                    ai_group=FIELDS.index(key), ai_nominal_m=round(meters or actual_m),
-                    ai_target_seconds=round(seconds or actual_s), segment="WU" if key=="wu" else "CD" if key=="cd" else "CORE",
+                    ai_group=index, ai_nominal_m=round(meters or actual_m),
+                    ai_target_seconds=round(seconds or actual_s), segment={"wu": "WU", "cd": "CD", "sprint": "SPR"}.get(key, "CORE"),
                     work_rep=True, zone=zone if zone is not None else measured_zone(raw[i-1]))
     if excluded is not None and not isinstance(excluded, list):
         raise ValueError("Enter excluded laps as a list.")
@@ -527,5 +536,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
         if high_zones:
             raise ValueError(f"Lap {i} cannot count as recovery ({', '.join(high_zones)}). Assign it to a segment.")
         loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False, zone=measured_zone(lap))
-    fields = {"wu": template["wu"], "main": " // ".join(template[k] for k in FIELDS[1:4] if template[k]), "cd": template["cd"]}
+    fields = {"wu": template["wu"], "main": " // ".join(template[k] for k in MAIN_FIELDS if template.get(k)), "cd": template["cd"]}
+    if template.get("sprint"):
+        fields["sprint"] = template["sprint"]
     return fields, loads

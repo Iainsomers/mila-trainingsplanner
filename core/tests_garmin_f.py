@@ -246,6 +246,48 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_manual_save_with_sprint_and_four_mains(self):
+        distances = [4151, 78, 131, 74, 134, 68, 141, 72, 166, 69, 475,
+                     1570, 132, 1570, 274, 1044, 187, 1040, 304, 824, 226, 828, 112, 828, 3259]
+        times = [1698, 12, 61, 12, 61, 12, 63, 11, 74, 11, 309,
+                 298, 121, 298, 185, 186, 120, 188, 181, 143, 120, 142, 120, 133, 1141]
+        summary = GarminActivitySummary.objects.get(athlete=self.athlete)
+        summary.analysis_data["laps"] = [
+            {"distance": distance, "elapsed_time": seconds}
+            for distance, seconds in zip(distances, times)
+        ]
+        summary.distance_m = sum(distances)
+        summary.duration_s = sum(times)
+        summary.save()
+        self.template = dict(
+            wu="4151m", sprint="5*80m", main1="2*1600m z3", main2="2*1000m z3",
+            main3="2*800m z4", main4="800m z4", cd="3259m",
+        )
+        self.mapping = dict(wu=[[1]], sprint=[[2], [4], [6], [8], [10]],
+                            main1=[[12], [14]], main2=[[16], [18]],
+                            main3=[[20], [22]], main4=[[24]], cd=[[25]])
+        self.recovery = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23]
+        preview = self.assign("match_plan").json()
+        self.assertTrue(preview["ok"], preview)
+        self.assertEqual(preview["mapping"], self.mapping)
+        data = self.assign().json()
+        self.assertTrue(data["ok"], data)
+        fields = data["fields"]
+        self.assertEqual(fields["sprint"], "5*80m")
+        save_url = reverse("slot_modal", args=[2026, 11, 14, 1]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, source="athlete_year"))
+        response = self.client.post(save_url, {
+            "wu_text": fields["wu"], "core_text": fields["main"], "cd_text": fields["cd"],
+            "sprint_text": fields["sprint"], "watch_origin": "watch_f",
+            "watch_validation": data["validation"], "watch_loads": json.dumps(data["watch_loads"]),
+        })
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        slot = TrainingSlot.objects.get(athlete=self.athlete, slot_index=1)
+        self.assertEqual(slot.segments.get(type="SPR").text, "5*80m")
+        self.assertEqual(slot.segments.filter(type="CORE").count(), 4)
+        self.assertEqual(len([lap for lap in slot.watch_loads if lap["segment"] == "SPR"]), 5)
+        self.assertEqual(len(slot.watch_main_reps), 7)
+
     def test_removed_main_lap_is_not_in_signed_save(self):
         session = self.client.get(self.url).json()["results"][0]
         data = self.client.post(self.url, {

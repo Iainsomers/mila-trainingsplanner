@@ -261,6 +261,8 @@ Model F haalt ook gecontroleerde Model E-voorstellen voor Alternative op. De ond
 
 Handmatige Alternative-blokken in Model F koppelen lokaal op duur en volgorde. De opgeslagen rondes tellen in de ingevoerde zones en behouden gemeten seconden en beschikbare HR. Een ontbrekend laatste Z1-herstel kan uit het begin van de cooldownronde komen als die ronde beide onderdelen bevat.
 
+Model F verwerkt extra hardloopblokken in de gewone rondetoewijzing en ondertekende opslagpreview. Geplande voorstellen ondersteunen Sprint en extra Main-blokken. Sprint-metingen worden met het bestaande Sprint-segment bewaard. Geen migratie nodig.
+
 De Model F-rondetabel formatteert duur binnen dezelfde JavaScript-scope voor hardloop- en Alternative-rondes. De JavaScript-regressie roept de Alternative-popup aan zonder formatter uit de afzonderlijke klokpopup.
 
 Bij Model F blijven uitgesloten hardlooprondes tijdens de vergelijking met Model E op hun oorspronkelijke index staan. De zonevergelijking slaat die rondes over. Pas vóór het ondertekenen van de opslagpreview worden ze uit de trainingsgegevens gefilterd.

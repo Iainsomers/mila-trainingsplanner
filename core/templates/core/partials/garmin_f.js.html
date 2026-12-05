@@ -352,6 +352,15 @@
         }
         var grid = element("div",box); grid.style.cssText=segmentGridStyle;
         var keys=["wu","main1","main2","main3","cd"];
+        var blockStyles={
+          wu:[segmentLabels[0],segmentColors[0],segmentShades[0]],
+          sprint:["Sprint","#b78200","#fff2bf"],
+          main1:[segmentLabels[1],segmentColors[1],segmentShades[1]],
+          main2:[segmentLabels[2],segmentColors[2],segmentShades[2]],
+          main3:[segmentLabels[3],segmentColors[3],segmentShades[3]],
+          cd:[segmentLabels[4],segmentColors[4],segmentShades[4]]
+        };
+        var cells={};
         var texts={}, sources={}, entered={}, clearedSources={}, manualSources=new Set(), enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         function recheckAfterExclusion() {
@@ -368,9 +377,13 @@
           }
           window.setTimeout(recheck,300);
         }
-        keys.forEach(function(key,i) {
-          var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+segmentColors[i]+";padding:6px;background:"+segmentShades[i];
-          var label=element("label",cell,segmentLabels[i]);label.style.display="block";
+        function renderBlock(key) {
+          var style=blockStyles[key] || ["Main "+key.slice(4),segmentColors[1],segmentShades[1]];
+          blockStyles[key]=style;
+          var cell=element("div",grid);
+          cells[key]=cell;
+          cell.style.cssText="border-top:4px solid "+style[1]+";padding:6px;background:"+style[2];
+          var label=element("label",cell,style[0]);label.style.display="block";
           var input=element("textarea",label);input.rows=2;input.style.cssText="width:100%;box-sizing:border-box";
           texts[key]=input;
           var sourceLabel=element("label",cell,"Source laps (one rep per ;)");
@@ -401,7 +414,39 @@
             entered[key]=source.value;
             invalidate();
           });
+        }
+        keys.forEach(renderBlock);
+        function addBlock(key) {
+          if(cells[key]) return;
+          var position=key==="sprint" ? 1 : keys.findIndex(k=>k==="cd" || (k.startsWith("main") && Number(k.slice(4))>Number(key.slice(4))));
+          keys.splice(position,0,key);
+          renderBlock(key);
+          grid.insertBefore(cells[key],cells[keys[position+1]]);
+          addSprint.disabled=!!cells.sprint;
+          addMain.disabled=keys.filter(k=>k.startsWith("main")).length>=10;
+        }
+        var blockMenu=element("details",box);blockMenu.className="my-2";
+        var blockSummary=element("summary",blockMenu,"Add block");
+        blockSummary.className="text-primary";
+        var addMain=element("button",blockMenu,"Main");
+        var addSprint=element("button",blockMenu,"Sprint");
+        [addMain,addSprint].forEach(function(button){
+          button.type="button";
+          button.className="btn btn-sm btn-outline-primary me-1 mt-1";
         });
+        addMain.onclick=function(){
+          var next=4;
+          while(cells["main"+next]) next++;
+          if(next>10) return;
+          addBlock("main"+next);
+          blockMenu.open=false;
+          texts["main"+next].focus();
+        };
+        addSprint.onclick=function(){
+          addBlock("sprint");
+          blockMenu.open=false;
+          texts.sprint.focus();
+        };
         var options=element("div",box);options.className="d-flex flex-wrap align-items-center gap-3";
         var recoveryLabel=element("label",options,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);
         recoveryInput.addEventListener("input",function(){enteredRecovery=recoveryInput.value;invalidate();});
@@ -421,7 +466,7 @@
         var controls=element("div",box);controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0";
         function paint(mapping,recovery,excluded) {
           rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";});
-          keys.forEach(function(key,i){(mapping[key]||[]).forEach(function(group){if(!Array.isArray(group))return;group.forEach(function(n){if(rows[n-1]){rows[n-1].style.background=segmentShades[i];rows[n-1].lastChild.textContent=segmentLabels[i];}});});});
+          keys.forEach(function(key){(mapping[key]||[]).forEach(function(group){if(!Array.isArray(group))return;group.forEach(function(n){if(rows[n-1]){rows[n-1].style.background=blockStyles[key][2];rows[n-1].lastChild.textContent=blockStyles[key][0];}});});});
           (recovery||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Recovery";});
           (excluded||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Excluded";});
         }
@@ -451,6 +496,8 @@
               if((action==="suggest" || action==="match_plan") && result.template){
                 excludedInput.value="";
                 clearedSources={};
+                manualSources.clear();
+                Object.keys(result.template).filter(k=>k==="sprint" || /^main(?:[4-9]|10)$/.test(k)).forEach(addBlock);
                 keys.forEach(function(k){
                   texts[k].value=result.template[k]||"";
                   sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");

@@ -1557,7 +1557,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         return HttpResponse('Main training required.', status=400)
     # Add AM/PM appends a new Alternative segment. Use AM/PM keeps the
     # replacement semantics for the complete running/Alternative part.
-    watch_sprint = request.POST.get('watch_origin') == 'watch_e' and bool(request.POST.get('sprint_text', '').strip())
+    watch_sprint = request.POST.get('watch_origin') in {'watch_e', 'watch_f'} and bool(request.POST.get('sprint_text', '').strip())
     watch_replaced_types = set() if alternative_only or strength_only else {'WU', 'CORE', 'CD'}
     if watch_sprint:
         watch_replaced_types.add('SPR')

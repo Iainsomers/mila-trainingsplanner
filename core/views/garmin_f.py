@@ -9,7 +9,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete, GarminEConversation
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
+from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import conversation_identity, garmin_type_e_ayc_view, preview_digest
@@ -30,7 +30,7 @@ def checked_planned_match(part, raw_template, *, preview=False):
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
     template = template_fields({**json.loads(raw_template), "wu": "", "cd": ""})
-    if not any(template[key] for key in ("main1", "main2", "main3")):
+    if not template.get("sprint") and not any(template.get(key) for key in MAIN_FIELDS):
         raise ValueError
     facts = lap_facts({"watch_loads": part.get("watch_loads")})
     expected = {key: segment_targets(key, text) for key, text in template.items()}
@@ -46,8 +46,13 @@ def checked_planned_match(part, raw_template, *, preview=False):
             mapping[key] = [laps]
     fields, loads = checked_mapping(part, template, mapping, [], distance_margin=distance_margin)
     recovery = [i for i, load in enumerate(loads, 1) if not load.get("work_rep")]
-    if any(loads[i-1]["seconds"] > 180 for i in recovery):
-        raise ValueError
+    for lap in recovery:
+        if loads[lap-1]["seconds"] <= 180:
+            continue
+        before, after = loads[lap-2], loads[lap]
+        if not (preview and before["work_rep"] and after["work_rep"]
+                and before["f_field"] != after["f_field"]):
+            raise ValueError("A recovery lap exceeds three minutes.")
     return template, mapping, recovery, fields, loads
 
 
@@ -278,7 +283,7 @@ def garmin_type_f_ayc_view(request):
         permitted = session_ai_allowed(athlete, session)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI permission is required. You can assign laps manually."}, status=403)
-        if not isinstance(mapping, dict) or set(mapping) - set(FIELDS) or not isinstance(recovery, list):
+        if not isinstance(mapping, dict) or set(mapping) - set(template) or not isinstance(recovery, list):
             return JsonResponse({"ok": False, "message": "Assign source laps to each segment."}, status=400)
         if any(not isinstance(groups, list) or any(
             not isinstance(group, list) or not group or any(type(lap) is not int for lap in group)
@@ -310,7 +315,7 @@ def garmin_type_f_ayc_view(request):
             "fixed_recovery": recovery,
             "excluded_laps": excluded,
         }
-        if any(expected[key] and not mapping.get(key) for key in FIELDS):
+        if any(expected[key] and not mapping.get(key) for key in template):
             partial = {"ok": False, "mapping": mapping, "recovery": recovery}
             try:
                 answer = ask_model(facts, [], context, system_prompt=SYSTEM)
@@ -322,7 +327,7 @@ def garmin_type_f_ayc_view(request):
                 return JsonResponse({**partial, "message": "Model F could not get a usable AI response. You can assign the source laps manually."}, status=502)
             suggested = answer.get("mapping")
             if isinstance(suggested, dict):
-                for key in FIELDS:
+                for key in template:
                     groups = suggested.get(key)
                     if template[key] and not mapping.get(key) and isinstance(groups, list) and all(
                         isinstance(group, list) and group and all(type(lap) is int for lap in group)
