@@ -204,6 +204,7 @@ def garmin_type_f_ayc_view(request):
         return JsonResponse({"ok": True, "message": "Planned training matched. Review the laps before saving.",
                              "template": template, "mapping": mapping, "recovery": recovery,
                              "fields": fields, "watch_loads": loads, "validation": token})
+    excluded = []
     if action == "suggest" or (action == "retry_alternative" and is_alternative):
         permitted = session_ai_allowed(athlete, session)
         if not permitted:
@@ -253,6 +254,9 @@ def garmin_type_f_ayc_view(request):
             template = template_fields(json.loads(request.POST.get("template", "{}")))
             mapping = json.loads(request.POST.get("mapping", "{}"))
             recovery = json.loads(request.POST.get("recovery", "[]"))
+            excluded = json.loads(request.POST.get("excluded", "[]"))
+            if not isinstance(excluded, list) or any(type(lap) is not int for lap in excluded):
+                raise ValueError("Enter valid excluded laps.")
         except json.JSONDecodeError:
             return JsonResponse({"ok": False, "message": "Could not read the template or lap assignments."}, status=400)
         except ValueError as exc:
@@ -279,7 +283,7 @@ def garmin_type_f_ayc_view(request):
                 load.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"} for key in ("pace_zone", "hr_zone")
             )
         expected = {key: segment_targets(key, value) for key, value in template.items()}
-        mapping = find_laps(facts, expected, mapping, set(recovery))
+        mapping = find_laps(facts, expected, mapping, set(recovery) | set(excluded))
         context = {
             "immutable_template": template,
             "expanded_targets": {
@@ -291,6 +295,7 @@ def garmin_type_f_ayc_view(request):
             },
             "fixed_groups": {key: groups for key, groups in mapping.items() if groups},
             "fixed_recovery": recovery,
+            "excluded_laps": excluded,
         }
         if any(expected[key] and not mapping.get(key) for key in FIELDS):
             partial = {"ok": False, "mapping": mapping, "recovery": recovery}
@@ -315,12 +320,14 @@ def garmin_type_f_ayc_view(request):
     zone_basis = request.POST.get("zone_basis", "speed")
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
-                                        distance_margin=preview_distance_tolerance if prefill else distance_tolerance)
+                                        distance_margin=preview_distance_tolerance if prefill or action == "manual" else distance_tolerance,
+                                        excluded=excluded)
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
     if not prefill:
         mark_overwritten_zones(request.user, athlete, session, part, loads, zone_basis)
+    loads = [load for load in loads if load.get("f_field") != "excluded"]
     record_match_sources(loads, session)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
     message = "Lap assignments checked." if prefill else "Lap assignments checked. Your template is unchanged."

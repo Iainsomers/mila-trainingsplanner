@@ -55,6 +55,17 @@ class GarminFMappingTests(SimpleTestCase):
         self.assertEqual(assigned["main2"], [[13]])
         checked_mapping(part, suggested, assigned, [], distance_margin=preview_distance_tolerance)
 
+    def test_removed_high_zone_lap_is_excluded_before_recovery_validation(self):
+        template, part, mapping, recovery = example()
+        template["main2"] = ""
+        mapping["main2"] = []
+        part["watch_loads"][5]["pace_zone"] = "Z4"
+        _, loads = checked_mapping(part, template, mapping, recovery, excluded=[6])
+        self.assertEqual(loads[5]["f_field"], "excluded")
+        self.assertEqual(loads[4]["f_field"], "recovery")
+        with self.assertRaisesRegex(ValueError, "Excluded"):
+            checked_mapping(part, template, mapping, recovery, excluded=[2])
+
     def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
         durations = [600] + [45, 15] * 39 + [45, 629]
         part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",
@@ -234,6 +245,30 @@ class GarminFEndpointTests(TestCase):
         session=self.client.get(self.url).json()["results"][0]
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
+
+    def test_removed_main_lap_is_not_in_signed_save(self):
+        session = self.client.get(self.url).json()["results"][0]
+        data = self.client.post(self.url, {
+            "action": "manual", "start": session["start"],
+            "template": json.dumps({**self.template, "main2": ""}),
+            "mapping": json.dumps({**self.mapping, "main2": []}),
+            "recovery": json.dumps(self.recovery), "excluded": "[6]",
+        }).json()
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["recovery"], self.recovery)
+        self.assertEqual(len(data["watch_loads"]), 6)
+        self.assertNotIn(500, [lap["meters"] for lap in data["watch_loads"]])
+        save_url = reverse("slot_modal", args=[2026, 11, 14, 1]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, source="athlete_year"))
+        response = self.client.post(save_url, {
+            "wu_text": data["fields"]["wu"], "core_text": data["fields"]["main"], "cd_text": data["fields"]["cd"],
+            "watch_origin": "watch_f", "watch_validation": data["validation"],
+            "watch_loads": json.dumps(data["watch_loads"]),
+        })
+        self.assertEqual(response.status_code, 200)
+        slot = TrainingSlot.objects.get(athlete=self.athlete, slot_index=1)
+        self.assertEqual(len(slot.watch_loads), 6)
+        self.assertEqual(sum(lap["meters"] for lap in slot.watch_loads), 4200)
 
     def test_auto_match_requires_opt_in_and_cannot_save_twice(self):
         from core.models import TrainingPlan

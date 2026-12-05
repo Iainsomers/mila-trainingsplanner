@@ -31,6 +31,7 @@ between reps stay outside the mapping; the server checks recovery separately. A 
 does NOT require a longer middle recovery. Empty fields have no laps. If ambiguous,
 leave that field empty and ask the user which source laps belong to that segment.
 Use only given integer lap IDs. Keep entered groups and recovery laps fixed.
+Leave excluded laps unassigned.
 Search all recorded laps for each expanded target in order. For example, 10*600m
 can match ten laps of 580–620m with short recovery laps interleaved. Match the
 sum of each group against the inclusive min_meters and max_meters supplied. The
@@ -452,7 +453,7 @@ def find_laps(facts, expected, entered, recovery):
             return mapping
 
 
-def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance):
+def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance, excluded=None):
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
         raise ValueError("Choose Speed or HR for zone determination.")
@@ -507,6 +508,12 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
                     ai_group=FIELDS.index(key), ai_nominal_m=round(meters or actual_m),
                     ai_target_seconds=round(seconds or actual_s), segment="WU" if key=="wu" else "CD" if key=="cd" else "CORE",
                     work_rep=True, zone=zone if zone is not None else measured_zone(raw[i-1]))
+    if excluded is not None and not isinstance(excluded, list):
+        raise ValueError("Enter excluded laps as a list.")
+    if excluded:
+        claim(excluded, "Excluded")
+        for i in excluded:
+            loads[i-1]["f_field"] = "excluded"
     remaining = sorted(set(range(1, len(raw)+1)) - seen)
     if recovery:
         claim(recovery, "Recovery")

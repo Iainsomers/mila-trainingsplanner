@@ -352,7 +352,7 @@
         }
         var grid = element("div",box); grid.style.cssText=segmentGridStyle;
         var keys=["wu","main1","main2","main3","cd"];
-        var texts={}, sources={}, entered={}, manualSources=new Set(), enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
+        var texts={}, sources={}, entered={}, clearedSources={}, manualSources=new Set(), enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
         function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         keys.forEach(function(key,i) {
           var cell=element("div",grid);cell.style.cssText="border-top:4px solid "+segmentColors[i]+";padding:6px;background:"+segmentShades[i];
@@ -362,7 +362,17 @@
           var sourceLabel=element("label",cell,"Source laps (one rep per ;)");
           var source=element("input",sourceLabel);source.type="text";source.style.cssText="width:100%;box-sizing:border-box";sources[key]=source;
           input.addEventListener("input",function(){
-            if(!manualSources.has(key)){
+            var oldSource=source.value.trim() || clearedSources[key];
+            if(!input.value.trim() && oldSource){
+              try {
+                excludedInput.value=[...new Set(groups(excludedInput.value).flat().concat(groups(oldSource).flat()))].join(",");
+              }catch(error){invalidate();status.textContent=error.message;return;}
+              manualSources.delete(key);
+              delete clearedSources[key];
+              source.value="";
+              delete entered[key];
+            }else if(!manualSources.has(key)){
+              if(oldSource) clearedSources[key]=oldSource;
               source.value="";
               delete entered[key];
             }
@@ -371,6 +381,7 @@
           });
           source.addEventListener("input",function(){
             manualSources.add(key);
+            delete clearedSources[key];
             entered[key]=source.value;
             invalidate();
           });
@@ -378,6 +389,8 @@
         var options=element("div",box);options.className="d-flex flex-wrap align-items-center gap-3";
         var recoveryLabel=element("label",options,"Recovery laps: ");var recoveryInput=element("input",recoveryLabel);
         recoveryInput.addEventListener("input",function(){enteredRecovery=recoveryInput.value;invalidate();});
+        var excludedLabel=element("label",options,"Excluded laps: ");var excludedInput=element("input",excludedLabel);
+        excludedInput.addEventListener("input",invalidate);
         var zoneLabel=element("label",options,"Zone determination");
         zoneLabel.className="form-check form-switch d-inline-flex align-items-center gap-2 mb-0";
         var zoneSwitch=element("input",zoneLabel);zoneSwitch.type="checkbox";zoneSwitch.className="form-check-input m-0";
@@ -390,17 +403,22 @@
         });
         var status=element("p",box);status.setAttribute("role","status");
         var controls=element("div",box);controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0";
-        function paint(mapping,recovery) {
+        function paint(mapping,recovery,excluded) {
           rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";});
           keys.forEach(function(key,i){(mapping[key]||[]).forEach(function(group){if(!Array.isArray(group))return;group.forEach(function(n){if(rows[n-1]){rows[n-1].style.background=segmentShades[i];rows[n-1].lastChild.textContent=segmentLabels[i];}});});});
           (recovery||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Recovery";});
+          (excluded||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Excluded";});
         }
         function submit(action, planFailure) {
           if(busy)return;
-          var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery;
+          var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery,excluded=[];
           try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(action==="match"?entered[k]||"":sources[k].value);});
             recovery=[].concat.apply([],groups(action==="match"?enteredRecovery:recoveryInput.value));
             payload.append("recovery",JSON.stringify(recovery));
+            if(action==="manual" || action==="match"){
+              excluded=groups(excludedInput.value).flat();
+              payload.append("excluded",JSON.stringify(excluded));
+            }
           } catch(e) {status.textContent=e.message;return;}
           invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;runningProposalSource.busy(true);
           payload.append("template",action==="match_plan"?plannedTemplate:JSON.stringify(template));
@@ -415,6 +433,8 @@
             // Partial AI output helps the user locate missing segments, but is never saveable.
             if(result.mapping && typeof result.mapping==="object") {
               if((action==="suggest" || action==="match_plan") && result.template){
+                excludedInput.value="";
+                clearedSources={};
                 keys.forEach(function(k){
                   texts[k].value=result.template[k]||"";
                   sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");
@@ -427,7 +447,7 @@
               var additions=(result.recovery||[]).filter(function(n){return !recovery.includes(n);});
               var currentRecovery=action==="match"?enteredRecovery:recoveryInput.value;
               recoveryInput.value=[currentRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
-              paint(result.mapping,result.recovery);
+              paint(result.mapping,result.recovery,excluded);
             }
             if(result.ok){
               validated=result;

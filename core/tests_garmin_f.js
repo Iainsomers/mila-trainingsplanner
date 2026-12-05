@@ -259,6 +259,18 @@ async function main(){
   finish({ok:true,template:plan,mapping:{main1:[[1]]},recovery:[],fields:{main:plan.main1},watch_loads:[]});await tick();
   assert.equal(all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='textarea')[1].value,plan.main1);
   assert.equal(calls.length,postCount,'A successful plan match skips the Model E request');
+  const planInputs=all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='input');
+  const planMain=all(nodes.suggestInputPlaceholderBody).filter(n=>n.tag==='textarea')[1];
+  planMain.value='1000m Z';
+  planMain.listeners.input();
+  assert.equal(planInputs[1].value,'');
+  planMain.value='';
+  planMain.listeners.input();
+  assert.equal(planInputs[1].value,'');
+  assert.equal(planInputs[6].value,'1');
+  all(nodes.suggestInputPlaceholderBody).find(n=>n.textContent==='Check assigned laps').onclick();
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.excluded),[1]);
+  finish({ok:false,message:'Enter at least one training block'});await tick();
   const planDom=all(nodes.suggestInputPlaceholderBody);
   planDom.find(n=>n.tag==='button' && n.textContent==='AI').onclick();
   assert.equal(calls.at(-1).body.data.action,'suggest');
