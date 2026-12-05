@@ -214,6 +214,18 @@ async function main(){
   assert.equal(compactFields.length,5);
   assert.equal(compactFields[1].value,'39×(45s Z3 - 15s Z3) - 45s Z3');
   assert.equal(compactFields[4].value,"Elliptical Cooldown 10'");
+  const compactDom=all(compactBox);
+  const compactSources=compactDom.filter(n=>n.tag==='input');
+  compactSources[1].value="";
+  compactSources[1].listeners.input();
+  compactDom.find(n=>n.textContent==='Check assigned laps').onclick();
+  finish({ok:true,fields:{alt:"Elliptical checked"},watch_loads:[
+    manyLaps[0],{alt_laps:manyLaps.slice(1).flatMap(load=>load.alt_laps)},manyLaps[80]
+  ]});
+  await tick();
+  assert.equal(compactSources[1].value,"2-81");
+  assert(compactDom.some(n=>n.tag==='td' && n.textContent==='WU'));
+  assert(compactDom.some(n=>n.textContent?.startsWith('Laps matched.')));
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

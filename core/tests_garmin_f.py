@@ -47,6 +47,8 @@ class GarminFMappingTests(SimpleTestCase):
         self.assertEqual(sum(lap["seconds"] for lap in loads[2]["alt_laps"]), 614)
         self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
         self.assertTrue(all(lap["zone_source"] == "user" for load in loads for lap in load["alt_laps"]))
+        edits[1]["laps"] = list(range(2, 82))
+        self.assertEqual(checked_alternative_edit(part, edits, None), (fields, loads))
 
     def test_matches_sprints_and_mixed_reps_before_fast_200s(self):
         distances = [24, 78, 31, 81, 31, 845, 314, 560, 913, 310, 560, 916, 306,

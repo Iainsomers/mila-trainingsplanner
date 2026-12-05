@@ -153,11 +153,13 @@
           notice.setAttribute("role","status");
           var actions=element("div",box);actions.className="d-flex flex-wrap gap-2 mb-2";
           var checkedAlternative=null, alternativeBusy=false, alternativeEdits=[], alternativeVersion=0, alternativeEdited=false;
+          var alternativeLapCells=[];
           function invalidateAlternative(){
             alternativeEdited=true;
             alternativeVersion++;
             checkedAlternative=null;
             useButtons.forEach(function(button){button.disabled=true;});
+            alternativeLapCells.forEach(cell=>{cell.textContent="";});
             notice.textContent="Check the edited blocks before saving.";
           }
           function showAlternativeInputs(){
@@ -210,6 +212,23 @@
             });
           }
           showAlternativeInputs();
+          function showCheckedAlternativeLaps(loads){
+            var labelsByLap=alternativeLapCells.map(()=>[]);
+            var filledBlocks=alternativeEdits.filter(edit=>edit.text.value.trim());
+            filledBlocks.forEach(function(edit,index){
+              var label=segmentLabels[alternativeEdits.indexOf(edit)];
+              var laps=[...new Set((loads[index]?.alt_laps||[]).map(lap=>lap.lap))];
+              var ranges=[];
+              laps.forEach(function(lap){
+                if(labelsByLap[lap-1]) labelsByLap[lap-1].push(label);
+                var previous=ranges[ranges.length-1];
+                if(previous && previous[1]+1===lap) previous[1]=lap;
+                else ranges.push([lap,lap]);
+              });
+              edit.source.value=ranges.map(([start,end])=>start===end?String(start):start+"-"+end).join(", ");
+            });
+            alternativeLapCells.forEach((cell,index)=>{cell.textContent=labelsByLap[index].join(" / ");});
+          }
           function getAlternative(action){
             if(alternativeBusy) return;
             var payload=recordingPayload(action,session,partIndex);
@@ -241,8 +260,8 @@
                         showAlternativeInputs();
                       }
                       fillAlternativeInputs(result.watch_loads);
-                    }
-                    notice.textContent="Checked Alternative preview";
+                    }else showCheckedAlternativeLaps(result.watch_loads);
+                    notice.textContent=checking?"Laps matched. Choose Use AM/PM or Add AM/PM to save.":"Checked Alternative preview";
                   }
                   useButtons.forEach(function(button){button.disabled=false;});
                 }else notice.textContent=result.message;
@@ -266,12 +285,13 @@
           var lapTable=element("table",lapScroll);
           lapTable.className="table table-sm mb-0";
           var header=element("tr",element("thead",lapTable));
-          ["Lap","Time","Avg HR","HR last 10%"].forEach(function(label){element("th",header,label);});
+          ["Lap","Time","Avg HR","HR last 10%","Segment"].forEach(function(label){element("th",header,label);});
           var lapBody=element("tbody",lapTable);
           (part.alternative_laps||[]).forEach(function(lap,index){
             var row=element("tr",lapBody);
             [index+1,lapTime(lap.seconds),+lap.average_hr>0?Math.round(lap.average_hr):"—",
               +lap.end_hr>0?Math.round(lap.end_hr):"—"].forEach(function(value){element("td",row,String(value));});
+            alternativeLapCells.push(element("td",row));
           });
           if(part.f_auto_suggest) queueSuggestion(box,function(){return getAlternative("suggest");});
           return;

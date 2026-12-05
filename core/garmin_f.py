@@ -216,7 +216,7 @@ def checked_alternative_edit(part, edits, athlete):
         if len(targets_by_block[-1]) == 1 and len(targets_by_block[-2]) > 1:
             cd_zone, cd_seconds = targets_by_block[-1][0]
             last_lap_seconds = facts[-1]["duration_s"]
-            if (not assigned[-2] and recovery_zone == cd_zone == "1"
+            if ((not assigned[-2] or assigned[-2][-1] == len(facts)) and recovery_zone == cd_zone == "1"
                     and abs(last_lap_seconds - cd_seconds) <= 2 and last_lap_seconds > recovery_seconds):
                 variants.append([*sections[:-1], f"{last_lap_seconds - recovery_seconds:g}s Z1"])
         for variant in variants:

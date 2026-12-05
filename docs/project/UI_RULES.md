@@ -544,6 +544,7 @@ Naast Recovery laps staat Zone determination. De schakelaar begint per geopende 
 Model F kan bij openen een bewerkbaar Model E-voorstel tonen met bronrondes. Handmatige invoer krijgt voorrang op een laat antwoord. Meer dan drie Main-blokken verschijnen als melding bij de opname.
 
 De vijf Alternative-vakken verschijnen per opname, ook bij tweede en volgende opnames van dezelfde dag.
+Na Check assigned laps toont Model F de gekoppelde bronrondes in de invoervakken en het segment per ronde in de tabel. Een ronde die over twee blokken loopt toont beide labels.
 
 Model F toont voor Alternative vijf bewerkbare vakken met bronrondes: WU, Main 1, Main 2, Main 3 en CD. Lange voorstellen met losse werk- en herstelrondes worden in een Main-vak gebundeld. Lege velden worden overgeslagen en de gecontroleerde blokken worden samen in het Alternative-veld opgeslagen. Wijzigingen schakelen Use en Add uit totdat Check assigned laps opnieuw een ondertekende preview geeft.
 
