@@ -177,7 +177,6 @@ def distance_tolerance(meters):
 def checked_alternative_edit(part, edits, athlete):
     """Check user-edited Alternative blocks against the server's original laps."""
     from core.alternative import expand_time_notation
-    from core.garmin_d import hr_zone
     from core.garmin_e import alternative_measured_load, checked_alternative_sections, lap_facts
 
     facts = lap_facts(part)
@@ -195,7 +194,8 @@ def checked_alternative_edit(part, edits, athlete):
         section = text[start.start():] if start else ""
         atoms = expand_time_notation(section)
         if not atoms:
-            atoms = expand_time_notation(section + " Z1")
+            section += " Z1"
+            atoms = expand_time_notation(section)
         if not atoms:
             raise ValueError(f"Block {index}: use time notation such as 8' Z3 or 5*(8' Z3 - 90s Z1).")
         laps = edit["laps"]
@@ -209,41 +209,55 @@ def checked_alternative_edit(part, edits, athlete):
         assigned.append(laps)
         targets_by_block.append(atoms)
 
-    # Reuse Model E's checked split for a shared final recovery/cooldown lap.
+    # Reuse the chronological matcher for automatic grouping and split laps.
     if len(sections) >= 3 and roles[0] == "Warm-up" and roles[-1] == "Cooldown":
-        try:
-            candidate = checked_alternative_sections(part, facts, sections, athlete)
-        except ValueError:
-            candidate = None
-        if candidate:
+        variants = [sections]
+        recovery_zone, recovery_seconds = targets_by_block[-2][-1]
+        if len(targets_by_block[-1]) == 1 and len(targets_by_block[-2]) > 1:
+            cd_zone, cd_seconds = targets_by_block[-1][0]
+            last_lap_seconds = facts[-1]["duration_s"]
+            if (not assigned[-2] and recovery_zone == cd_zone == "1"
+                    and abs(last_lap_seconds - cd_seconds) <= 2 and last_lap_seconds > recovery_seconds):
+                variants.append([*sections[:-1], f"{last_lap_seconds - recovery_seconds:g}s Z1"])
+        for variant in variants:
+            try:
+                candidate = checked_alternative_sections(part, facts, variant, None)
+            except ValueError:
+                continue
             loads = candidate["watch_loads"]
             if len(loads) == len(assigned) and all(
-                not expected or expected == list(dict.fromkeys(lap["lap"] for lap in load["alt_laps"]))
-                for expected, load in zip(assigned, loads)
+                (not expected or expected == list(dict.fromkeys(lap["lap"] for lap in load["alt_laps"])))
+                and load["alt_text"] == f"{prefix} {section}"
+                and (len(atoms) == 1 or len(atoms) == len(load["alt_laps"]))
+                for expected, load, section, atoms in zip(assigned, loads, variant, targets_by_block)
             ):
-                return candidate["training_fields"], loads
+                for load, atoms, role in zip(loads, targets_by_block, roles):
+                    for index, lap in enumerate(load["alt_laps"]):
+                        zone = atoms[0 if len(atoms) == 1 else index][0]
+                        lap.update(zone=zone, zone_source="user", role=role)
+                return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
+    if assigned.count([]) == 1:
+        missing = assigned.index([])
+        claimed = {lap for group in assigned for lap in group}
+        assigned[missing] = [lap for lap in range(1, len(facts)+1) if lap not in claimed]
     if any(not laps for laps in assigned) or [lap for block in assigned for lap in block] != list(range(1, len(facts)+1)):
         raise ValueError("Assign each recorded lap exactly once in order, or check the lap shared by recovery and cooldown.")
     loads = []
-    correction = max(0, int(athlete.alternative_hr_correction or 0))
     for index, (section, role, laps, atoms) in enumerate(zip(sections, roles, assigned, targets_by_block), 1):
         block = [facts[lap-1] for lap in laps]
         measured = sum(fact["duration_s"] for fact in block)
         target = sum(seconds for _, seconds in atoms)
         if len(atoms) == 1:
+            groups = [laps]
             valid = matches_target(0, measured, 0, target)
         else:
             groups = first_complete_match(block, [(0, seconds, zone) for zone, seconds in atoms], set())
             valid = groups and [lap for group in groups for lap in group] == laps
         if not valid:
             raise ValueError(f"Block {index}: expected {target:g} s, measured {measured:g} s. Check the times and source laps.")
-        entries = []
-        for lap in laps:
-            fact = facts[lap-1]
-            heart_rate = fact.get("end_hr") or fact.get("avg_hr")
-            zone = hr_zone(athlete, heart_rate + correction) if heart_rate else None
-            entries.append({"ids": [lap], "zone": zone, "role": role})
+        entries = [{"ids": group, "zone": zone, "role": role, "explicit_zone": True}
+                   for group, (zone, _) in zip(groups, atoms)]
         loads.append(alternative_measured_load(part, entries, f"{prefix} {section}"))
     return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 

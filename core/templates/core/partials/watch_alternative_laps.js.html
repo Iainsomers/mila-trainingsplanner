@@ -5,7 +5,9 @@ function renderWatchAlternativeLaps(button, body) {
   try { blocks = JSON.parse(raw); } catch (_) { return false; }
   if (!Array.isArray(blocks) || !blocks.length || !blocks.every(block => Array.isArray(block.laps))) return false;
   const cell = (row, value) => {
-    row.insertCell().textContent = value ?? "—";
+    const td = row.insertCell();
+    td.textContent = value ?? "—";
+    return td;
   };
   const bpm = value => Number.isFinite(value) ? Math.round(value) : null;
   for (const block of blocks) {
@@ -33,8 +35,14 @@ function renderWatchAlternativeLaps(button, body) {
       const fraction = milliseconds % 1000;
       const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
         + (fraction ? "." + String(fraction).padStart(3, "0").replace(/0+$/, "") : "");
-      for (const value of [lap.lap, lap.rep, lap.role || block.role, time,
-        lap.zone ? "Z" + lap.zone : null, bpm(lap.average_hr), bpm(lap.end_hr)]) cell(row, value);
+      for (const value of [lap.lap, lap.rep, lap.role || block.role, time]) cell(row, value);
+      const zoneCell = cell(row, lap.zone ? "Z" + lap.zone : null);
+      if (lap.measured_zone && lap.measured_zone !== lap.zone) {
+        zoneCell.className = "text-danger fw-bold";
+        zoneCell.title = "Counted as Z" + lap.zone + " · Measured HR zone Z" + lap.measured_zone;
+      }
+      cell(row, bpm(lap.average_hr));
+      cell(row, bpm(lap.end_hr));
     }
     const scroll = document.createElement("div");
     scroll.className = "table-responsive";

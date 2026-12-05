@@ -547,7 +547,7 @@ De vijf Alternative-vakken verschijnen per opname, ook bij tweede en volgende op
 
 Model F toont voor Alternative vijf bewerkbare vakken met bronrondes: WU, Main 1, Main 2, Main 3 en CD. Lange voorstellen met losse werk- en herstelrondes worden in een Main-vak gebundeld. Lege velden worden overgeslagen en de gecontroleerde blokken worden samen in het Alternative-veld opgeslagen. Wijzigingen schakelen Use en Add uit totdat Check assigned laps opnieuw een ondertekende preview geeft.
 
-Bij Use AM/PM vraagt Model F om Yes of No als een gecontroleerde zone afwijkt van het Model E-voorstel voor dezelfde opname. Een wijziging in afstand of duur geeft op zichzelf geen waarschuwing. No laat de ingevulde template open. Yes bewaart de gecontroleerde handmatige indeling.
+Bij hardlopen vraagt Model F om Yes of No als een gecontroleerde zone afwijkt van het Model E-voorstel. Bij handmatig ingevulde Alternative-blokken tellen de gekozen zones rechtstreeks en worden tijden en rondes lokaal gecontroleerd. In het klokje staat de getelde zone rood als die afwijkt van de gemeten HR-zone.
 
 In de klokpopup staat een meegetelde Main-zone rood als die bij opslaan afweek van dezelfde ronde in het gecontroleerde Model E-voorstel. Die markering zit in de gevalideerde rondedata en wordt bij oudere trainingen niet achteraf ingevuld.
 

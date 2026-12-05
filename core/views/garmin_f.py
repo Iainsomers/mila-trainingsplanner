@@ -162,6 +162,14 @@ def garmin_type_f_ayc_view(request):
             fields, loads = checked_alternative_edit(part, edits, athlete)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
+        correction = max(0, int(athlete.alternative_hr_correction or 0))
+        for load in loads:
+            for lap in load["alt_laps"]:
+                raw = part["alternative_laps"][lap["lap"] - 1]
+                rate = raw.get("end_hr") or raw.get("average_hr")
+                measured_zone = hr_zone(athlete, rate + correction) if rate and 0 < rate < 300 else None
+                if measured_zone and measured_zone != lap["zone"]:
+                    lap["measured_zone"] = measured_zone
         return alternative_response(request, athlete, fields, loads)
     elif is_alternative:
         return JsonResponse({"ok": False, "message": "Use the checked Alternative proposal."}, status=400)

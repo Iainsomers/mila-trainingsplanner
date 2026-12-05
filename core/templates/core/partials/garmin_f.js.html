@@ -26,9 +26,6 @@
       if(edge==="top") cell.style.borderTop=border;
       if(edge==="bottom") cell.style.borderBottom=border;
     }
-    function alternativeZoneKey(text) {
-      return JSON.stringify(Array.from(text.matchAll(/\bZ\s*([1-6])\b/gi), match=>match[1]));
-    }
     var segmentLabels=["WU","Main 1","Main 2","Main 3","CD"];
     var segmentColors=["#1976d2","#cf3030","#c56800","#833ab4","#228348"];
     var segmentShades=["#e5f1ff","#ffe6e6","#fff0d9","#f0e5ff","#e1f4e7"];
@@ -155,8 +152,9 @@
           var notice=element("p",box,session.f_ai_allowed?"":"AI permission is required for an automatic suggestion.");
           notice.setAttribute("role","status");
           var actions=element("div",box);actions.className="d-flex flex-wrap gap-2 mb-2";
-          var checkedAlternative=null, alternativeBaseline=null, alternativeBusy=false, alternativeEdits=[], alternativeVersion=0;
+          var checkedAlternative=null, alternativeBusy=false, alternativeEdits=[], alternativeVersion=0, alternativeEdited=false;
           function invalidateAlternative(){
+            alternativeEdited=true;
             alternativeVersion++;
             checkedAlternative=null;
             useButtons.forEach(function(button){button.disabled=true;});
@@ -211,9 +209,6 @@
                 .map(lap=>lap.lap).filter(Number.isInteger)))].join(", ");
             });
           }
-          function editedAlternativeZones(){
-            return alternativeZoneKey(alternativeEdits.map(edit=>edit.text.value).join(" "));
-          }
           showAlternativeInputs();
           function getAlternative(action){
             if(alternativeBusy) return;
@@ -246,7 +241,6 @@
                         showAlternativeInputs();
                       }
                       fillAlternativeInputs(result.watch_loads);
-                      alternativeBaseline=editedAlternativeZones();
                     }
                     notice.textContent="Checked Alternative preview";
                   }
@@ -258,14 +252,14 @@
           }
           var retry=element("button",actions,"Analyze training");
           retry.type="button";retry.className="btn btn-sm btn-outline-primary";retry.disabled=!session.f_ai_allowed;
-          retry.onclick=function(){getAlternative("retry_alternative");};
+          retry.onclick=function(){getAlternative(alternativeEdited?"check_alternative":"retry_alternative");};
           var check=element("button",actions,"Check assigned laps");
           check.type="button";check.className="btn btn-sm btn-outline-primary";check.disabled=!alternativeEdits.length;
           check.onclick=function(){getAlternative("check_alternative");};
           var useButtons=daypartButtons(actions,function(slot,add,button){
             var proposal=checkedAlternative;
             if(current(box) && proposal && !alternativeBusy)
-              saveProposal(proposal,alternativeBaseline!==null && editedAlternativeZones()!==alternativeBaseline,
+              saveProposal(proposal,false,
                 slot,add,button,()=>current(box) && checkedAlternative===proposal);
           });
           var lapScroll=element("div",box);lapScroll.className="table-responsive";

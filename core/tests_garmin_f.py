@@ -40,6 +40,13 @@ class GarminFMappingTests(SimpleTestCase):
         self.assertEqual(list(fields), ["alt"])
         self.assertEqual(len(fields["alt"].split(" // ")), 3)
         self.assertEqual([lap["seconds"] for load in loads for lap in load["alt_laps"]], durations)
+        edits[1].update(text='40*(45"z3-15" z1)', laps=[])
+        fields, loads = checked_alternative_edit(part, edits, SimpleNamespace(alternative_hr_correction=0))
+        self.assertIn('40*(45"z3-15" z1)', fields["alt"])
+        self.assertEqual([lap["zone"] for lap in loads[1]["alt_laps"]], ["3", "1"] * 40)
+        self.assertEqual(sum(lap["seconds"] for lap in loads[2]["alt_laps"]), 614)
+        self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
+        self.assertTrue(all(lap["zone_source"] == "user" for load in loads for lap in load["alt_laps"]))
 
     def test_matches_sprints_and_mixed_reps_before_fast_200s(self):
         distances = [24, 78, 31, 81, 31, 845, 314, 560, 913, 310, 560, 916, 306,
@@ -341,7 +348,7 @@ class GarminFEndpointTests(TestCase):
         session = self.client.get(self.url).json()["results"][0]
         edits = [
             {"text": "Elliptical 5' Z1", "laps": [1], "role": "Warm-up"},
-            {"text": "Elliptical 8'05\" Z3", "laps": [2], "role": "Work"},
+            {"text": "Elliptical 8'05\" Z4", "laps": [2], "role": "Work"},
             {"text": "Elliptical 5' Z1", "laps": [3], "role": "Cooldown"},
         ]
         with patch("core.views.garmin_e.ask_model") as model:
@@ -364,6 +371,7 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(slot.source, "watch_f")
         laps = [lap for segment in slot.segments.filter(type="ALT").order_by("order")
                 for lap in segment.watch_alternative_data["laps"]]
+        self.assertEqual((laps[1]["zone"], laps[1]["measured_zone"]), ("4", "3"))
         self.assertEqual([lap["seconds"] for lap in laps], [300, 480, 300])
         slot.segments.create(type="CORE", order=1, text="1000m Z1")
         previous_loads = slot.watch_loads

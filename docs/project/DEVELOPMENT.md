@@ -259,6 +259,8 @@ Bij openen vraagt Model F met bestaande AI-toestemming automatisch het eerste ge
 
 Model F haalt ook gecontroleerde Model E-voorstellen voor Alternative op. De ondertekende F-opslag gebruikt dezelfde gemeten alt_laps per segment als Model E. Geen migratie nodig.
 
+Handmatige Alternative-blokken in Model F koppelen lokaal op duur en volgorde. De opgeslagen rondes tellen in de ingevoerde zones en behouden gemeten seconden en beschikbare HR. Een ontbrekend laatste Z1-herstel kan uit het begin van de cooldownronde komen als die ronde beide onderdelen bevat.
+
 De Model F-rondetabel formatteert duur binnen dezelfde JavaScript-scope voor hardloop- en Alternative-rondes. De JavaScript-regressie roept de Alternative-popup aan zonder formatter uit de afzonderlijke klokpopup.
 
 Model F Combine haalt geselecteerde opnames opnieuw op uit de gemeten bron, verlengt de rondetabel in chronologische volgorde en bindt de selectie aan gebruiker, atleet en datum met een ondertekend token. Opslaan loopt via de gewone F-validatie. Hardloopsessies en Alternative-sessies van dezelfde sport zijn combineerbaar. AI vereist toestemming voor alle geselecteerde bronnen. Geen migratie nodig.
