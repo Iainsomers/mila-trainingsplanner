@@ -27,3 +27,18 @@ class RiegelSettingsTests(TestCase):
         self.assertEqual(self.client.post(url, {**data, "riegel_factor_2": "1.061"}).status_code, 400)
         saved.refresh_from_db()
         self.assertEqual(saved.riegel_zones["2"]["factor"], "1.06")
+        data.update(riegel_reference_2="4:00", riegel_reference_3="3:10", riegel_distance_m="300",
+                    riegel_enabled="on")
+        self.assertRedirects(self.client.post(url, data), url)
+        page = self.client.get(url)
+        self.assertEqual(page.context["riegel_rows"][0]["reference"], "4:00")
+        self.assertEqual(page.context["riegel_rows"][1]["reference"], "3:10")
+        self.assertEqual(page.context["riegel_distance_m"], 300)
+        self.assertTrue(page.context["riegel_enabled"])
+        data.update(riegel_reference_2="", riegel_distance_m="")
+        del data["riegel_enabled"]
+        self.assertRedirects(self.client.post(url, data), url)
+        saved.refresh_from_db()
+        self.assertNotIn("reference", saved.riegel_zones["2"])
+        self.assertIsNone(saved.riegel_distance_m)
+        self.assertFalse(saved.riegel_enabled)

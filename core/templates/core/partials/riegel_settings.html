@@ -3,14 +3,15 @@
     <div class="d-flex align-items-center gap-3">
       <h2 id="riegel-title" class="h5 mb-0">Riegel formula</h2>
       <div class="form-check mb-0">
-        <input id="riegel-on-off" class="form-check-input" type="checkbox" {% if not can_edit_settings %}disabled{% endif %}>
+        <input id="riegel-on-off" name="riegel_enabled" class="form-check-input" type="checkbox"
+               {% if riegel_enabled %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
         <label class="form-check-label" for="riegel-on-off">On/off</label>
       </div>
     </div>
     <div class="d-flex align-items-center gap-2">
       <label class="small text-nowrap" for="riegel-distance">Distance (m)</label>
-      <input id="riegel-distance" class="form-control form-control-sm" style="width: 6rem;"
-             type="number" min="1" step="1" inputmode="numeric">
+      <input id="riegel-distance" name="riegel_distance_m" class="form-control form-control-sm" style="width: 6rem;"
+             type="number" min="1" max="999999999" step="1" inputmode="numeric" value="{{ riegel_distance_m|stringformat:'d' }}">
     </div>
   </div>
   {% if can_edit_settings %}<input type="hidden" name="save_riegel" value="1">{% endif %}
@@ -34,7 +35,8 @@
                      aria-label="Z{{ row.zone }} factor" value="{{ row.factor }}" pattern="[0-9]{1,2}([.,][0-9]{1,2})?" required {% if not can_edit_settings %}disabled{% endif %}></td>
           <td><input class="form-control form-control-sm" name="riegel_cutoff_{{ row.zone }}" data-cutoff type="number" min="1" max="999999999"
                      step="1" inputmode="numeric" aria-label="Z{{ row.zone }} cutoff in meters" value="{{ row.cutoff|stringformat:'d' }}" required {% if not can_edit_settings %}disabled{% endif %}></td>
-          <td><input class="form-control form-control-sm" data-reference placeholder="m:ss"
+          <td><input class="form-control form-control-sm" name="riegel_reference_{{ row.zone }}" data-reference placeholder="m:ss"
+                     value="{{ row.reference|default:'' }}" maxlength="13" pattern="[0-9]{1,6}:[0-5][0-9]([.,][0-9]{1,3})?"
                      aria-label="Z{{ row.zone }} 1000 meter time" autocomplete="off"></td>
           <td><output data-result-400 aria-label="Z{{ row.zone }} 400 meter result"></output></td>
           <td><output data-result-distance aria-label="Z{{ row.zone }} custom distance result"></output></td>

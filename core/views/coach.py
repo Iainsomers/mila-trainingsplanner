@@ -10805,7 +10805,21 @@ def settings_view(request):
                         or float(factor) <= 0 or not re.fullmatch(r"[0-9]{1,9}", cutoff)
                         or int(cutoff) <= 0):
                     return HttpResponse(f"Z{zone}: enter a positive factor with up to two decimals and a positive cutoff in whole meters.", status=400)
-                riegel_zones[str(zone)] = {"factor": f"{float(factor):.2f}", "cutoff": int(cutoff)}
+                previous = coach_settings.riegel_zones.get(str(zone), {})
+                reference = request.POST.get(f"riegel_reference_{zone}", previous.get("reference", "")).strip()
+                row = {"factor": f"{float(factor):.2f}", "cutoff": int(cutoff)}
+                if reference:
+                    if not re.fullmatch(r"[0-9]{1,6}:[0-5][0-9](?:[.,][0-9]{1,3})?", reference):
+                        return HttpResponse(f"Z{zone}: enter the 1000 m time as m:ss.", status=400)
+                    row["reference"] = reference
+                riegel_zones[str(zone)] = row
+            distance = request.POST.get("riegel_distance_m")
+            if distance is not None:
+                if distance and (not re.fullmatch(r"[0-9]{1,9}", distance) or int(distance) <= 0):
+                    return HttpResponse("Enter a positive distance in whole meters.", status=400)
+                coach_settings.riegel_distance_m = int(distance) if distance else None
+                coach_settings.riegel_enabled = request.POST.get("riegel_enabled") == "on"
+                riegel_fields.extend(["riegel_distance_m", "riegel_enabled"])
             coach_settings.riegel_zones = riegel_zones
             riegel_fields.append("riegel_zones")
         coach_settings.detailed_camps_enabled = (request.POST.get("detailed_camps_enabled") == "on")
@@ -10887,6 +10901,8 @@ def settings_view(request):
             {"zone": zone, **coach_settings.riegel_zones.get(str(zone), {"factor": "1.00", "cutoff": 1000})}
             for zone in range(2, 6)
         ],
+        "riegel_enabled": coach_settings.riegel_enabled,
+        "riegel_distance_m": coach_settings.riegel_distance_m,
         "can_edit_settings": can_edit_settings,
     })
 
