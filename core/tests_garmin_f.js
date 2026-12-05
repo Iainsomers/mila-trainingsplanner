@@ -140,7 +140,7 @@ async function main(){
   const popup=nodes.suggestInputPlaceholder;
   const beforeOverwrite=saved.length;
   suggestedUse.onclick();
-  assert(all(popup).some(n=>n.textContent==='Manual overwrite could not be matched with AI. Continue?'));
+  assert(all(popup).some(n=>n.textContent==='The counted zone differs from the measured zone. Continue?'));
   all(popup).find(n=>n.textContent==='No').onclick();
   assert.equal(saved.length,beforeOverwrite);
   assert.equal(suggestedMain.value,'1000m z4');

@@ -7,12 +7,12 @@ from django.core import signing
 from django.http import JsonResponse, QueryDict
 from django.views.decorators.http import require_http_methods
 
-from core.models import Athlete, GarminEConversation
+from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
-from core.views.garmin_e import conversation_identity, garmin_type_e_ayc_view, preview_digest
+from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
 from core.views.polar_raw import lap_zone_paces
 
 
@@ -26,7 +26,7 @@ def has_recorded_laps(session):
     return any(part.get("watch_loads") or part.get("alternative_laps") for part in session.get("parts", []))
 
 
-def checked_planned_match(part, raw_template, *, preview=False):
+def checked_planned_match(part, raw_template, *, preview=False, zone_basis="speed"):
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
     template = template_fields({**json.loads(raw_template), "wu": "", "cd": ""})
@@ -44,7 +44,7 @@ def checked_planned_match(part, raw_template, *, preview=False):
             seconds = sum(facts[lap-1]["duration_s"] for lap in laps)
             template[key] = f"{round(meters)}m" if meters >= 1 else f"{seconds:g}s"
             mapping[key] = [laps]
-    fields, loads = checked_mapping(part, template, mapping, [], distance_margin=distance_margin)
+    fields, loads = checked_mapping(part, template, mapping, [], zone_basis=zone_basis, distance_margin=distance_margin)
     recovery = [i for i, load in enumerate(loads, 1) if not load.get("work_rep")]
     for lap in recovery:
         if loads[lap-1]["seconds"] <= 180:
@@ -53,6 +53,7 @@ def checked_planned_match(part, raw_template, *, preview=False):
         if not (preview and before["work_rep"] and after["work_rep"]
                 and before["f_field"] != after["f_field"]):
             raise ValueError("A recovery lap exceeds three minutes.")
+    mark_overwritten_zones(loads, zone_basis)
     return template, mapping, recovery, fields, loads
 
 
@@ -81,36 +82,17 @@ def session_ai_allowed(athlete, session):
     return fit_ai_allowed(athlete) if session.get("is_fit_upload") else ai_allowed(athlete)
 
 
-def mark_overwritten_zones(user, athlete, session, part, loads, zone_basis):
-    """Compare counted zones to HR measurements or the cached speed suggestion."""
-    if zone_basis == "hr":
-        for load in loads:
-            if load.get("f_field") == "excluded" or load.get("segment") != "CORE" or not load.get("work_rep"):
-                continue
-            measured = (load.get("hr_zone") or load.get("pace_zone") or "").removeprefix("Z")
-            if measured in set("1234567") and measured != load["zone"]:
-                load["f_zone_overwritten"] = True
-                load["f_comparison_zone"] = measured
-        return
-    try:
-        identity = conversation_identity(user.pk, athlete.pk, session["start"], lap_facts(part))
-        state = GarminEConversation.objects.filter(
-            user=user, athlete=athlete, activity_key=identity,
-        ).values_list("state", flat=True).first()
-        if not state:
-            return
-        template, mapping = model_e_suggestion(part, state["part"])
-        _, baseline = checked_mapping(part, template, mapping, [], zone_basis=zone_basis,
-                                      distance_margin=preview_distance_tolerance)
-    except (ValueError, KeyError, TypeError):
-        return
-    for before, after in zip(baseline, loads):
-        if (after.get("f_field") != "excluded"
-                and before.get("segment") == after.get("segment") == "CORE"
-                and before.get("work_rep") and after.get("work_rep")):
-            if before["zone"] != after["zone"]:
-                after["f_zone_overwritten"] = True
-                after["f_comparison_zone"] = before["zone"]
+def mark_overwritten_zones(loads, zone_basis):
+    """Mark Main zones that differ from the selected measurement."""
+    keys = ("hr_zone", "pace_zone") if zone_basis == "hr" else ("pace_zone",)
+    zone_labels = {f"Z{zone}" for zone in "1234567"}
+    for load in loads:
+        if load.get("f_field") == "excluded" or load.get("segment") != "CORE" or not load.get("work_rep"):
+            continue
+        measured = next((load[key][1:] for key in keys if load.get(key) in zone_labels), None)
+        if measured and measured != load["zone"]:
+            load["f_zone_overwritten"] = True
+            load["f_comparison_zone"] = measured
 
 
 @login_required
@@ -220,6 +202,7 @@ def garmin_type_f_ayc_view(request):
                 return alternative_response(request, athlete, fields, loads, session)
             template, mapping, recovery, fields, loads = checked_planned_match(
                 part, request.POST.get("template", "{}"), preview=True,
+                zone_basis=request.POST.get("zone_basis", "speed"),
             )
         except (ValueError, KeyError, TypeError) as exc:
             detail = str(exc) if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError) else ""
@@ -352,8 +335,7 @@ def garmin_type_f_ayc_view(request):
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
-    if not prefill:
-        mark_overwritten_zones(request.user, athlete, session, part, loads, zone_basis)
+    mark_overwritten_zones(loads, zone_basis)
     loads = [load for load in loads if load.get("f_field") != "excluded"]
     record_match_sources(loads, session)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")

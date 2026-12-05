@@ -552,7 +552,7 @@ Bij hardlopen biedt Add block de keuzes Main en Sprint. Een Sprint staat direct 
 
 Model F toont voor Alternative vijf bewerkbare vakken met bronrondes: WU, Main 1, Main 2, Main 3 en CD. Lange voorstellen met losse werk- en herstelrondes worden in een Main-vak gebundeld. Lege velden worden overgeslagen en de gecontroleerde blokken worden samen in het Alternative-veld opgeslagen. Wijzigingen schakelen Use en Add uit totdat Check assigned laps opnieuw een ondertekende preview geeft.
 
-Bij hardlopen vraagt Model F om Yes of No bij een zoneafwijking. Met HR vergelijkt het de getelde zone met de gemeten eindhartslagzone, met tempo als terugval bij ontbrekende HR. Met Speed vergelijkt het met het beschikbare Model E-voorstel. Bij handmatig ingevulde Alternative-blokken tellen de gekozen zones rechtstreeks en worden tijden en rondes lokaal gecontroleerd. Als de gemeten HR-zone afwijkt, toont het klokje de gemeten zone in rood. De getelde zone staat in de tooltip.
+Bij hardlopen vraagt Model F om Yes of No bij een zoneafwijking. Met HR vergelijkt het de getelde zone met de gemeten eindhartslagzone, met tempo als terugval bij ontbrekende HR. Met Speed vergelijkt het met de gemeten tempozone. Bij handmatig ingevulde Alternative-blokken tellen de gekozen zones rechtstreeks en worden tijden en rondes lokaal gecontroleerd. Als de gemeten HR-zone afwijkt, toont het klokje de gemeten zone in rood. De getelde zone staat in de tooltip.
 
 In de klokpopup staat bij een afwijkende Main-zone de zone uit het gecontroleerde Model E-voorstel in rood. De getelde zone staat in de tooltip. Voor eerder gemarkeerde rondes zonder opgeslagen voorstelzone gebruikt de popup de beschikbare tempozone als die afwijkt.
 

@@ -55,17 +55,20 @@ class GarminFMappingTests(SimpleTestCase):
         self.assertEqual(assigned["main2"], [[13]])
         checked_mapping(part, suggested, assigned, [], distance_margin=preview_distance_tolerance)
 
-    def test_hr_comparison_uses_measured_zone_instead_of_speed_suggestion(self):
+    def test_red_zones_follow_selected_measurement(self):
         from core.views.garmin_f import mark_overwritten_zones
 
         loads = [
-            dict(segment="CORE", work_rep=True, zone="3", hr_zone="Z3", pace_zone="Z4"),
-            dict(segment="CORE", work_rep=True, zone="3", hr_zone="Z3", pace_zone="Z4"),
-            dict(segment="CORE", work_rep=True, zone="4", hr_zone="Z3", pace_zone="Z4"),
-            dict(segment="CORE", work_rep=True, zone="3", hr_zone=None, pace_zone="Z4"),
+            dict(segment="CORE", work_rep=True, zone=pace, pace_zone=f"Z{pace}", hr_zone=f"Z{hr}")
+            for pace, hr in [("3", "3"), ("3", "2"), ("4", "3"), ("4", "3"),
+                             ("5", "3"), ("5", "3"), ("5", "4")]
         ]
-        mark_overwritten_zones(None, None, {}, {}, loads, "hr")
-        self.assertEqual([lap.get("f_comparison_zone") for lap in loads], [None, None, "3", "4"])
+        speed_loads = deepcopy(loads)
+        mark_overwritten_zones(speed_loads, "speed")
+        self.assertFalse(any(lap.get("f_zone_overwritten") for lap in speed_loads))
+        mark_overwritten_zones(loads, "hr")
+        self.assertEqual([lap.get("f_comparison_zone") for lap in loads],
+                         [None, "2", "3", "3", "3", "3", "4"])
 
     def test_removed_high_zone_lap_is_excluded_before_recovery_validation(self):
         template, part, mapping, recovery = example()
