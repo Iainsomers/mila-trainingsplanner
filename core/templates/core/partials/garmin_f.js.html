@@ -25,7 +25,7 @@
       var time = String(session.start || "").match(/(?:^|[T ])(\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?/);
       if (!time) return false;
       var seconds = Number(time[1])*3600 + Number(time[2])*60 + Number(time[3] || 0);
-      return evaluationSlot === "1" ? seconds < 13*3600 : seconds > 12*3600;
+      return evaluationSlot === "1" ? seconds < 12*3600 : seconds > 12*3600;
     }
     function frameLapColumn(cell, index, edge) {
       var border="1px solid #9aa8b5";
@@ -89,7 +89,7 @@
       host.textContent = "";
       if (!data.ok) { host.textContent = data.message || "Could not load laps."; return; }
       if (!(data.results || []).length) {
-        host.textContent = evaluationSlot === "1" ? "No recordings starting before 13:00."
+        host.textContent = evaluationSlot === "1" ? "No recordings starting before 12:00."
           : evaluationSlot === "2" ? "No recordings starting after 12:00." : "No recordings for this date.";
         return;
       }

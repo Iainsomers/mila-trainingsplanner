@@ -9,14 +9,21 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete, GarminEConversation
 from core.garmin_d import hr_zone
-from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, model_e_suggestion, segment_targets, template_fields
+from core.garmin_f import FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, recording_daypart, segment_targets, template_fields
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import conversation_identity, garmin_type_e_ayc_view, preview_digest
 from core.views.polar_raw import lap_zone_paces
 
 
-def alternative_response(request, athlete, fields, loads):
+def record_match_sources(loads, session):
+    starts = session.get("f_combined_starts") or [session["start"]]
+    for load in loads:
+        load["f_recording_starts"] = starts
+
+
+def alternative_response(request, athlete, fields, loads, session):
+    record_match_sources(loads, session)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
         preview_digest(fields, loads)], salt="garmin-f-save")
     return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
@@ -113,6 +120,34 @@ def garmin_type_f_ayc_view(request):
                 )
                 part["training_fields"] = {}
         return JsonResponse(data)
+    if action == "auto_match":
+        if not athlete.garmin_model_f_auto_match:
+            return JsonResponse({"ok": False}, status=403)
+        try:
+            slot = int(request.POST.get("slot", "0"))
+            sessions = [s for s in data.get("results", []) if recording_daypart(s.get("start")) == slot]
+            if slot not in (1, 2) or len(sessions) != 1 or len(sessions[0]["parts"]) != 1:
+                raise ValueError
+            part = sessions[0]["parts"][0]
+            if (part.get("training_fields") or {}).get("alt"):
+                raise ValueError
+            template = template_fields(json.loads(request.POST.get("template", "{}")))
+            if not any(template[key] for key in ("main1", "main2", "main3")):
+                raise ValueError
+            facts = lap_facts({"watch_loads": part.get("watch_loads")})
+            expected = {key: segment_targets(key, text) for key, text in template.items()}
+            mapping = match_planned_laps(facts, expected)
+            fields, loads = checked_mapping(part, template, mapping, [])
+            if any(not load.get("work_rep") and load["seconds"] > 180 for load in loads):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            return JsonResponse({"ok": False})
+        for load in loads:
+            load["f_auto_slot"] = slot
+        record_match_sources(loads, sessions[0])
+        token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
+                               preview_digest(fields, loads)], salt="garmin-f-save")
+        return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
     try:
         session = next(s for s in data.get("results", []) if s.get("start") == request.POST.get("start"))
         index = int(request.POST.get("part", "0"))
@@ -144,12 +179,12 @@ def garmin_type_f_ayc_view(request):
             if is_alternative:
                 fields = proposal.get("training_fields") or {}
                 if proposal.get("e_usable") and fields.get("strength"):
-                    return alternative_response(request, athlete, {"strength": fields["strength"]}, [])
+                    return alternative_response(request, athlete, {"strength": fields["strength"]}, [], session)
                 text = fields.get("alt")
                 loads = proposal.get("watch_loads") or proposal.get("alternative_measured_loads")
                 if not proposal.get("e_usable") or not text or not loads:
                     return JsonResponse({"ok": False, "message": "Model E has no checked Alternative proposal."})
-                return alternative_response(request, athlete, {"alt": text}, loads)
+                return alternative_response(request, athlete, {"alt": text}, loads, session)
             template, mapping = model_e_suggestion(part, proposal)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)})
@@ -170,7 +205,7 @@ def garmin_type_f_ayc_view(request):
                 measured_zone = hr_zone(athlete, rate + correction) if rate and 0 < rate < 300 else None
                 if measured_zone and measured_zone != lap["zone"]:
                     lap["measured_zone"] = measured_zone
-        return alternative_response(request, athlete, fields, loads)
+        return alternative_response(request, athlete, fields, loads, session)
     elif is_alternative:
         return JsonResponse({"ok": False, "message": "Use the checked Alternative proposal."}, status=400)
     else:
@@ -245,6 +280,7 @@ def garmin_type_f_ayc_view(request):
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
     if not prefill:
         mark_overwritten_zones(request.user, athlete, session, part, loads, zone_basis)
+    record_match_sources(loads, session)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
     message = "Lap assignments checked." if prefill else "Lap assignments checked. Your template is unchanged."
     return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery,

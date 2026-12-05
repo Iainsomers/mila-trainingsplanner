@@ -1459,6 +1459,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     if not athlete:
         athlete = _get_flex_athlete_from_request(request, selected_plan)
 
+    automatic_watch_match = False
     if request.method == "POST" and request.POST.get("watch_origin","").strip().lower() in {"watch_e", "watch_f"}:
         from django.core import signing
         from core.views.garmin_e import preview_digest
@@ -1490,6 +1491,12 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             verified = signing.loads(request.POST.get("watch_validation",""),salt="garmin-f-save" if signed_origin == "watch_f" else "garmin-e-save",max_age=3600)
             if verified != expected:
                 raise ValueError
+            automatic_watch_match = signed_origin == "watch_f" and any(load.get("f_auto_slot") for load in loads)
+            if automatic_watch_match and (
+                not athlete.garmin_model_f_auto_match
+                or not all(load.get("f_auto_slot") == slot_index for load in loads)
+            ):
+                return HttpResponse("Automatic matching is unavailable for this daypart.", status=403)
         except (signing.BadSignature,ValueError,TypeError):
             return HttpResponse("Reopen the Garmin preview and review the measured proposal before saving.",status=400)
 
@@ -1875,6 +1882,14 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             elif not original_slot:
                 original_slot = _get_effective_slot(display_plan, athlete, d, slot_index, prefetch_segments=True)["visible_slot"] if display_plan else None
         watch_preserve_source = original_slot
+        if automatic_watch_match:
+            from core.views.calendar import _slot_modal_prefill_texts, _slot_has_race
+            planned = _slot_modal_prefill_texts(original_slot)
+            if (not original_slot or getattr(original_slot, "source", "planned") != "planned"
+                    or getattr(original_slot, "watch_training_snapshot", None)
+                    or _slot_has_race(original_slot) or planned["alt_text"] or planned["sprint_text"]
+                    or any(planned[key] != request.POST.get(key, "") for key in ("wu_text", "core_text", "cd_text"))):
+                return HttpResponse("The planned training has changed.", status=409)
         append_running = bool(running_add and getattr(original_slot, "watch_loads", None)
                               and any(segment.type == "CORE" for segment in original_slot.segments.all()))
         if append_running:
@@ -1891,6 +1906,10 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             original_watch_plan = {"segments": _week_segment_payload(original_slot), "segment_order":getattr(original_slot, "segment_order", [])}
     if athlete:
         slot, _ = TrainingSlot.objects.get_or_create(date=d, slot_index=slot_index, plan=selected_plan, athlete=athlete)
+        if automatic_watch_match:
+            slot = TrainingSlot.objects.select_for_update().get(pk=slot.pk)
+            if slot.source != "planned" or slot.watch_training_snapshot:
+                return HttpResponse("A recording is already linked to this daypart.", status=409)
         is_override = True
     else:
         slot, _ = TrainingSlot.objects.get_or_create(date=d, slot_index=slot_index, plan=selected_plan, athlete=None)
@@ -2504,6 +2523,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         slot.save(update_fields=["watch_training_snapshot"])
     _bump_stats_version()
 
+    if automatic_watch_match:
+        return HttpResponse(status=204)
     if _is_flex_source(request):
         resp = HttpResponse("")
         resp["HX-Trigger"] = "closeModal"

@@ -11922,6 +11922,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         "see_desired_improvement_points": getattr(athlete, "see_desired_improvement_points", False),
         "garmin_fit_upload_enabled": getattr(athlete, "garmin_fit_upload_enabled", False),
         "garmin_model_f_enabled": athlete.garmin_model_f_enabled,
+        "garmin_model_f_auto_match": athlete.garmin_model_f_auto_match,
         "garmin_connection_enabled": getattr(athlete, "garmin_connection_enabled", False),
         "oura_connection_enabled": getattr(athlete, "oura_connection_enabled", False),
         "oura_auto_import_enabled": getattr(athlete, "oura_auto_import_enabled", False),
@@ -11995,6 +11996,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         else:
             form["garmin_fit_upload_enabled"] = (request.POST.get("garmin_fit_upload_enabled") == "on")
         form["garmin_model_f_enabled"] = athlete.garmin_model_f_enabled if self_view else request.POST.get("garmin_model_f_enabled") == "on"
+        form["garmin_model_f_auto_match"] = request.POST.get("garmin_model_f_auto_match") == "on"
         form["garmin_connection_enabled"] = athlete.garmin_connection_enabled if self_view else request.POST.get("garmin_connection_enabled") == "on"
         if self_view:
             form["oura_connection_enabled"] = getattr(athlete, "oura_connection_enabled", False)
@@ -12223,6 +12225,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             if athlete.oura_auto_import_enabled != form["oura_auto_import_enabled"]:
                 athlete.oura_next_check_at = None
             athlete.oura_auto_import_enabled = form["oura_auto_import_enabled"]
+            athlete.garmin_model_f_auto_match = form["garmin_model_f_auto_match"]
             if not self_view:
                 athlete.see_desired_improvement_points = form["see_desired_improvement_points"]
             if not self_view:

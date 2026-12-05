@@ -24,6 +24,8 @@ from core.models import (
     TrainingSlot,
     TrainingSegment,
     TrainingPlan,
+    GarminActivity,
+    GarminActivitySummary,
     Athlete,
     Group,
     AthleteBasePlanningBlock,
@@ -940,6 +942,16 @@ def _clone_slot_for_display(slot):
         clone.watch_display_source = clone.watch_training_snapshot.get("source", "")
     else:
         clone.watch_display_source = clone.source
+    watch_loads = clone.watch_loads
+    if clone.source == "planned" and isinstance(clone.watch_training_snapshot, dict):
+        watch_loads = clone.watch_training_snapshot.get("watch_loads", [])
+    clone.watch_automatched = any(
+        isinstance(load, dict) and load.get("f_auto_slot") for load in (watch_loads or [])
+    )
+    clone.matched_watch_starts = {
+        start for load in (watch_loads or []) if isinstance(load, dict)
+        for start in load.get("f_recording_starts", []) if isinstance(start, str)
+    }
     for segment in segments:
         segment.slot = clone
     return clone
@@ -4008,6 +4020,25 @@ def athlete_year_calendar_view(request):
     full_start = start
     weeks = 53
     end = start + timedelta(days=(weeks * 7) - 1)
+    recorded_dayparts = {}
+    if selected_athlete:
+        from core.garmin_f import recording_daypart
+        for model in (GarminActivity, GarminActivitySummary):
+            starts = model.objects.filter(
+                athlete=selected_athlete, activity_start__date__range=(start, min(end, today)),
+            ).values_list("activity_start", flat=True).order_by()
+            for recorded in starts:
+                local_start = timezone.localtime(recorded)
+                timestamp = local_start.isoformat()
+                key = (local_start.date(), recording_daypart(timestamp))
+                recorded_dayparts.setdefault(key, set()).add(timestamp)
+
+    def pending_watch(day, daypart, slot):
+        recordings = recorded_dayparts.get((day, daypart), set())
+        if not str(getattr(slot, "watch_display_source", "")).startswith("watch_"):
+            return bool(recordings)
+        matched = getattr(slot, "matched_watch_starts", set())
+        return bool(matched and recordings - matched)
 
     whereabouts_owner = selected_athlete.owner if selected_athlete else None
     whereabouts_dots = _whereabout_dots(
@@ -4441,6 +4472,7 @@ def athlete_year_calendar_view(request):
                 "is_override": k1 in has_fix_keys,
                 "check": check1,
                 "slot_index": 1,
+                "pending_watch": pending_watch(day, 1, slot1),
                 "plan_id": slot1.plan_id if slot1 and getattr(slot1, "plan_id", None) else (plan1.id if plan1 else ""),
                 "modal_prefill": _slot_modal_prefill_texts(slot1),
                 "watch_main_reps_json": json.dumps(getattr(slot1, "watch_main_reps", []) or [], separators=(",", ":")),
@@ -4457,6 +4489,7 @@ def athlete_year_calendar_view(request):
                 "is_override": k2 in has_fix_keys,
                 "check": check2,
                 "slot_index": 2,
+                "pending_watch": pending_watch(day, 2, slot2),
                 "plan_id": slot2.plan_id if slot2 and getattr(slot2, "plan_id", None) else (plan2.id if plan2 else ""),
                 "modal_prefill": _slot_modal_prefill_texts(slot2),
                 "watch_main_reps_json": json.dumps(getattr(slot2, "watch_main_reps", []) or [], separators=(",", ":")),
@@ -4772,6 +4805,8 @@ def athlete_year_calendar_view(request):
             "show_polar_tools": bool(is_ayc_coach or (selected_athlete and getattr(selected_athlete, "polar_enabled", False))),
             "show_garmin_e": bool(selected_athlete),
             "show_garmin_f": bool(selected_athlete and selected_athlete.garmin_model_f_enabled),
+            "auto_match_garmin_f": bool(selected_athlete and selected_athlete.garmin_model_f_enabled
+                                        and selected_athlete.garmin_model_f_auto_match),
             "show_session_km": bool(selected_athlete and getattr(selected_athlete, "see_session_km", True)),
             "show_session_zones": bool(selected_athlete and getattr(selected_athlete, "see_session_zones", True)),
             "show_training_reports": show_training_reports,

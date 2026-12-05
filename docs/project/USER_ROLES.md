@@ -163,3 +163,5 @@ Reacties op trainingsevaluaties volgen de bestaande evaluatiezichtbaarheid en co
 
 
 Garmin F (3 december 2026): `Athlete.garmin_model_f_enabled` is standaard false. Alleen een bevoegde coach kan dit bij Athlete Info > General > Connections wijzigen. De atleet krijgt deze instelling niet en kan haar niet via POST veranderen. De F-reader, koppeling en import controleren toegankelijke atleet en opt-in server-side. Bestaande Garmin/FIT-AI-toestemming blijft vereist voor de modelaanroep; handmatige koppeling verstuurt geen AI-data.
+
+De afzonderlijke instelling Automatically match planned training staat standaard uit. De bevoegde coach en de atleet zelf kunnen die wijzigen. De automatische koppeling vereist dat Model F ook aanstaat en gebruikt lokale rondematching.

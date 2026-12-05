@@ -181,6 +181,44 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_auto_match_requires_opt_in_and_cannot_save_twice(self):
+        from core.models import TrainingPlan
+        plan = TrainingPlan.objects.create(owner=self.coach, name=f"Flex Planner {self.coach.pk}")
+        planned = TrainingSlot.objects.create(plan=plan, athlete=self.athlete, date="2026-11-14", slot_index=1)
+        planned.segments.create(type="WU", text=self.template["wu"])
+        planned.segments.create(type="CORE", text="2*1000m z2 // 500m z3")
+        planned.segments.create(type="CD", text=self.template["cd"])
+        diary = reverse("athlete_year_calendar") + "?" + urlencode(
+            dict(athlete=self.athlete.pk, start="2026-11-09"))
+        self.assertContains(self.client.get(diary), 'data-pending-watch data-date="2026-11-14" data-slot="1"')
+        payload = {"action": "auto_match", "slot": "1", "template": json.dumps(self.template)}
+        self.assertEqual(self.client.post(self.url, payload).status_code, 403)
+        self.athlete.garmin_model_f_auto_match = True
+        self.athlete.save(update_fields=["garmin_model_f_auto_match"])
+        self.assertFalse(self.client.post(self.url, {**payload, "slot": "2"}).json()["ok"])
+        with patch("core.views.garmin_f.ask_model") as model:
+            proposal = self.client.post(self.url, payload).json()
+        model.assert_not_called()
+        self.assertTrue(proposal["ok"], proposal)
+        save_url = reverse("slot_modal", args=[2026, 11, 14, 1]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, plan=plan.pk, source="athlete_year"))
+        data = {"wu_text": proposal["fields"]["wu"], "core_text": proposal["fields"]["main"],
+                "cd_text": proposal["fields"]["cd"], "watch_origin": "watch_f",
+                "watch_loads": json.dumps(proposal["watch_loads"]), "watch_validation": proposal["validation"]}
+        self.assertEqual(self.client.post(save_url, data).status_code, 204)
+        planned.refresh_from_db()
+        self.assertEqual(planned.source, "watch_f")
+        self.assertEqual(planned.watch_loads[0]["f_auto_slot"], 1)
+        self.assertEqual(self.client.post(save_url, data).status_code, 409)
+        page = self.client.get(diary)
+        self.assertContains(page, 'watch-source-indicator watch-automatic')
+        self.assertNotContains(page, 'data-pending-watch data-date="2026-11-14" data-slot="1"')
+        GarminActivitySummary.objects.create(
+            athlete=self.athlete, activity_id="second-am", activity_date="2026-11-14",
+            activity_start=datetime(2026, 11, 14, 9, tzinfo=timezone.utc),
+        )
+        self.assertContains(self.client.get(diary), 'data-pending-watch data-date="2026-11-14" data-slot="1"')
+
     def test_open_never_asks_ai_and_optin_enforced(self):
         with patch("core.views.garmin_f.ask_model") as model:
             data=self.client.get(self.url).json()

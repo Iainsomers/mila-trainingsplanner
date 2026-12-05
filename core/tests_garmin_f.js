@@ -231,7 +231,7 @@ async function main(){
   assert(compactDom.some(n=>n.tag==='td' && n.textContent==='WU'));
   assert(compactDom.some(n=>n.textContent?.startsWith('Laps matched.')));
   for(const [slot,expected] of [
-    ['1',['10:00','12:00','12:00','12:59']],
+    ['1',['10:00']],
     ['2',['16:00','12:00','12:59','13:00']],
   ]){
     context.activeEvaluationSlot=slot;

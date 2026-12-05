@@ -10,6 +10,18 @@ from core.parser import parse_segment_text
 
 FIELDS = ("wu", "main1", "main2", "main3", "cd")
 LABELS = dict(zip(FIELDS, ("WU", "Main 1", "Main 2", "Main 3", "CD")))
+
+
+def recording_daypart(start):
+    """Classify the local start time shown in the Diary."""
+    try:
+        time = datetime.fromisoformat(start).time()
+    except (TypeError, ValueError):
+        return None
+    seconds = time.hour * 3600 + time.minute * 60 + time.second + time.microsecond / 1_000_000
+    return 1 if seconds < 43200 else 2 if seconds > 43200 else None
+
+
 SYSTEM = """Match measured laps to the immutable user template. Never rewrite training text,
 zones, distances, times or measurements. Return JSON: reply (short Dutch question if
 uncertain), mapping {wu:[[1,2]],main1:[[3],[5]],main2:[],main3:[],cd:[]}.
@@ -291,6 +303,22 @@ def first_complete_match(facts, reps, recovery):
         else:
             return None
     return groups
+
+
+def match_planned_laps(facts, expected):
+    """Require the same complete assignment from both chronological directions."""
+    reps = [rep for key in FIELDS for rep in expected[key]]
+    forward = first_complete_match(facts, reps, set())
+    backward = first_complete_match(facts[::-1], reps[::-1], set())
+    if not forward or not backward or forward != [group[::-1] for group in reversed(backward)]:
+        raise ValueError("The plan did not match one unambiguous sequence.")
+    mapping = {}
+    offset = 0
+    for key in FIELDS:
+        count = len(expected[key])
+        mapping[key] = forward[offset:offset + count]
+        offset += count
+    return mapping
 
 
 def find_laps(facts, expected, entered, recovery):

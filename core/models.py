@@ -503,6 +503,7 @@ class Athlete(models.Model):
     oura_next_check_at = models.DateTimeField(null=True, blank=True)
     oura_last_check_at = models.DateTimeField(null=True, blank=True)
     garmin_model_f_enabled = models.BooleanField(default=False)
+    garmin_model_f_auto_match = models.BooleanField(default=False)
     garmin_connection_enabled = models.BooleanField(default=False)
     last_active_at = models.DateTimeField(null=True, blank=True)
     garmin_ai_consent_at = models.DateTimeField(null=True, blank=True)

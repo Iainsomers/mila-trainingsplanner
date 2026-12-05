@@ -264,6 +264,9 @@
   }
 
   .watch-source-indicator:hover { color: #0d6efd; }
+  .watch-source-indicator.watch-pending { color: #b42318; }
+  .watch-source-indicator.watch-matched { color: #167447; }
+  .watch-source-indicator.watch-automatic { color: #7639a4; }
   .watch-version-switch { border:1px solid #adb5bd; border-radius:3px; padding:0 3px; background:white; color:#52606d; font-size:10px; line-height:15px; flex-shrink:0; }
   .watch-source-indicator:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; border-radius: 3px; }
 
@@ -1390,20 +1393,20 @@
           </span>
         </div>
         <div class="ayc-mobile-slots">
-          {% if mobile_day.slot1.slot or mobile_day.slot2.slot or mobile_day.slot1.whereabouts or athlete_extended_edit_rights %}
+          {% if mobile_day.slot1.slot or mobile_day.slot2.slot or mobile_day.slot1.pending_watch or mobile_day.slot2.pending_watch or mobile_day.slot1.whereabouts or athlete_extended_edit_rights %}
           {% with cell=mobile_day.slot1 %}
           {% if cell.slot or cell.whereabouts or athlete_extended_edit_rights %}
           <div class="ayc-mobile-slot">
             <div class="ayc-mobile-slot-label">AM</div>
-            <div class="slotbox" data-date="{{ cell.day|date:'Y-m-d' }}" data-slot-index="{{ cell.slot_index }}" data-lactate-values="{{ cell.lactate_values_json|default:'{}'|escape }}" data-plan-id="{{ cell.plan_id }}" data-prefill-wu="{{ cell.modal_prefill.wu_text|default:''|escape }}" data-prefill-mob="{{ cell.modal_prefill.mob_text|default:''|escape }}" data-prefill-sprint="{{ cell.modal_prefill.sprint_text|default:''|escape }}" data-prefill-core="{{ cell.modal_prefill.core_text|default:''|escape }}" data-prefill-core2="{{ cell.modal_prefill.core2_text|default:''|escape }}" data-prefill-alt="{{ cell.modal_prefill.alt_text|default:''|escape }}" data-prefill-cd="{{ cell.modal_prefill.cd_text|default:''|escape }}">{% if cell.slot %}{% include "core/partials/ayc_slot_segments.html" with cell=cell %}{% elif not simple_diary_view %}{% include "core/partials/whereabout_dots.html" with cell=cell %}{% endif %}{% if not simple_diary_view %}<button type="button" class="btn btn-sm btn-outline-secondary ayc-mobile-open-training" onclick="event.preventDefault(); event.stopPropagation(); window.openAycSlotModal(this.closest('.slotbox'))">Open</button>{% endif %}</div>
+            <div class="slotbox" data-date="{{ cell.day|date:'Y-m-d' }}" data-slot-index="{{ cell.slot_index }}" data-lactate-values="{{ cell.lactate_values_json|default:'{}'|escape }}" data-plan-id="{{ cell.plan_id }}" data-prefill-wu="{{ cell.modal_prefill.wu_text|default:''|escape }}" data-prefill-mob="{{ cell.modal_prefill.mob_text|default:''|escape }}" data-prefill-sprint="{{ cell.modal_prefill.sprint_text|default:''|escape }}" data-prefill-core="{{ cell.modal_prefill.core_text|default:''|escape }}" data-prefill-core2="{{ cell.modal_prefill.core2_text|default:''|escape }}" data-prefill-alt="{{ cell.modal_prefill.alt_text|default:''|escape }}" data-prefill-cd="{{ cell.modal_prefill.cd_text|default:''|escape }}">{% if cell.slot %}{% include "core/partials/ayc_slot_segments.html" with cell=cell %}{% elif not simple_diary_view %}{% include "core/partials/whereabout_dots.html" with cell=cell %}{% include "core/partials/ayc_pending_watch.html" with cell=cell %}{% endif %}{% if not simple_diary_view %}<button type="button" class="btn btn-sm btn-outline-secondary ayc-mobile-open-training" onclick="event.preventDefault(); event.stopPropagation(); window.openAycSlotModal(this.closest('.slotbox'))">Open</button>{% endif %}</div>
           </div>
           {% endif %}
           {% endwith %}
           {% with cell=mobile_day.slot2 %}
-          {% if cell.slot or athlete_extended_edit_rights %}
+          {% if cell.slot or cell.pending_watch or athlete_extended_edit_rights %}
           <div class="ayc-mobile-slot">
             <div class="ayc-mobile-slot-label">PM</div>
-            <div class="slotbox" data-date="{{ cell.day|date:'Y-m-d' }}" data-slot-index="{{ cell.slot_index }}" data-lactate-values="{{ cell.lactate_values_json|default:'{}'|escape }}" data-plan-id="{{ cell.plan_id }}" data-prefill-wu="{{ cell.modal_prefill.wu_text|default:''|escape }}" data-prefill-mob="{{ cell.modal_prefill.mob_text|default:''|escape }}" data-prefill-sprint="{{ cell.modal_prefill.sprint_text|default:''|escape }}" data-prefill-core="{{ cell.modal_prefill.core_text|default:''|escape }}" data-prefill-core2="{{ cell.modal_prefill.core2_text|default:''|escape }}" data-prefill-alt="{{ cell.modal_prefill.alt_text|default:''|escape }}" data-prefill-cd="{{ cell.modal_prefill.cd_text|default:''|escape }}">{% if cell.slot %}{% include "core/partials/ayc_slot_segments.html" with cell=cell %}{% endif %}{% if not simple_diary_view %}<button type="button" class="btn btn-sm btn-outline-secondary ayc-mobile-open-training" onclick="event.preventDefault(); event.stopPropagation(); window.openAycSlotModal(this.closest('.slotbox'))">Open</button>{% endif %}</div>
+            <div class="slotbox" data-date="{{ cell.day|date:'Y-m-d' }}" data-slot-index="{{ cell.slot_index }}" data-lactate-values="{{ cell.lactate_values_json|default:'{}'|escape }}" data-plan-id="{{ cell.plan_id }}" data-prefill-wu="{{ cell.modal_prefill.wu_text|default:''|escape }}" data-prefill-mob="{{ cell.modal_prefill.mob_text|default:''|escape }}" data-prefill-sprint="{{ cell.modal_prefill.sprint_text|default:''|escape }}" data-prefill-core="{{ cell.modal_prefill.core_text|default:''|escape }}" data-prefill-core2="{{ cell.modal_prefill.core2_text|default:''|escape }}" data-prefill-alt="{{ cell.modal_prefill.alt_text|default:''|escape }}" data-prefill-cd="{{ cell.modal_prefill.cd_text|default:''|escape }}">{% if cell.slot %}{% include "core/partials/ayc_slot_segments.html" with cell=cell %}{% else %}{% include "core/partials/ayc_pending_watch.html" with cell=cell %}{% endif %}{% if not simple_diary_view %}<button type="button" class="btn btn-sm btn-outline-secondary ayc-mobile-open-training" onclick="event.preventDefault(); event.stopPropagation(); window.openAycSlotModal(this.closest('.slotbox'))">Open</button>{% endif %}</div>
           </div>
           {% endif %}
           {% endwith %}
@@ -2037,6 +2040,7 @@
                   <div class="slotbox{% if cell.day > today %} disabled{% endif %}" data-date="{{ cell.day|date:'Y-m-d' }}" data-slot-index="{{ cell.slot_index }}" data-lactate-values="{{ cell.lactate_values_json|default:'{}'|escape }}" data-plan-id="" data-prefill-wu="" data-prefill-mob="" data-prefill-sprint="" data-prefill-core="" data-prefill-core2="" data-prefill-alt="" data-prefill-cd="">
                   </div>
                 {% endif %}
+                {% if not cell.slot %}{% include "core/partials/ayc_pending_watch.html" with cell=cell %}{% endif %}
                 {% if not simple_diary_view and not cell.slot and cell.whereabouts %}<div class="whereabout-empty-marker">{% include "core/partials/whereabout_dots.html" with cell=cell %}</div>{% endif %}
               </div>
             </td>
@@ -2073,6 +2077,7 @@
                   <div class="slotbox{% if cell.day > today %} disabled{% endif %}" data-date="{{ cell.day|date:'Y-m-d' }}" data-slot-index="{{ cell.slot_index }}" data-lactate-values="{{ cell.lactate_values_json|default:'{}'|escape }}" data-plan-id="" data-prefill-wu="" data-prefill-mob="" data-prefill-sprint="" data-prefill-core="" data-prefill-core2="" data-prefill-alt="" data-prefill-cd="">
                   </div>
                 {% endif %}
+                {% if not cell.slot %}{% include "core/partials/ayc_pending_watch.html" with cell=cell %}{% endif %}
                 {% if not simple_diary_view and not cell.slot and cell.whereabouts %}<div class="whereabout-empty-marker">{% include "core/partials/whereabout_dots.html" with cell=cell %}</div>{% endif %}
               </div>
             </td>
@@ -3693,6 +3698,64 @@
   if (polarButtonA) polarButtonA.addEventListener("click", function() { showWatchModel("A"); });
   if (polarButtonB) polarButtonB.addEventListener("click", function() { showWatchModel("B"); });
   {% include "core/partials/garmin_f.js.html" %}
+  document.querySelectorAll("[data-pending-watch]").forEach(function(button) {
+    button.addEventListener("click", function(event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      activeDate = button.dataset.date;
+      activeEvaluationSlot = button.dataset.slot;
+      if (document.getElementById("suggestInputBtnF")) showGarminF();
+      else if (document.getElementById("suggestInputBtnE")) showWatchModel("E");
+    });
+  });
+  {% if auto_match_garmin_f %}
+  async function matchPlannedWatchTrainings() {
+    var pending = new Map();
+    document.querySelectorAll(".slotbox [data-pending-watch]").forEach(function(button) {
+      var box = button.closest(".slotbox");
+      if (box.dataset.prefillCore && !box.dataset.prefillAlt && !box.dataset.prefillSprint
+          && !box.querySelector("[data-watch-model]")) {
+        pending.set(button.dataset.date + "/" + button.dataset.slot, {button, box});
+      }
+    });
+    var saved = false;
+    for (var {button, box} of pending.values()) {
+      if (watchPreviewSequence || document.getElementById("commentModal").style.display === "flex") break;
+      var day = button.dataset.date, daypart = button.dataset.slot;
+      var mains = box.dataset.prefillCore.split(" // ");
+      if (mains.length > 3) continue;
+      var template = {wu: box.dataset.prefillWu || "", main1: mains[0], main2: mains[1] || "",
+                      main3: mains[2] || "", cd: box.dataset.prefillCd || ""};
+      var body = new FormData();
+      body.append("action", "auto_match");
+      body.append("slot", daypart);
+      body.append("template", JSON.stringify(template));
+      var options = {method: "POST", credentials: "same-origin", headers: {"X-CSRFToken": getCookie("csrftoken")}};
+      try {
+        var result = await fetch("/integrations/garmin/type-f-ayc/?athlete=" + encodeURIComponent(activeAthlete) +
+          "&date=" + encodeURIComponent(day), {...options, body}).then(response => response.json());
+        if (!result.ok || watchPreviewSequence || document.getElementById("commentModal").style.display === "flex") continue;
+        var save = new FormData();
+        save.append("wu_text", result.fields.wu);
+        save.append("core_text", result.fields.main);
+        save.append("cd_text", result.fields.cd);
+        save.append("watch_origin", "watch_f");
+        save.append("watch_loads", JSON.stringify(result.watch_loads));
+        save.append("watch_validation", result.validation);
+        var response = await fetch("/slot-modal/" + day.replaceAll("-", "/") + "/" + daypart +
+          "/?source=athlete_year&athlete=" + encodeURIComponent(activeAthlete) +
+          "&plan=" + encodeURIComponent(box.dataset.planId || ""), {...options, body: save});
+        if (response.status === 204) saved = true;
+      } catch (_) {
+        // A recording remains available for manual review.
+      }
+    }
+    if (saved && !watchPreviewSequence && document.getElementById("commentModal").style.display !== "flex") {
+      window.location.reload();
+    }
+  }
+  matchPlannedWatchTrainings();
+  {% endif %}
   if (document.getElementById("suggestInputBtnE")) document.getElementById("suggestInputBtnE").addEventListener("click", function() { showWatchModel("E"); });
   document.getElementById("suggestInputPlaceholderClose").addEventListener("click", hideSuggestInputPlaceholder);
   var watchPreviewPopup = document.getElementById("suggestInputPlaceholder");
