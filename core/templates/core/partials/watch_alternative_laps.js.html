@@ -36,7 +36,8 @@ function renderWatchAlternativeLaps(button, body) {
       const time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0")
         + (fraction ? "." + String(fraction).padStart(3, "0").replace(/0+$/, "") : "");
       for (const value of [lap.lap, lap.rep, lap.role || block.role, time]) cell(row, value);
-      const zoneCell = cell(row, lap.zone ? "Z" + lap.zone : null);
+      const displayedZone = lap.measured_zone || lap.zone;
+      const zoneCell = cell(row, displayedZone ? "Z" + displayedZone : null);
       if (lap.measured_zone && lap.measured_zone !== lap.zone) {
         zoneCell.className = "text-danger fw-bold";
         zoneCell.title = "Counted as Z" + lap.zone + " · Measured HR zone Z" + lap.measured_zone;
