@@ -3693,8 +3693,15 @@
   {% include "core/partials/garmin_f.js.html" %}
   if (document.getElementById("suggestInputBtnE")) document.getElementById("suggestInputBtnE").addEventListener("click", function() { showWatchModel("E"); });
   document.getElementById("suggestInputPlaceholderClose").addEventListener("click", hideSuggestInputPlaceholder);
-  document.getElementById("suggestInputPlaceholder").addEventListener("click", function(event) {
-    if (event.target === this) hideSuggestInputPlaceholder();
+  var watchPreviewPopup = document.getElementById("suggestInputPlaceholder");
+  var watchPreviewBackdropPressed = false;
+  watchPreviewPopup.addEventListener("pointerdown", function(event) {
+    watchPreviewBackdropPressed = event.target === this;
+  });
+  watchPreviewPopup.addEventListener("click", function(event) {
+    var startedOnBackdrop = watchPreviewBackdropPressed;
+    watchPreviewBackdropPressed = false;
+    if (startedOnBackdrop && event.target === this) hideSuggestInputPlaceholder();
   });
   document.addEventListener("keydown", function(event) {
     if (event.key === "Escape" && document.getElementById("suggestInputPlaceholder").style.display === "flex") {

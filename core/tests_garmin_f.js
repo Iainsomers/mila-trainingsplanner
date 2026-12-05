@@ -15,6 +15,28 @@ class Element {
   get lastChild(){return this.children.at(-1);}
 }
 const tick = () => new Promise(resolve=>setImmediate(resolve));
+function testBackdropDismissal(){
+  const template = fs.readFileSync('core/templates/core/athlete_year_calendar.html','utf8');
+  const handlers = template.slice(
+    template.indexOf('  var watchPreviewPopup ='),
+    template.indexOf('  document.addEventListener("keydown"', template.indexOf('  var watchPreviewPopup ='))
+  );
+  const popup = new Element();
+  const input = popup.appendChild(new Element('input'));
+  let closed = 0;
+  vm.runInNewContext(handlers, {
+    document: {getElementById: () => popup},
+    hideSuggestInputPlaceholder: () => { closed++; },
+  });
+  popup.listeners.pointerdown.call(popup, {target: input, pointerType: 'mouse'});
+  popup.listeners.click.call(popup, {target: popup});
+  assert.strictEqual(closed, 0);
+  popup.listeners.pointerdown.call(popup, {target: popup, pointerType: 'touch'});
+  popup.listeners.click.call(popup, {target: popup});
+  assert.strictEqual(closed, 1);
+}
+testBackdropDismissal();
+
 async function main(){
   const nodes={}, calls=[], saved=[];
   let finish, autoSuggest=false, alternative=false, twoRuns=false;

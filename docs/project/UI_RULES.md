@@ -562,4 +562,6 @@ In de mobiele Individual Plans Day cards toont Week per AM- en PM-dagdeel naast 
 Model F toont Engelse status- en foutmeldingen onder Recovery laps. Check assigned laps valideert de ingevulde groepen lokaal en geeft bij een geldige koppeling Use en Add vrij.
 
 Model F toont de opnamedatum als DD-MM-JJJJ met uren en minuten uit de opname. De hardlooprondetabel heeft vier kaders voor ronde/afstand/tijd, tempo/tempozone, hartslag/hartslagzone en segment.
+
+De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar ook begon. Tekst selecteren vanuit een invoerveld houdt de pop-up open.
 - In de trainingsweergave worden duren boven 20 minuten bij Alternative en Strength afgerond op de dichtstbijzijnde hele minuut. De oorspronkelijke tekst en gemeten tijden blijven beschikbaar.
