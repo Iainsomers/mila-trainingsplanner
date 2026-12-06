@@ -1915,7 +1915,7 @@ class PlanningOverviewTests(TestCase):
                 response = self.client.get("/coach/daily-overview-other/", {"vital": vital})
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, '<section class="overview-block">')
-                self.assertContains(response, "Average from")
+                self.assertContains(response, "Six-month baseline from")
                 self.assertNotContains(response, "Open evaluations from")
 
     def test_staff_team_overview_landing_uses_view_tiles_without_athlete_list(self):
@@ -2369,7 +2369,7 @@ class PlanningOverviewTests(TestCase):
             for clock in (time(7, 59), time(8)):
                 effective_day = day + timedelta(days=1) if clock.hour < 8 else day
                 with self.subTest(values=values, clock=clock), patch("core.views.coach.timezone.localtime", return_value=timezone.make_aware(datetime.combine(effective_day, clock))):
-                    response = self.client.get("/coach/daily-overview-other/?vital=summary")
+                    response = self.client.get("/coach/daily-overview-other/?vital=summary&metric=range")
                     for cell in response.context["vital_rows"][0]["values"]:
                         for bound, age in (("low", low_age), ("high", high_age)):
                             color = "green" if (bound == "low") == (cell["key"] == "morning_hr") else "red"
@@ -2390,10 +2390,10 @@ class PlanningOverviewTests(TestCase):
             (time(8), day, "vital-extreme-red-light", "vital-extreme-green-dark"),
         ):
             with self.subTest(clock=clock), patch("core.views.coach.timezone.localtime", return_value=timezone.make_aware(datetime.combine(day, clock))):
-                response = self.client.get("/coach/daily-overview-other/?vital=summary")
+                response = self.client.get("/coach/daily-overview-other/?vital=summary&metric=range")
                 cell = response.context["vital_rows"][0]["values"][0]
                 self.assertEqual(response.context["vitals_window_end"], expected_end)
-                self.assertEqual(response.context["vitals_window_start"], expected_end - timedelta(days=13))
+                self.assertEqual(response.context["vitals_window_start"], expected_end.replace(month=5))
                 self.assertEqual(cell["sample_count"], 4)
                 self.assertEqual(cell["low_class"], low)
                 self.assertEqual(cell["high_class"], high)
@@ -2426,7 +2426,7 @@ class PlanningOverviewTests(TestCase):
                 for offset, value in enumerate(values):
                     AthleteDailyVital.objects.create(athlete=athlete, date=today - timedelta(days=offset), sleep_hours=value)
                 AthleteDailyVital.objects.create(athlete=athlete, date=today - timedelta(days=14), sleep_hours=20)
-                response = self.client.get("/coach/daily-overview-other/?vital=summary")
+                response = self.client.get("/coach/daily-overview-other/?vital=summary&metric=range")
                 cell = response.context["vital_rows"][0]["values"][0]
                 self.assertEqual(cell["low_class"], low_class)
                 self.assertEqual(cell["high_class"], high_class)
@@ -2473,7 +2473,7 @@ class PlanningOverviewTests(TestCase):
             )
 
         self.client.force_login(coach)
-        response = self.client.get("/coach/daily-overview-other/?vital=sleep_hours&show_na=1")
+        response = self.client.get("/coach/daily-overview-other/?vital=sleep_hours&show_na=1&metric=avg28&metric=range")
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Sleep length")
@@ -2489,29 +2489,47 @@ class PlanningOverviewTests(TestCase):
         self.assertContains(response, "vital=hr_zones")
         self.assertEqual(len(response.context["vital_options"]), 2)
 
-        filtered = self.client.get("/coach/daily-overview-other/?vital=sleep_hours")
+        filtered = self.client.get("/coach/daily-overview-other/?vital=sleep_hours&metric=range")
         self.assertEqual([row["athlete"].id for row in filtered.context["vital_rows"]], [athlete.id])
         self.assertFalse(filtered.context["show_na"])
         self.assertTrue(response.context["show_na"])
         self.assertContains(response, 'vital=summary&amp;show_na=1')
         # Links to any of the former four tabs now open the same combined view.
         for key in ("sleep_hours", "sleep_quality", "morning_hr", "hrv"):
-            combined = self.client.get(f"/coach/daily-overview-other/?vital={key}")
+            combined = self.client.get(f"/coach/daily-overview-other/?vital={key}&metric=range")
             self.assertEqual(combined.context["selected_vital"]["key"], "summary")
             self.assertEqual([row["athlete"].id for row in combined.context["vital_rows"]], [athlete.id])
-        shown_na = self.client.get("/coach/daily-overview-other/?vital=summary&show_na=1")
+        shown_na = self.client.get("/coach/daily-overview-other/?vital=summary&metric=range&show_na=1")
         self.assertEqual(len(shown_na.context["vital_rows"]), 2)
         na_row = next(row for row in shown_na.context["vital_rows"] if row["athlete"].id == second_athlete.id)
-        self.assertTrue(all(cell["value"] == "NA" and cell["range"] == "" for cell in na_row["values"]))
+        self.assertTrue(all(cell["value"] == "NA" and not cell.get("range") for cell in na_row["values"]))
         # One old outlier and missing values do not alter the fourteen-day range.
         AthleteDailyVital.objects.create(athlete=athlete, date=today - timedelta(days=14), sleep_hours=20)
         AthleteDailyVital.objects.create(athlete=athlete, date=today - timedelta(days=4), hrv=0)
-        combined = self.client.get("/coach/daily-overview-other/?view=vitals")
+        combined = self.client.get("/coach/daily-overview-other/?view=vitals&metric=range")
         cells = combined.context["vital_rows"][0]["values"]
-        self.assertEqual(cells[0]["range"], "7.0–9.0")
+        self.assertEqual(cells[0]["value"], "7.0–9.0")
         self.assertEqual(cells[0]["sample_count"], 3)
-        self.assertEqual(cells[3]["value"], "60.0")
-        self.assertEqual(cells[3]["range"], "0.0–100.0")
+        self.assertEqual(cells[3]["value"], "0.0–100.0")
+
+    def test_team_vital_metric_selection_and_partial_history(self):
+        coach = get_user_model().objects.create_user(username="team-vital-metrics", is_staff=True)
+        athlete = Athlete.objects.create(owner=coach, name="Partial history", birth_year=2000, gender="X")
+        self.client.force_login(coach)
+        day = date(2026, 12, 6)
+        for offset, value in ((0, 10), (2, 8), (21, 6), (50, 4), (190, 100)):
+            AthleteDailyVital.objects.create(athlete=athlete, date=day - timedelta(days=offset), sleep_hours=value)
+        url = "/coach/daily-overview-other/?view=vitals"
+        with patch("core.views.coach.timezone.localtime", return_value=timezone.make_aware(datetime.combine(day, time(12)))):
+            response = self.client.get(url + "&metric=today&metric=avg3&metric=avg28&metric=avg6m&metric=sd")
+            self.assertEqual(response.context["metric_count"], 4)
+            self.assertEqual([cell["value"] for cell in response.context["vital_rows"][0]["values"][:4]],
+                             ["10.0 h", "9.0 h", "8.0 h", "7.0 h"])
+            response = self.client.get(url + "&metric=sd&metric=sd1&metric=sd3&metric=percentile")
+            self.assertEqual([cell["value"] for cell in response.context["vital_rows"][0]["values"][:4]],
+                             ["2.2 h", "+1.34", "+0.89", "87.5%"])
+            response = self.client.get(url + "&metrics=1")
+            self.assertContains(response, "Choose a metric to show the table.")
 
     def test_daily_overview_other_shows_hr_zone_matrix_and_hides_empty_athletes(self):
         coach = get_user_model().objects.create_user(

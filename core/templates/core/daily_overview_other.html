@@ -59,7 +59,11 @@
   .pending-red { background: #f28b82; color: #5b1111; }
   .vital-selector { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
   .vital-selector .btn { min-width: 9rem; }
+  .vital-metrics { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1rem; }
+  .vital-metrics label { white-space: nowrap; }
   .vital-table { min-width: 650px; }
+  .vital-table .vital-group-start { border-left: 1px solid var(--bs-border-color); }
+  .vital-table thead th { white-space: nowrap; }
   .vital-table th, .vital-table td { vertical-align: middle; }
   .vital-table td:not(:first-child) { white-space: nowrap; }
   .staff-overview-tiles {
@@ -565,12 +569,28 @@
     <div class="overview-content">
       <div class="vital-selector" role="group" aria-label="Vital">
         {% for option in vital_options %}
-          <a class="btn btn-sm {% if selected_vital.key == option.key %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?view=vitals&amp;vital={{ option.key }}{% if show_na %}&amp;show_na=1{% endif %}">{{ option.label }}</a>
+          <a class="btn btn-sm {% if selected_vital.key == option.key %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?view=vitals&amp;vital={{ option.key }}{% if show_na %}&amp;show_na=1{% endif %}&amp;{{ metric_query }}">{{ option.label }}</a>
         {% endfor %}
       </div>
       <form method="get" class="mb-3">
         <input type="hidden" name="vital" value="{{ selected_vital.key }}">
         <input type="hidden" name="view" value="vitals">
+        <input type="hidden" name="metrics" value="1">
+        {% if selected_vital.key == "summary" %}
+        <fieldset class="mb-2">
+          <legend class="text-center small text-muted mb-1">Metrics · choose up to 4</legend>
+          <div class="vital-metrics">
+            {% for option in metric_options %}
+            <label class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" name="metric" value="{{ option.key }}"{% if option.selected %} checked{% elif metric_count == 4 %} disabled{% endif %} onchange="this.form.requestSubmit()">
+              <span class="form-check-label">{{ option.label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        {% else %}
+          {% for option in active_metrics %}<input type="hidden" name="metric" value="{{ option.key }}">{% endfor %}
+        {% endif %}
         <label class="form-check">
           <input class="form-check-input" type="checkbox" name="show_na" value="1"{% if show_na %} checked{% endif %} onchange="this.form.requestSubmit()">
           <span class="form-check-label">Show NA</span>
@@ -596,19 +616,40 @@
         </table>
       </div>
       {% else %}
-      <p class="text-muted small">Average from {{ vitals_window_start|date:"d-m-Y" }} through {{ vitals_window_end|date:"d-m-Y" }}. At least three entries per vital are required. Values show average (low–high).</p>
-      <div class="table-responsive">
+      {% if active_metrics %}
+      <p class="text-muted small">As of {{ vitals_window_end|date:"d-m-Y" }}. Six-month baseline from {{ vitals_window_start|date:"d-m-Y" }}. High–low covers 14 days.</p>
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Daily vitals table">
         <table class="table table-sm vital-table mb-0">
-          <thead><tr><th>Athlete</th>{% for column in vital_columns %}<th class="text-end">{{ column.label }}</th>{% endfor %}</tr></thead>
+          <colgroup><col></colgroup>
+          {% for column in vital_columns %}<colgroup span="{{ metric_count }}"></colgroup>{% endfor %}
+          <thead>
+            <tr>
+              <th scope="col" rowspan="2">Athlete</th>
+              {% for column in vital_columns %}<th scope="colgroup" colspan="{{ metric_count }}" class="text-center vital-group-start">{{ column.label }}</th>{% endfor %}
+            </tr>
+            <tr>
+              {% for column in vital_columns %}
+                {% for option in active_metrics %}<th scope="col" class="text-end{% if forloop.first %} vital-group-start{% endif %}">{{ option.label }}</th>{% endfor %}
+              {% endfor %}
+            </tr>
+          </thead>
           <tbody>
             {% for row in vital_rows %}
-              <tr><td>{{ row.athlete.name }}</td>{% for cell in row.values %}<td class="text-end" title="{{ cell.sample_count }} entries">{{ cell.value }}{% if cell.range %} <span class="text-muted" aria-label="{{ cell.range }}">(<span class="{{ cell.low_class }}" title="{{ cell.label }} lowest: {{ cell.low_date|date:'d-m-Y' }}">{{ cell.low }}</span>–<span class="{{ cell.high_class }}" title="{{ cell.label }} highest: {{ cell.high_date|date:'d-m-Y' }}">{{ cell.high }}</span>)</span>{% endif %}</td>{% endfor %}</tr>
+              <tr>
+                <th scope="row" class="fw-normal">{{ row.athlete.name }}</th>
+                {% for cell in row.values %}
+                <td class="text-end{% if cell.group_start %} vital-group-start{% endif %}">{% if cell.range %}<span aria-label="{{ cell.value }}"><span class="{{ cell.low_class }}" title="{{ cell.label }} lowest: {{ cell.low_date|date:'d-m-Y' }}">{{ cell.low }}</span>–<span class="{{ cell.high_class }}" title="{{ cell.label }} highest: {{ cell.high_date|date:'d-m-Y' }}">{{ cell.high }}</span></span>{% else %}{{ cell.value }}{% endif %}</td>
+                {% endfor %}
+              </tr>
             {% empty %}
-              <tr><td colspan="5" class="text-muted">No athletes found.</td></tr>
+              <tr><td colspan="{{ metric_colspan }}" class="text-muted">No athletes found.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
+      {% else %}
+        <p class="text-muted small">Choose a metric to show the table.</p>
+      {% endif %}
       {% endif %}
     </div>
   </section>

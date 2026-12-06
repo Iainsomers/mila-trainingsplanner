@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import math
+from statistics import mean, pstdev
 import os
 import re
 import secrets
@@ -13748,6 +13749,83 @@ def _relative_vital_rows(athletes, visible_athlete_ids, current_time, as_of_date
     return rows, vital_columns, vitals_window_start, vitals_today
 
 
+TEAM_VITAL_METRICS = {
+    "today": "Today",
+    "avg3": "3-day avg",
+    "avg28": "4-week avg",
+    "avg6m": "6-month avg",
+    "sd": "SD",
+    "sd1": "1-day SD deviation",
+    "sd3": "3-day SD deviation",
+    "range": "High–low",
+    "percentile": "1-day percentile",
+}
+DEFAULT_TEAM_VITAL_METRICS = ("today", "avg3", "avg28", "range")
+
+
+def _team_vital_metrics(athletes, visible_ids, end, selected, show_na):
+    start = _add_months(end, -6)
+    observations = {}
+    if selected and visible_ids:
+        keys = [column["key"] for column in RELATIVE_VITAL_COLUMNS]
+        for athlete_id, day, *values in AthleteDailyVital.objects.filter(
+            athlete_id__in=visible_ids, date__range=(start, end),
+        ).values_list("athlete_id", "date", *keys):
+            for key, value in zip(keys, values):
+                if value is not None and math.isfinite(value):
+                    observations.setdefault((athlete_id, key), []).append((day, float(value)))
+    rows = []
+    for athlete in athletes:
+        if athlete.id not in visible_ids:
+            continue
+        cells = []
+        for column in RELATIVE_VITAL_COLUMNS:
+            samples = observations.get((athlete.id, column["key"]), [])
+            history = [value for _, value in samples]
+            today = next((value for day, value in samples if day == end), None)
+            short = [value for day, value in samples if (end - day).days < 3]
+            month = [value for day, value in samples if (end - day).days < 28]
+            recent = [(day, value) for day, value in samples if (end - day).days < 14]
+            avg3 = mean(short) if short else None
+            baseline = mean(history) if history else None
+            sd = pstdev(history) if len(history) >= 2 else None
+            values = {
+                "today": today, "avg3": avg3, "avg28": mean(month) if month else None,
+                "avg6m": baseline, "sd": sd,
+                "sd1": (today - baseline) / sd if today is not None and sd else None,
+                "sd3": (avg3 - baseline) / sd if avg3 is not None and sd else None,
+                "percentile": 100 * sum((value < today) + .5 * (value == today) for value in history) / len(history)
+                    if today is not None else None,
+            }
+            for index, metric in enumerate(selected):
+                cell = {"value": "NA", "label": column["label"], "key": column["key"],
+                        "group_start": index == 0, "sample_count": len(recent) if metric == "range" else None}
+                if metric == "range" and len(recent) >= 3:
+                    low = min(value for _, value in recent)
+                    high = max(value for _, value in recent)
+                    cell.update(value=f"{low:.1f}–{high:.1f}", range=True)
+                    colors = ("green", "red") if column["key"] == "morning_hr" else ("red", "green")
+                    for bound, value, color in zip(("low", "high"), (low, high), colors):
+                        latest = max(day for day, observed in recent if observed == value)
+                        age = (end - latest).days
+                        cell[bound] = f"{value:.1f}"
+                        cell[f"{bound}_date"] = latest
+                        cell[f"{bound}_class"] = (
+                            f"vital-extreme-{color}-{'dark' if age == 0 else 'light'}" if low != high and age <= 2 else ""
+                        )
+                elif values.get(metric) is not None:
+                    if metric.startswith("sd") and metric != "sd":
+                        cell["value"] = f"{values[metric]:+.2f}"
+                    elif metric == "percentile":
+                        cell["value"] = f"{values[metric]:.1f}%"
+                    else:
+                        cell["value"] = f"{values[metric]:.1f}{column['suffix']}"
+                cells.append(cell)
+        if show_na or any(cell["value"] != "NA" for cell in cells):
+            rows.append({"athlete": athlete, "values": cells})
+    return rows, start
+
+
 @login_required
 def daily_overview_other_view(request):
     """Show the staff overview landing page or one of its all-athlete views."""
@@ -14244,9 +14322,15 @@ def daily_overview_other_view(request):
     if requested_view == "information_quality" and request.GET.get("show_na") != "1":
         counts = [row for row in counts if row['evaluation_percentage'] is not None]
 
-    relative_vital_rows, vital_columns, vitals_window_start, vitals_today = _relative_vital_rows(
-        athletes, visible_vital_athlete_ids, current_time,
-    )
+    vitals_today = today - timedelta(days=current_time.hour < 8)
+    vitals_window_start = None
+    requested_metrics = request.GET.getlist("metric") if "metrics" in request.GET or "metric" in request.GET else DEFAULT_TEAM_VITAL_METRICS
+    selected_metrics = list(dict.fromkeys(key for key in requested_metrics if key in TEAM_VITAL_METRICS))[:4]
+    metric_options = [{"key": key, "label": label, "selected": key in selected_metrics}
+                      for key, label in TEAM_VITAL_METRICS.items()]
+    active_metrics = [option for option in metric_options if option["selected"]]
+    selected_metrics = [option["key"] for option in active_metrics]
+    metric_query = urlencode({"metrics": "1", "metric": selected_metrics}, doseq=True)
     vital_options = [{"key": "summary", "label": "Daily vitals"}, {"key": "hr_zones", "label": "HR zones"}]
     selected_vital_key = request.GET.get("vital", "summary")
     vitals_open = bool(request.GET.get("vital"))
@@ -14313,11 +14397,10 @@ def daily_overview_other_view(request):
                     "athlete": athlete,
                     "zones": zones or [{"text": "NA", "misaligned": False} for _ in range(5)],
                 })
-    else:
-        vital_rows = [
-            row for row in relative_vital_rows
-            if show_na or any(cell["sample_count"] >= 3 for cell in row["values"])
-        ]
+    elif requested_view == "vitals":
+        vital_rows, vitals_window_start = _team_vital_metrics(
+            athletes, visible_vital_athlete_ids, vitals_today, selected_metrics, show_na,
+        )
 
     # Meeting requests are private to the athlete's main coach. Delegated
     # coaches may see only the standard data permitted by their access level.
@@ -14338,7 +14421,12 @@ def daily_overview_other_view(request):
         "window_end": window_end,
         "vital_rows": vital_rows,
         "vital_options": vital_options,
-        "vital_columns": vital_columns,
+        "vital_columns": RELATIVE_VITAL_COLUMNS,
+        "metric_options": metric_options,
+        "active_metrics": active_metrics,
+        "metric_count": len(active_metrics),
+        "metric_colspan": 1 + len(RELATIVE_VITAL_COLUMNS) * len(active_metrics),
+        "metric_query": metric_query,
         "selected_vital": selected_vital,
         "vitals_open": vitals_open,
         "show_na": show_na,
