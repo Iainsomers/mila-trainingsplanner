@@ -114,6 +114,20 @@ class GarminFMappingTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             checked_alternative_edit(part, [{"text": text, "laps": [], "role": "Work"}], None)
 
+    def test_combined_alternative_completes_main_from_first_lap(self):
+        durations = [600, 59, 31] + [60, 30] * 38 + [60, 2]
+        part = {"training_fields": {"alt": "Indoor Cycling"}, "alternative_label": "Indoor Cycling",
+                "alternative_laps": [{"seconds": seconds} for seconds in durations]}
+        edits = [{"text": "10'", "laps": [1], "role": "Warm-up"},
+                 {"text": """40*(1'z2-30"z1)""", "laps": [2], "role": "Work"}]
+        _, loads = checked_alternative_edit(part, edits, None)
+        self.assertEqual([load["seconds"] for load in loads], [600, 3572])
+        self.assertEqual([lap["lap"] for lap in loads[1]["alt_laps"]], list(range(2, 82)))
+        self.assertEqual(loads[1]["alt_laps"][-1]["seconds"], 2)
+        edits[1]["laps"] = [3]
+        with self.assertRaises(ValueError):
+            checked_alternative_edit(part, edits, None)
+
     def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
         durations = [600] + [45, 15] * 39 + [45, 629]
         part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",

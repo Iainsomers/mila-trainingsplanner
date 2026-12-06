@@ -300,6 +300,21 @@ def checked_alternative_edit(part, edits, athlete):
         missing = assigned.index([])
         claimed = {lap for group in assigned for lap in group}
         assigned[missing] = [lap for lap in range(1, len(facts)+1) if lap not in claimed]
+    elif all(assigned):
+        for index, (role, laps, atoms) in enumerate(zip(roles, assigned, targets_by_block)):
+            if role != "Work" or len(laps) >= len(atoms):
+                continue
+            start = assigned[index-1][-1] + 1 if index else 1
+            end = assigned[index+1][0] if index+1 < len(assigned) else len(facts)+1
+            candidate = list(range(start, end))
+            if len(candidate) != len(atoms) or candidate[:len(laps)] != laps:
+                continue
+            durations = [facts[lap-1]["duration_s"] for lap in candidate]
+            if all(abs(actual - target) <= max(2, target * .06)
+                   for actual, (_, target) in zip(durations, atoms)) or (
+                end == len(facts)+1 and shortened_final_alternative_recovery(atoms, durations)
+            ):
+                assigned[index] = candidate
     if any(not laps for laps in assigned) or [lap for block in assigned for lap in block] != list(range(1, len(facts)+1)):
         raise ValueError("Assign each recorded lap exactly once in order, or check the lap shared by recovery and cooldown.")
     loads = []
