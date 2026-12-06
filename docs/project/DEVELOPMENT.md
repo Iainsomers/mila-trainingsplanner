@@ -251,7 +251,7 @@ Garmin F zoekt WU en CD ook lokaal met max(20 m, 2% van de doelafstand) naar bei
 
 Model F gebruikt dezelfde dagdeelindices als Diary en Model E: AM = 1, PM = 2. De save-route weigert bij Model F slot 0. Eerdere imports worden niet automatisch verplaatst omdat de bedoelde bestemming niet betrouwbaar kan worden afgeleid.
 
-Model F zoekt lokaal naar groepen opeenvolgende bronrondes waarvan de som bij het afstands- of tijddoel past. Als de vroegste en laatste chronologische indeling overeenkomen, vult Model F die groepen automatisch in. Ingevoerde groepen en herstelrondes blijven vaste grenzen. Geen migratie nodig.
+Model F zoekt lokaal naar groepen opeenvolgende bronrondes waarvan de som bij het afstands- of tijddoel past. Als de vroegste en laatste chronologische indeling overeenkomen, vult Model F die groepen automatisch in. Bij tijdherhalingen met expliciete pauzeduur kan een eenduidig ritme van werk- en herstelrondes een ingevoerde reeks aanvullen. Ingevoerde groepen en herstelrondes blijven vaste grenzen. Aaneengesloten losse WU- of CD-rondes worden één groep wanneer het veld één doorlopend blok bevat. Geen migratie nodig.
 
 Een gevonden blok kan de zoekruimte van eerdere blokken verkleinen. Model F probeert open blokken daarom opnieuw na elke zoekronde die nieuwe koppelingen oplevert. Voor het laatste open blok met doelen in Z3 of hoger kunnen gemeten rondes die een segment vereisen afstandsambiguïteit oplossen als ze één-op-één op de doelen passen.
 

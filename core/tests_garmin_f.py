@@ -55,6 +55,19 @@ class GarminFMappingTests(SimpleTestCase):
         self.assertEqual(assigned["main2"], [[13]])
         checked_mapping(part, suggested, assigned, [], distance_margin=preview_distance_tolerance)
 
+    def test_combined_timed_intervals_complete_from_first_assigned_rep(self):
+        template = dict(wu="2558m", main1='40*45" Z2 p15', main2="", main3="", cd="")
+        laps = [(1000, 321), (1000, 314), (558, 167), (150, 45), (45, 15)]
+        laps += [(208, 46), (49, 15)] * 39 + [(210, 45), (30, 50)]
+        part = {"watch_loads": [dict(meters=m, seconds=s) for m, s in laps]}
+        facts = [dict(lap=i, distance_m=m, duration_s=s) for i, (m, s) in enumerate(laps, 1)]
+        from core.garmin_f import segment_targets
+        expected = {key: segment_targets(key, text) for key, text in template.items()}
+        mapping = find_laps(facts, expected, {"wu": [[1, 2, 3]], "main1": [[6]]}, {85}, template)
+        self.assertEqual(mapping["main1"], [[lap] for lap in range(6, 85, 2)])
+        fields, _ = checked_mapping(part, template, mapping, [], excluded=[85])
+        self.assertEqual(fields["main"], template["main1"])
+
     def test_red_zones_follow_selected_measurement(self):
         from core.views.garmin_f import mark_overwritten_zones
 

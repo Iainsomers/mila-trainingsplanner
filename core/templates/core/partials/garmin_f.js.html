@@ -489,8 +489,8 @@
                   sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");
                 });
               }
-              if(action==="match"){
-                keys.forEach(function(k){if(!mapping[k].length) sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");});
+              if(action==="match" || action==="manual"){
+                keys.forEach(function(k){if(Array.isArray(result.mapping[k]) && result.mapping[k].length !== mapping[k].length) sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");});
               }
               var additions=(result.recovery||[]).filter(function(n){return !recovery.includes(n);});
               var currentRecovery=action==="match"?enteredRecovery:recoveryInput.value;

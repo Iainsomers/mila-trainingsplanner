@@ -271,6 +271,15 @@ def garmin_type_f_ayc_view(request):
             return JsonResponse({"ok": False, "message": "Could not read the template or lap assignments."}, status=400)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
+    if isinstance(mapping, dict):
+        for key in ("wu", "cd"):
+            groups = mapping.get(key)
+            if (isinstance(groups, list) and len(groups) > 1
+                    and all(isinstance(group, list) and len(group) == 1 and type(group[0]) is int for group in groups)
+                    and len(segment_targets(key, template[key])) == 1):
+                ids = [group[0] for group in groups]
+                if all(right == left + 1 for left, right in zip(ids, ids[1:])):
+                    mapping[key] = [ids]
     if action == "match":
         permitted = session_ai_allowed(athlete, session)
         if not permitted:
@@ -293,7 +302,7 @@ def garmin_type_f_ayc_view(request):
                 load.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"} for key in ("pace_zone", "hr_zone")
             )
         expected = {key: segment_targets(key, value) for key, value in template.items()}
-        mapping = find_laps(facts, expected, mapping, set(recovery) | set(excluded))
+        mapping = find_laps(facts, expected, mapping, set(recovery) | set(excluded), template)
         context = {
             "immutable_template": template,
             "expanded_targets": {

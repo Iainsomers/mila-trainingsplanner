@@ -422,7 +422,32 @@ def match_planned_laps(facts, expected, *, distance_margin=distance_tolerance):
     return mapping
 
 
-def find_laps(facts, expected, entered, recovery):
+def timed_interval_groups(facts, reps, fixed, blocked, text):
+    """Recognize a repeated work/rest cadence from single recorded laps."""
+    pause = re.search(r"\bp\s*(\d+(?:[.,]\d+)?)\s*(?:s(?:ec)?\b|[\"″]|$)", text, re.I)
+    if not pause or len(reps) < 2:
+        return None
+    meters, seconds, _ = reps[0]
+    if meters or not seconds or any(rep[:2] != (meters, seconds) for rep in reps):
+        return None
+    rest = float(pause[1].replace(",", "."))
+    window = 2 * len(reps) - 1
+    matches = []
+    for start in range(len(facts) - window + 1):
+        block = facts[start:start + window]
+        work, pauses = block[::2], block[1::2]
+        if any(lap["lap"] in blocked or abs(lap["duration_s"] - seconds) > max(3, seconds * .06)
+               for lap in work):
+            continue
+        if any(abs(lap["duration_s"] - rest) > max(4, rest * .10) for lap in pauses):
+            continue
+        groups = [[lap["lap"]] for lap in work]
+        if groups[:len(fixed)] == fixed:
+            matches.append(groups)
+    return matches[0] if len(matches) == 1 else None
+
+
+def find_laps(facts, expected, entered, recovery, template=None):
     """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)
     keys = tuple(expected)
@@ -431,13 +456,21 @@ def find_laps(facts, expected, entered, recovery):
         for key in (*keys[1:-1], "wu", "cd"):
             index = keys.index(key)
             reps = expected[key]
-            if mapping.get(key) or not reps:
+            fixed = mapping.get(key) or []
+            if not reps or len(fixed) >= len(reps):
                 continue
             earlier = [lap for field in keys[:index] for group in mapping.get(field, []) for lap in group]
             later = [lap for field in keys[index+1:] for group in mapping.get(field, []) for lap in group]
             start = max(earlier, default=0)
             end = min(later, default=len(facts)+1)
             candidates = [fact for fact in facts if start < fact["lap"] < end]
+            cadence = timed_interval_groups(candidates, reps, fixed, recovery, (template or {}).get(key, ""))
+            if cadence:
+                mapping[key] = cadence
+                filled += 1
+                continue
+            if fixed:
+                continue
             forward = first_complete_match(candidates, reps, recovery)
             if not forward:
                 continue
