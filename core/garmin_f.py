@@ -296,6 +296,23 @@ def checked_alternative_edit(part, edits, athlete):
                         lap.update(zone=zone, zone_source="user", role=role)
                 return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
+    if (roles[0] == "Warm-up" and roles[-1] == "Cooldown"
+            and all(role == "Work" for role in roles[1:-1])
+            and len(roles) >= 3 and targets_by_block[0][0][0] == targets_by_block[-1][0][0] == "1"
+            and len(targets_by_block[0]) == len(targets_by_block[-1]) == 1):
+        try:
+            fields, loads = checked_planned_alternative(part, sections[1:-1])
+        except ValueError:
+            pass
+        else:
+            if len(loads) == len(roles) and all(
+                load["alt_laps"][0]["role"] == role
+                and (not laps or laps == actual or (role == "Work" and laps == actual[:len(laps)]))
+                for role, laps, load in zip(roles, assigned, loads)
+                for actual in [list(dict.fromkeys(lap["lap"] for lap in load["alt_laps"]))]
+            ):
+                return fields, loads
+
     if assigned.count([]) == 1:
         missing = assigned.index([])
         claimed = {lap for group in assigned for lap in group}
@@ -364,8 +381,12 @@ def checked_planned_alternative(part, sections):
     matches = []
     for offset in range(len(facts) - len(atoms) + 1):
         measured = [fact["duration_s"] for fact in facts[offset:offset+len(atoms)]]
-        if any(abs(actual - target) > max(2, target * .06)
-               for actual, (_, target) in zip(measured[:-1], atoms[:-1])):
+        if any(
+            abs(actual - target) > max(2, target * .06)
+            and not (actual > target and zone == "1" and 0 < index
+                     and atoms[index-1][0] != "1" and atoms[index+1][0] != "1")
+            for index, (actual, (zone, target)) in enumerate(zip(measured[:-1], atoms[:-1]))
+        ):
             continue
         last_zone, target = atoms[-1]
         tail = measured[-1] - target
