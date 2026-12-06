@@ -59,11 +59,15 @@
   .pending-red { background: #f28b82; color: #5b1111; }
   .vital-metrics { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1rem; }
   .vital-metrics label { white-space: nowrap; }
-  .vital-table { min-width: 650px; }
-  .vital-table .vital-group-start { border-left: 1px solid var(--bs-border-color); }
-  .vital-table thead th { white-space: nowrap; }
+  .vital-table {
+    table-layout: fixed;
+    min-width: calc(10.5rem + var(--vital-metric-count) * 17rem);
+  }
+  .vital-table .vital-athlete-column { width: 10.5rem; }
+  .vital-table .vital-group-start { border-inline-start: 2px solid #aeb9c4; }
   .vital-table th, .vital-table td { vertical-align: middle; }
-  .vital-table td:not(:first-child) { white-space: nowrap; }
+  .vital-table .vital-metric { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .vital-table td.vital-metric { font-size: .875rem; }
   .staff-overview-tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -580,8 +584,8 @@
       {% if active_metrics %}
       <p class="text-muted small">As of {{ vitals_window_end|date:"d-m-Y" }}. Six-month baseline from {{ vitals_window_start|date:"d-m-Y" }}. Hi-Lo covers 14 days.</p>
       <div class="table-responsive" tabindex="0" role="region" aria-label="Daily vitals table">
-        <table class="table table-sm vital-table mb-0">
-          <colgroup><col></colgroup>
+        <table class="table table-sm vital-table mb-0" style="--vital-metric-count: {{ metric_count }}">
+          <colgroup><col class="vital-athlete-column"></colgroup>
           {% for column in vital_columns %}<colgroup span="{{ metric_count }}"></colgroup>{% endfor %}
           <thead>
             <tr>
@@ -590,7 +594,7 @@
             </tr>
             <tr>
               {% for column in vital_columns %}
-                {% for option in active_metrics %}<th scope="col" class="text-end{% if forloop.first %} vital-group-start{% endif %}">{{ option.label }}</th>{% endfor %}
+                {% for option in active_metrics %}<th scope="col" class="vital-metric{% if forloop.first %} vital-group-start{% endif %}">{{ option.label }}</th>{% endfor %}
               {% endfor %}
             </tr>
           </thead>
@@ -599,7 +603,7 @@
               <tr>
                 <th scope="row" class="fw-normal">{{ row.athlete.name }}</th>
                 {% for cell in row.values %}
-                <td class="text-end{% if cell.group_start %} vital-group-start{% endif %}">{% if cell.range %}<span aria-label="{{ cell.value }}"><span class="{{ cell.low_class }}" title="{{ cell.label }} lowest: {{ cell.low_date|date:'d-m-Y' }}">{{ cell.low }}</span>–<span class="{{ cell.high_class }}" title="{{ cell.label }} highest: {{ cell.high_date|date:'d-m-Y' }}">{{ cell.high }}</span></span>{% elif cell.today_class %}<span class="{{ cell.today_class }}">{{ cell.value }}</span>{% else %}{{ cell.value }}{% endif %}</td>
+                <td class="vital-metric{% if cell.group_start %} vital-group-start{% endif %}">{% if cell.range %}<span aria-label="{{ cell.value }}"><span class="{{ cell.low_class }}" title="{{ cell.label }} lowest: {{ cell.low_date|date:'d-m-Y' }}">{{ cell.low }}</span>–<span class="{{ cell.high_class }}" title="{{ cell.label }} highest: {{ cell.high_date|date:'d-m-Y' }}">{{ cell.high }}</span></span>{% elif cell.today_class %}<span class="{{ cell.today_class }}">{{ cell.value }}</span>{% else %}{{ cell.value }}{% endif %}</td>
                 {% endfor %}
               </tr>
             {% empty %}
