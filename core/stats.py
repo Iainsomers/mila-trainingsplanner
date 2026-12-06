@@ -8,7 +8,7 @@ from django.core.cache import cache
 
 from core.zones import ensure_full_zone_dict, DEFAULT_ZONE_SPEED_MPS
 from core.models import TrainingSlot, AthleteDayCheck, CoachSettings
-from core.parser import parse_segment_text
+from core.parser import implicit_timed_set_seconds, parse_segment_text
 from core.training_text import split_main_segments
 from core.views.common import _week_days
 
@@ -203,6 +203,10 @@ def _t_speed_mps(athlete, t_type: str):
 
 
 def _norm_m_base(seg, speed_mps: float) -> int:
+    duration = implicit_timed_set_seconds(getattr(seg, "text", ""))
+    if duration and speed_mps:
+        return int(round(duration * float(speed_mps)))
+
     nm = int(seg.norm_distance_m or 0)
     if nm > 0:
         return nm
@@ -217,6 +221,10 @@ def _norm_m_base(seg, speed_mps: float) -> int:
 
 
 def _norm_m_athlete(seg, speed_mps: float) -> int:
+    duration = implicit_timed_set_seconds(getattr(seg, "text", ""))
+    if duration and speed_mps:
+        return int(round(duration * float(speed_mps)))
+
     if seg.distance_m:
         return int(seg.reps or 1) * int(seg.distance_m)
 
@@ -231,8 +239,9 @@ def _norm_m_athlete(seg, speed_mps: float) -> int:
 
 
 def _dur_s(seg, nm: int, speed_mps: float) -> int:
-    if seg.duration_s:
-        return int(seg.duration_s)
+    duration = implicit_timed_set_seconds(getattr(seg, "text", "")) or seg.duration_s
+    if duration:
+        return int(duration)
 
     if nm > 0 and speed_mps > 0:
         return int(round(float(nm) / float(speed_mps)))

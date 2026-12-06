@@ -221,6 +221,18 @@ def _duration_token_seconds(token: str) -> Optional[int]:
     return None
 
 
+def implicit_timed_set_seconds(text: str) -> Optional[int]:
+    """Read a parenthesized duration sequence as one set."""
+    match = re.match(r"^\s*\(([^()]+)\)", text or "")
+    if not match:
+        return None
+    parts = re.split(r"\s*-\s*", match[1])
+    if len(parts) < 2:
+        return None
+    durations = [_duration_token_seconds(_clean_set_token(part)) for part in parts]
+    return sum(durations) if all(durations) else None
+
+
 def parse_segment_text(text: str, zone_required: bool = True) -> ParseResult:
     """
     Parses segment text.
@@ -425,6 +437,13 @@ def parse_segment_text(text: str, zone_required: bool = True) -> ParseResult:
     # -------------------------------------------------
     # 1b) set-notatie
     # -------------------------------------------------
+    implicit_seconds = implicit_timed_set_seconds(s)
+    if implicit_seconds:
+        return ParseResult(
+            ok=True, zone=zone, duration_s=implicit_seconds, reps=1,
+            t_type=t_type, raw=raw, message=f"Recognized: 1 set in Z{zone} → {implicit_seconds}s",
+        )
+
     sm = _SET_RE.search(s)
     if sm:
         reps = int(sm.group(1))

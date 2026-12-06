@@ -22,6 +22,12 @@ vm.createContext(context);
 vm.runInContext(progressive, context);
 vm.runInContext(extractFunction(template, 'flexMetersFromValue'), context);
 vm.runInContext(extractFunction(template, 'flexCompoundLoads'), context);
+vm.runInContext(extractFunction(template, 'flexDurationSeconds'), context);
+const timedSet = "(4'-5'-6'-7'-8'-10') z2 p60, p75, p90, p75";
+assert.equal(context.flexDurationSeconds(timedSet, true), 2400);
+assert.equal(context.flexDurationSeconds("1*" + timedSet), 2400);
+assert.equal(context.flexDurationSeconds("(4'-note) z2", true), 0);
+
 
 const loads = JSON.parse(JSON.stringify(
   context.flexCompoundLoads('2*(300m z2-200m z3>z4)', '2')

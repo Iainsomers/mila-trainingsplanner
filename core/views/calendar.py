@@ -44,7 +44,7 @@ from core.models import (
     YearPlannerWhereabout,
 )
 from core.stats import active_pause_distance_m, base_week_stats, athlete_week_stats, group_week_stats, STATS_VERSION_KEY
-from core.parser import parse_segment_text
+from core.parser import implicit_timed_set_seconds, parse_segment_text
 from core.training_text import display_long_durations, display_pause_times, split_main_segments
 from core.wucd import apply_auto_wucd_texts
 from .common import (
@@ -3014,7 +3014,7 @@ def _ayc_slot_loads_for_totals(slot, athlete=None, pause_mode=None):
 
         reps = float(getattr(seg, "reps", None) or 1)
         distance_m = float(getattr(seg, "distance_m", None) or 0)
-        duration_s = float(getattr(seg, "duration_s", None) or 0)
+        duration_s = float(implicit_timed_set_seconds(text) or getattr(seg, "duration_s", None) or 0)
         norm_m = float(getattr(seg, "norm_distance_m", None) or 0)
 
         meters = 0.0

@@ -11885,6 +11885,27 @@ class FlexPlannerAltTotalsTests(TestCase):
             segments = payload["days"][0][index]["segments"]
             self.assertEqual([seg["text"] for seg in segments], ["2*1000m z2", "2*1000m z3"])
 
+    def test_timed_main_set_defaults_to_one_repetition_even_with_old_duration(self):
+        from types import SimpleNamespace
+        from core.parser import parse_segment_text
+        from core.stats import _dur_s, _norm_m_athlete
+        from core.views.calendar import _ayc_slot_loads_for_totals
+
+        text = "(4'-5'-6'-7'-8'-10') z2 p60, p75, p90, p75"
+        plain = parse_segment_text(text)
+        explicit = parse_segment_text("1*" + text)
+        self.assertEqual((plain.duration_s, plain.reps, plain.zone), (2400, 1, 2))
+        self.assertEqual((plain.duration_s, plain.reps, plain.zone),
+                         (explicit.duration_s, explicit.reps, explicit.zone))
+        segment = SimpleNamespace(type="CORE", text=text, zone=2, duration_s=240, reps=1,
+                                  distance_m=None, norm_distance_m=None, special=None, t_type="")
+        self.assertEqual(_norm_m_athlete(segment, 5), 12000)
+        self.assertEqual(_dur_s(segment, 12000, 5), 2400)
+        slot = SimpleNamespace(source="planned", segments=SimpleNamespace(all=lambda: [segment]))
+        athlete = SimpleNamespace(zone_speed_mps={"2": 5})
+        loads = _ayc_slot_loads_for_totals(slot, athlete)
+        self.assertEqual(sum(load["meters"] for load in loads if load["zone"] == "2"), 12000)
+
     def test_watch_main_display_notation_is_normalized_before_slot_parsing(self):
         from core.parser import parse_segment_text
         from core.training_text import normalize_watch_main_text

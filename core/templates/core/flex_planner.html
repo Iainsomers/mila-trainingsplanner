@@ -601,11 +601,11 @@
 
     {% include "core/partials/alternative_loads.js.html" %}
 
-    function flexDurationSeconds(text) {
+    function flexDurationSeconds(text, setOnly = false) {
       const s = text || "";
-      let setMatch = s.match(/\b(\d+)\s*(?:x|\*|×)\s*\(([^)]+)\)/i);
+      const setMatch = s.match(/(?:\b(\d+)\s*(?:x|\*|×)\s*|^\s*)\(([^()]+)\)/i);
       if (setMatch) {
-        const reps = Number(setMatch[1]);
+        const reps = Number(setMatch[1] || 1);
         const parts = (setMatch[2] || "").split(/\s*-\s*/).filter(Boolean);
         let total = 0;
         let allDuration = parts.length > 0;
@@ -627,6 +627,7 @@
         });
         if (allDuration && total > 0) return reps * total;
       }
+      if (setOnly) return 0;
       let m = s.match(/(\d+)\s*(?:x|\*|×)\s*(\d+(?:[.,]\d+)?)\s*(?:['’‘´`′]|min\b)/i);
       if (m) return Number(m[1]) * Number(String(m[2]).replace(",", ".")) * 60;
       m = s.match(/(\d+)\s*(?:x|\*|×)\s*(\d+(?:[.,]\d+)?)\s*(?:"|sec\b|s\b)/i);
@@ -814,7 +815,8 @@
 
       const reps = flexNumberAttr(el, "data-flex-reps") || 1;
       const distanceM = flexNumberAttr(el, "data-flex-distance");
-      const durationS = flexNumberAttr(el, "data-flex-duration");
+      const implicitDuration = /^\s*\([^()]+-/.test(text) ? flexDurationSeconds(text, true) : 0;
+      const durationS = implicitDuration || flexNumberAttr(el, "data-flex-duration");
       const normM = flexNumberAttr(el, "data-flex-norm");
 
       let meters = 0;
