@@ -599,7 +599,7 @@
               <tr>
                 <th scope="row" class="fw-normal">{{ row.athlete.name }}</th>
                 {% for cell in row.values %}
-                <td class="text-end{% if cell.group_start %} vital-group-start{% endif %}">{% if cell.range %}<span aria-label="{{ cell.value }}"><span class="{{ cell.low_class }}" title="{{ cell.label }} lowest: {{ cell.low_date|date:'d-m-Y' }}">{{ cell.low }}</span>–<span class="{{ cell.high_class }}" title="{{ cell.label }} highest: {{ cell.high_date|date:'d-m-Y' }}">{{ cell.high }}</span></span>{% else %}{{ cell.value }}{% endif %}</td>
+                <td class="text-end{% if cell.group_start %} vital-group-start{% endif %}">{% if cell.range %}<span aria-label="{{ cell.value }}"><span class="{{ cell.low_class }}" title="{{ cell.label }} lowest: {{ cell.low_date|date:'d-m-Y' }}">{{ cell.low }}</span>–<span class="{{ cell.high_class }}" title="{{ cell.label }} highest: {{ cell.high_date|date:'d-m-Y' }}">{{ cell.high }}</span></span>{% elif cell.today_class %}<span class="{{ cell.today_class }}">{{ cell.value }}</span>{% else %}{{ cell.value }}{% endif %}</td>
                 {% endfor %}
               </tr>
             {% empty %}

@@ -2504,6 +2504,28 @@ class PlanningOverviewTests(TestCase):
         self.assertEqual(cells[0]["sample_count"], 3)
         self.assertEqual(cells[3]["value"], "0.0–100.0")
 
+    def test_team_vital_today_colors_use_sd_and_reverse_morning_hr(self):
+        coach = get_user_model().objects.create_user(username="team-vital-today-colors", is_staff=True)
+        athlete = Athlete.objects.create(owner=coach, name="Today colors", birth_year=2000, gender="X")
+        self.client.force_login(coach)
+        day = date(2026, 12, 6)
+        for offset in range(6):
+            AthleteDailyVital.objects.create(
+                athlete=athlete, date=day - timedelta(days=offset),
+                sleep_hours=8 if offset else 10, morning_hr=48 if offset else 60,
+                sleep_quality=(8 if offset else 6) if offset < 3 else None,
+                hrv=(70 if offset else 80) if offset < 3 else None,
+            )
+        with patch("core.views.coach.timezone.localtime", return_value=timezone.make_aware(datetime.combine(day, time(12)))):
+            response = self.client.get("/coach/daily-overview-other/?view=vitals&metric=today&metric=avg6m")
+        cells = response.context["vital_rows"][0]["values"]
+        self.assertEqual([cell.get("today_class") for cell in cells[::2]], [
+            "vital-extreme-green-dark", "vital-extreme-red-light",
+            "vital-extreme-red-dark", "vital-extreme-green-light",
+        ])
+        self.assertFalse(any(cell.get("today_class") for cell in cells[1::2]))
+        self.assertContains(response, 'class="vital-extreme-red-dark">60.0</span>')
+
     def test_team_vital_metric_selection_and_partial_history(self):
         coach = get_user_model().objects.create_user(username="team-vital-metrics", is_staff=True)
         athlete = Athlete.objects.create(owner=coach, name="Partial history", birth_year=2000, gender="X")
@@ -2519,7 +2541,7 @@ class PlanningOverviewTests(TestCase):
                              ["10.0", "9.0", "8.0", "7.0"])
             response = self.client.get(url + "&metric=sd&metric=sd1&metric=sd3&metric=percentile")
             self.assertEqual([cell["value"] for cell in response.context["vital_rows"][0]["values"][:2]],
-                             ["2.2", "87.5%"])
+                             ["2.2", "88%"])
             response = self.client.get(url + "&metrics=1")
             self.assertContains(response, "Choose a metric to show the table.")
 

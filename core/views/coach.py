@@ -13811,9 +13811,17 @@ def _team_vital_metrics(athletes, visible_ids, end, selected):
                         )
                 elif values.get(metric) is not None:
                     if metric == "percentile":
-                        cell["value"] = f"{values[metric]:.1f}%"
+                        cell["value"] = f"{values[metric]:.0f}%"
                     else:
                         cell["value"] = f"{values[metric]:.1f}"
+                    if metric == "today" and sd:
+                        deviation = (today - baseline) / sd
+                        if column["key"] == "morning_hr":
+                            deviation = -deviation
+                        if abs(deviation) >= 1:
+                            color = "green" if deviation > 0 else "red"
+                            shade = "dark" if abs(deviation) > 2 else "light"
+                            cell["today_class"] = f"vital-extreme-{color}-{shade}"
                 cells.append(cell)
         if any(cell["value"] != "NA" for cell in cells):
             rows.append({"athlete": athlete, "values": cells})
