@@ -566,9 +566,9 @@
   {% else %}
   <section class="overview-block">
     <div class="overview-content">
-      <form method="get" class="mb-3">
-        <input type="hidden" name="view" value="vitals">
-        <input type="hidden" name="metrics" value="1">
+      <form method="post" action="{% url 'daily_overview_other' %}" class="mb-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_vital_metrics">
         <fieldset class="mb-2">
           <legend class="text-center small text-muted mb-1">Metrics · choose up to 4</legend>
           <div class="vital-metrics">

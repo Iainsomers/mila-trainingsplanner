@@ -2526,6 +2526,28 @@ class PlanningOverviewTests(TestCase):
         self.assertFalse(any(cell.get("today_class") for cell in cells[1::2]))
         self.assertContains(response, 'class="vital-extreme-red-dark">60.0</span>')
 
+    def test_team_vital_metrics_remember_last_selection_per_coach(self):
+        users = get_user_model().objects
+        coach = users.create_user(username="remember-vital-metrics", is_staff=True)
+        other = users.create_user(username="other-vital-metrics", is_staff=True)
+        url = reverse("daily_overview_other")
+        vitals = url + "?view=vitals"
+        self.client.force_login(coach)
+        data = {"action": "save_vital_metrics", "metric": ["sd", "percentile", "unknown", "sd"]}
+        self.assertRedirects(self.client.post(url, data), vitals)
+        self.client.get(vitals + "&metric=today")
+        response = self.client.get(vitals)
+        self.assertEqual([option["key"] for option in response.context["active_metrics"]], ["sd", "percentile"])
+
+        self.client.force_login(other)
+        response = self.client.get(vitals)
+        self.assertEqual([option["key"] for option in response.context["active_metrics"]],
+                         ["today", "avg3", "avg28", "range"])
+
+        self.client.force_login(coach)
+        self.assertRedirects(self.client.post(url, {"action": "save_vital_metrics"}), vitals)
+        self.assertEqual(self.client.get(vitals).context["active_metrics"], [])
+
     def test_team_vital_metric_selection_and_partial_history(self):
         coach = get_user_model().objects.create_user(username="team-vital-metrics", is_staff=True)
         athlete = Athlete.objects.create(owner=coach, name="Partial history", birth_year=2000, gender="X")

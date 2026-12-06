@@ -13828,9 +13828,26 @@ def _team_vital_metrics(athletes, visible_ids, end, selected):
     return rows, start
 
 
+def _clean_team_vital_metrics(values):
+    return list(dict.fromkeys(key for key in values if key in TEAM_VITAL_METRICS))[:4]
+
+
 @login_required
+@require_http_methods(["GET", "POST"])
 def daily_overview_other_view(request):
     """Show the staff overview landing page or one of its all-athlete views."""
+    if request.method == "POST":
+        if not (request.user.is_staff or request.user.is_superuser):
+            return HttpResponse("Not allowed", status=403)
+        if request.POST.get("action") != "save_vital_metrics":
+            return HttpResponse("Unknown action", status=400)
+        metrics = _clean_team_vital_metrics(request.POST.getlist("metric"))
+        settings, _ = CoachSettings.objects.get_or_create(user=request.user)
+        if settings.team_vital_metrics != metrics:
+            settings.team_vital_metrics = metrics
+            settings.save(update_fields=["team_vital_metrics", "updated_at"])
+        return redirect(f"{reverse('daily_overview_other')}?view=vitals")
+
     current_time = timezone.localtime()
     today = current_time.date()
     window_start = today - timedelta(days=9)
@@ -14326,8 +14343,15 @@ def daily_overview_other_view(request):
 
     vitals_today = today - timedelta(days=current_time.hour < 8)
     vitals_window_start = None
-    requested_metrics = request.GET.getlist("metric") if "metrics" in request.GET or "metric" in request.GET else DEFAULT_TEAM_VITAL_METRICS
-    selected_metrics = list(dict.fromkeys(key for key in requested_metrics if key in TEAM_VITAL_METRICS))[:4]
+    requested_metrics = DEFAULT_TEAM_VITAL_METRICS
+    if requested_view == "vitals":
+        if "metrics" in request.GET or "metric" in request.GET:
+            requested_metrics = request.GET.getlist("metric")
+        else:
+            saved_metrics = CoachSettings.objects.filter(user=request.user).values_list("team_vital_metrics", flat=True).first()
+            if isinstance(saved_metrics, list):
+                requested_metrics = saved_metrics
+    selected_metrics = _clean_team_vital_metrics(requested_metrics)
     metric_options = [{"key": key, "label": label, "selected": key in selected_metrics}
                       for key, label in TEAM_VITAL_METRICS.items()]
     active_metrics = [option for option in metric_options if option["selected"]]

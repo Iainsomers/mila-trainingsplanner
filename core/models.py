@@ -109,6 +109,7 @@ class CoachSettings(models.Model):
 
     # Stats overview: up to four metric columns, remembered per logged-in coach.
     stats_overview_columns = models.JSONField(default=list, blank=True)
+    team_vital_metrics = models.JSONField(null=True, blank=True)
     race_calendar_hide_past = models.BooleanField(default=False)
     individual_plans_day_cards = models.BooleanField(default=False)
     stats_overview_sort = models.CharField(max_length=40, blank=True, default="name")
