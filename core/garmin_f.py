@@ -221,6 +221,18 @@ def preview_distance_tolerance(meters):
     return max(distance_tolerance(meters), meters * .05)
 
 
+def shortened_final_alternative_recovery(atoms, durations):
+    """Allow a recording to stop during the last recovery of a matched set."""
+    return (
+        len(atoms) == len(durations) >= 2
+        and atoms[-1][0] == "1"
+        and atoms[-2][0] != "1"
+        and 0 < durations[-1] < atoms[-1][1]
+        and all(abs(actual - target) <= max(2, target * .06)
+                for actual, (_, target) in zip(durations[:-1], atoms[:-1]))
+    )
+
+
 def checked_alternative_edit(part, edits, athlete):
     """Check user-edited Alternative blocks against the server's original laps."""
     from core.alternative import expand_time_notation
@@ -298,6 +310,11 @@ def checked_alternative_edit(part, edits, athlete):
         if len(atoms) == 1:
             groups = [laps]
             valid = matches_target(0, measured, 0, target)
+        elif role == "Work" and laps[-1] == len(facts) and shortened_final_alternative_recovery(
+            atoms, [fact["duration_s"] for fact in block],
+        ):
+            groups = [[lap] for lap in laps]
+            valid = True
         else:
             groups = first_complete_match(block, [(0, seconds, zone) for zone, seconds in atoms], set())
             valid = groups and [lap for group in groups for lap in group] == laps
@@ -337,7 +354,9 @@ def checked_planned_alternative(part, sections):
             continue
         last_zone, target = atoms[-1]
         tail = measured[-1] - target
-        if abs(tail) <= max(2, target * .06):
+        if abs(tail) <= max(2, target * .06) or (
+            offset + len(atoms) == len(facts) and shortened_final_alternative_recovery(atoms, measured)
+        ):
             matches.append((offset, 0))
         elif len(atoms) > 1 and last_zone == "1" and target <= 180 and tail > 30:
             matches.append((offset, tail))

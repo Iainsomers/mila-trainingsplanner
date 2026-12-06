@@ -94,6 +94,26 @@ class GarminFMappingTests(SimpleTestCase):
         with self.assertRaisesRegex(ValueError, "Excluded"):
             checked_mapping(part, template, mapping, recovery, excluded=[2])
 
+    def test_alternative_accepts_short_final_recovery_and_preserves_measured_time(self):
+        text = """40*(1' Z2 - 30" Z1)"""
+        durations = [60, 30] * 40
+        durations[0], durations[1], durations[-1] = 59, 31, 2
+        part = {"training_fields": {"alt": "Indoor Cycling"}, "alternative_label": "Indoor Cycling",
+                "alternative_laps": [{"seconds": seconds} for seconds in durations]}
+        for check in (
+            lambda: checked_alternative_edit(part, [{"text": text, "laps": [], "role": "Work"}], None),
+            lambda: checked_planned_alternative(part, [text]),
+        ):
+            _, loads = check()
+            self.assertEqual(len(loads), 1)
+            self.assertEqual(loads[0]["seconds"], 3572)
+            self.assertEqual(len(loads[0]["alt_laps"]), 80)
+            self.assertEqual((loads[0]["alt_laps"][-1]["seconds"], loads[0]["alt_laps"][-1]["zone"]), (2, "1"))
+            self.assertEqual(sum(lap["seconds"] for lap in loads[0]["alt_laps"] if lap["zone"] == "2"), 2399)
+        part["alternative_laps"][1]["seconds"] = 2
+        with self.assertRaises(ValueError):
+            checked_alternative_edit(part, [{"text": text, "laps": [], "role": "Work"}], None)
+
     def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
         durations = [600] + [45, 15] * 39 + [45, 629]
         part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",

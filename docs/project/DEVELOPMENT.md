@@ -259,7 +259,7 @@ Bij openen probeert Model F eerst action match_plan met de geplande Main-blokken
 
 Model F haalt ook gecontroleerde Model E-voorstellen voor Alternative op. De ondertekende F-opslag gebruikt dezelfde gemeten alt_laps per segment als Model E. Geen migratie nodig.
 
-Handmatige Alternative-blokken in Model F koppelen lokaal op duur en volgorde. De opgeslagen rondes tellen in de ingevoerde zones en behouden gemeten seconden en beschikbare HR. Een ontbrekend laatste Z1-herstel kan uit het begin van de cooldownronde komen als die ronde beide onderdelen bevat.
+Handmatige Alternative-blokken in Model F koppelen lokaal op duur en volgorde. Als de voorgaande rondes op het gekozen intervalpatroon passen, mag de allerlaatste herstelronde (Z1) van een opname korter zijn, zowel via Plan als bij handmatige controle. De opgeslagen rondes tellen in de ingevoerde zones en behouden gemeten seconden en beschikbare HR. Een ontbrekend laatste Z1-herstel kan uit het begin van de cooldownronde komen als die ronde beide onderdelen bevat.
 
 Model F verwerkt extra hardloopblokken in de gewone rondetoewijzing en ondertekende opslagpreview. Geplande voorstellen ondersteunen Sprint en extra Main-blokken. Sprint-metingen worden met het bestaande Sprint-segment bewaard. Geen migratie nodig.
 
