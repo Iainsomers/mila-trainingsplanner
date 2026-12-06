@@ -57,8 +57,6 @@
   .pending-yellow { background: #ffe69c; }
   .pending-orange { background: #f7b267; }
   .pending-red { background: #f28b82; color: #5b1111; }
-  .vital-selector { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-  .vital-selector .btn { min-width: 9rem; }
   .vital-metrics { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1rem; }
   .vital-metrics label { white-space: nowrap; }
   .vital-table { min-width: 650px; }
@@ -179,9 +177,6 @@
     .staff-overview-tile-title { font-size: 1.35rem; }
     .staff-overview-log-wrap { text-align: left; }
   }
-  .hr-zone-table th, .hr-zone-table td { vertical-align: middle; text-align: center; }
-  .hr-zone-table th:first-child, .hr-zone-table td:first-child { text-align: left; }
-  .hr-zone-table td.hr-zone-misaligned { color: #c00000 !important; font-weight: 700; }
   .issue-dots { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
   .issue-dot { display: inline-block; width: .9rem; height: .9rem; border-radius: 50%; flex: 0 0 auto; border: 1px solid rgba(0,0,0,.18); }
   .issue-green { background: #198754; }
@@ -567,16 +562,9 @@
   {% else %}
   <section class="overview-block">
     <div class="overview-content">
-      <div class="vital-selector" role="group" aria-label="Vital">
-        {% for option in vital_options %}
-          <a class="btn btn-sm {% if selected_vital.key == option.key %}btn-primary{% else %}btn-outline-primary{% endif %}" href="?view=vitals&amp;vital={{ option.key }}{% if show_na %}&amp;show_na=1{% endif %}&amp;{{ metric_query }}">{{ option.label }}</a>
-        {% endfor %}
-      </div>
       <form method="get" class="mb-3">
-        <input type="hidden" name="vital" value="{{ selected_vital.key }}">
         <input type="hidden" name="view" value="vitals">
         <input type="hidden" name="metrics" value="1">
-        {% if selected_vital.key == "summary" %}
         <fieldset class="mb-2">
           <legend class="text-center small text-muted mb-1">Metrics · choose up to 4</legend>
           <div class="vital-metrics">
@@ -588,36 +576,9 @@
             {% endfor %}
           </div>
         </fieldset>
-        {% else %}
-          {% for option in active_metrics %}<input type="hidden" name="metric" value="{{ option.key }}">{% endfor %}
-        {% endif %}
-        <label class="form-check">
-          <input class="form-check-input" type="checkbox" name="show_na" value="1"{% if show_na %} checked{% endif %} onchange="this.form.requestSubmit()">
-          <span class="form-check-label">Show NA</span>
-        </label>
       </form>
-      {% if selected_vital.key == "hr_zones" %}
-      <p class="text-muted small">HR zones from Athlete settings. Single values are shown as zone maximums; zone 5 keeps the entered value.</p>
-      <div class="table-responsive">
-        <table class="table table-sm hr-zone-table mb-0">
-          <thead><tr><th>Athlete</th><th>Z1</th><th>Z2</th><th>Z3</th><th>Z4</th><th>Z5</th></tr></thead>
-          <tbody>
-            {% for row in hr_zone_rows %}
-              <tr>
-                <td>{{ row.athlete.name }}</td>
-                {% for zone in row.zones %}
-                  <td{% if zone.misaligned %} class="hr-zone-misaligned" title="Zone boundaries do not connect cleanly"{% endif %}>{{ zone.text }}</td>
-                {% endfor %}
-              </tr>
-            {% empty %}
-              <tr><td colspan="6" class="text-muted">No athletes found.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
       {% if active_metrics %}
-      <p class="text-muted small">As of {{ vitals_window_end|date:"d-m-Y" }}. Six-month baseline from {{ vitals_window_start|date:"d-m-Y" }}. High–low covers 14 days.</p>
+      <p class="text-muted small">As of {{ vitals_window_end|date:"d-m-Y" }}. Six-month baseline from {{ vitals_window_start|date:"d-m-Y" }}. Hi-Lo covers 14 days.</p>
       <div class="table-responsive" tabindex="0" role="region" aria-label="Daily vitals table">
         <table class="table table-sm vital-table mb-0">
           <colgroup><col></colgroup>
@@ -649,7 +610,6 @@
       </div>
       {% else %}
         <p class="text-muted small">Choose a metric to show the table.</p>
-      {% endif %}
       {% endif %}
     </div>
   </section>

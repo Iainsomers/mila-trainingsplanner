@@ -13751,19 +13751,17 @@ def _relative_vital_rows(athletes, visible_athlete_ids, current_time, as_of_date
 
 TEAM_VITAL_METRICS = {
     "today": "Today",
-    "avg3": "3-day avg",
-    "avg28": "4-week avg",
-    "avg6m": "6-month avg",
+    "avg3": "3dAVG",
+    "avg28": "4wAVG",
+    "avg6m": "6mAVG",
     "sd": "SD",
-    "sd1": "1-day SD deviation",
-    "sd3": "3-day SD deviation",
-    "range": "High–low",
-    "percentile": "1-day percentile",
+    "range": "Hi-Lo",
+    "percentile": "1d%",
 }
 DEFAULT_TEAM_VITAL_METRICS = ("today", "avg3", "avg28", "range")
 
 
-def _team_vital_metrics(athletes, visible_ids, end, selected, show_na):
+def _team_vital_metrics(athletes, visible_ids, end, selected):
     start = _add_months(end, -6)
     observations = {}
     if selected and visible_ids:
@@ -13792,8 +13790,6 @@ def _team_vital_metrics(athletes, visible_ids, end, selected, show_na):
             values = {
                 "today": today, "avg3": avg3, "avg28": mean(month) if month else None,
                 "avg6m": baseline, "sd": sd,
-                "sd1": (today - baseline) / sd if today is not None and sd else None,
-                "sd3": (avg3 - baseline) / sd if avg3 is not None and sd else None,
                 "percentile": 100 * sum((value < today) + .5 * (value == today) for value in history) / len(history)
                     if today is not None else None,
             }
@@ -13814,14 +13810,12 @@ def _team_vital_metrics(athletes, visible_ids, end, selected, show_na):
                             f"vital-extreme-{color}-{'dark' if age == 0 else 'light'}" if low != high and age <= 2 else ""
                         )
                 elif values.get(metric) is not None:
-                    if metric.startswith("sd") and metric != "sd":
-                        cell["value"] = f"{values[metric]:+.2f}"
-                    elif metric == "percentile":
+                    if metric == "percentile":
                         cell["value"] = f"{values[metric]:.1f}%"
                     else:
-                        cell["value"] = f"{values[metric]:.1f}{column['suffix']}"
+                        cell["value"] = f"{values[metric]:.1f}"
                 cells.append(cell)
-        if show_na or any(cell["value"] != "NA" for cell in cells):
+        if any(cell["value"] != "NA" for cell in cells):
             rows.append({"athlete": athlete, "values": cells})
     return rows, start
 
@@ -14330,76 +14324,10 @@ def daily_overview_other_view(request):
                       for key, label in TEAM_VITAL_METRICS.items()]
     active_metrics = [option for option in metric_options if option["selected"]]
     selected_metrics = [option["key"] for option in active_metrics]
-    metric_query = urlencode({"metrics": "1", "metric": selected_metrics}, doseq=True)
-    vital_options = [{"key": "summary", "label": "Daily vitals"}, {"key": "hr_zones", "label": "HR zones"}]
-    selected_vital_key = request.GET.get("vital", "summary")
-    vitals_open = bool(request.GET.get("vital"))
-    show_na = request.GET.get("show_na") == "1"
-    selected_vital = next((option for option in vital_options if option["key"] == selected_vital_key), vital_options[0])
     vital_rows = []
-    hr_zone_rows = []
-    if selected_vital["key"] == "hr_zones":
-        def parse_hr_input(raw):
-            text = str(raw or "").strip()
-            if not text:
-                return None
-            numbers = [int(value) for value in re.findall(r"\d{2,3}", text)]
-            if not numbers:
-                return None
-            if len(numbers) >= 2:
-                return {"raw": text, "low": numbers[0], "high": numbers[1], "explicit": True}
-            return {"raw": text, "low": None, "high": numbers[0], "explicit": False}
-
-        def make_hr_zones(athlete):
-            raw_zones = getattr(athlete, "zone_hr_bpm", {}) or {}
-            parsed = {str(zone): parse_hr_input(raw_zones.get(str(zone), "")) for zone in range(1, 6)}
-            if not any(parsed.values()):
-                return None
-
-            zones = []
-            previous_high = None
-            for zone in range(1, 6):
-                item = parsed[str(zone)]
-                if not item:
-                    zones.append({"text": "NA", "misaligned": False})
-                    continue
-                if item["explicit"]:
-                    low, high = item["low"], item["high"]
-                    if zone == 1:
-                        aligned = low in (0, 1)
-                    elif previous_high is None:
-                        aligned = True
-                    else:
-                        aligned = low in (previous_high, previous_high + 1)
-                    if high < low:
-                        aligned = False
-                    display = item["raw"]
-                else:
-                    high = item["high"]
-                    low = 0 if zone == 1 else (previous_high + 1 if previous_high is not None else None)
-                    aligned = previous_high is None or high > previous_high
-                    if zone == 5:
-                        display = item["raw"]
-                    elif low is None:
-                        display = str(high)
-                    else:
-                        display = f"{low}-{high}"
-                zones.append({"text": display, "misaligned": not aligned})
-                previous_high = high
-            return zones
-
-        for athlete in athletes:
-            if athlete.id not in visible_vital_athlete_ids:
-                continue
-            zones = make_hr_zones(athlete)
-            if zones is not None or show_na:
-                hr_zone_rows.append({
-                    "athlete": athlete,
-                    "zones": zones or [{"text": "NA", "misaligned": False} for _ in range(5)],
-                })
-    elif requested_view == "vitals":
+    if requested_view == "vitals":
         vital_rows, vitals_window_start = _team_vital_metrics(
-            athletes, visible_vital_athlete_ids, vitals_today, selected_metrics, show_na,
+            athletes, visible_vital_athlete_ids, vitals_today, selected_metrics,
         )
 
     # Meeting requests are private to the athlete's main coach. Delegated
@@ -14420,19 +14348,14 @@ def daily_overview_other_view(request):
         "window_start": window_start,
         "window_end": window_end,
         "vital_rows": vital_rows,
-        "vital_options": vital_options,
         "vital_columns": RELATIVE_VITAL_COLUMNS,
         "metric_options": metric_options,
         "active_metrics": active_metrics,
         "metric_count": len(active_metrics),
         "metric_colspan": 1 + len(RELATIVE_VITAL_COLUMNS) * len(active_metrics),
-        "metric_query": metric_query,
-        "selected_vital": selected_vital,
-        "vitals_open": vitals_open,
-        "show_na": show_na,
+        "show_na": request.GET.get("show_na") == "1",
         "vitals_window_start": vitals_window_start,
         "vitals_window_end": vitals_today,
-        "hr_zone_rows": hr_zone_rows,
         "meeting_requests": owned_meeting_requests,
         "overview_mode": requested_view,
     })

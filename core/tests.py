@@ -2479,30 +2479,22 @@ class PlanningOverviewTests(TestCase):
         self.assertContains(response, "Sleep length")
         self.assertContains(response, "Vital Athlete")
         self.assertContains(response, "Not Enough Vital Athlete")
-        self.assertContains(response, "8.0 h")
+        self.assertContains(response, ">8.0<")
+        self.assertNotContains(response, "8.0 h")
         self.assertContains(response, "NA")
         for label in ("Sleep length", "Sleep quality", "Morning HR", "HRV"):
             self.assertContains(response, label)
         for expected in ("7.0–9.0", "6.0–8.0", "50.0–60.0", "60.0–100.0"):
             self.assertContains(response, expected)
-        self.assertContains(response, "vital=summary")
-        self.assertContains(response, "vital=hr_zones")
-        self.assertEqual(len(response.context["vital_options"]), 2)
-
-        filtered = self.client.get("/coach/daily-overview-other/?vital=sleep_hours&metric=range")
-        self.assertEqual([row["athlete"].id for row in filtered.context["vital_rows"]], [athlete.id])
-        self.assertFalse(filtered.context["show_na"])
-        self.assertTrue(response.context["show_na"])
-        self.assertContains(response, 'vital=summary&amp;show_na=1')
-        # Links to any of the former four tabs now open the same combined view.
-        for key in ("sleep_hours", "sleep_quality", "morning_hr", "hrv"):
-            combined = self.client.get(f"/coach/daily-overview-other/?vital={key}&metric=range")
-            self.assertEqual(combined.context["selected_vital"]["key"], "summary")
+        self.assertNotContains(response, "HR zones")
+        self.assertNotContains(response, 'name="show_na"')
+        self.assertEqual([option["label"] for option in response.context["metric_options"]],
+                         ["Today", "3dAVG", "4wAVG", "6mAVG", "SD", "Hi-Lo", "1d%"])
+        # Old links still open Vitals; the removed options do not affect its rows.
+        for key in ("sleep_hours", "sleep_quality", "morning_hr", "hrv", "hr_zones"):
+            combined = self.client.get(f"/coach/daily-overview-other/?vital={key}&metric=range&show_na=1")
+            self.assertEqual(combined.context["overview_mode"], "vitals")
             self.assertEqual([row["athlete"].id for row in combined.context["vital_rows"]], [athlete.id])
-        shown_na = self.client.get("/coach/daily-overview-other/?vital=summary&metric=range&show_na=1")
-        self.assertEqual(len(shown_na.context["vital_rows"]), 2)
-        na_row = next(row for row in shown_na.context["vital_rows"] if row["athlete"].id == second_athlete.id)
-        self.assertTrue(all(cell["value"] == "NA" and not cell.get("range") for cell in na_row["values"]))
         # One old outlier and missing values do not alter the fourteen-day range.
         AthleteDailyVital.objects.create(athlete=athlete, date=today - timedelta(days=14), sleep_hours=20)
         AthleteDailyVital.objects.create(athlete=athlete, date=today - timedelta(days=4), hrv=0)
@@ -2524,66 +2516,12 @@ class PlanningOverviewTests(TestCase):
             response = self.client.get(url + "&metric=today&metric=avg3&metric=avg28&metric=avg6m&metric=sd")
             self.assertEqual(response.context["metric_count"], 4)
             self.assertEqual([cell["value"] for cell in response.context["vital_rows"][0]["values"][:4]],
-                             ["10.0 h", "9.0 h", "8.0 h", "7.0 h"])
+                             ["10.0", "9.0", "8.0", "7.0"])
             response = self.client.get(url + "&metric=sd&metric=sd1&metric=sd3&metric=percentile")
-            self.assertEqual([cell["value"] for cell in response.context["vital_rows"][0]["values"][:4]],
-                             ["2.2 h", "+1.34", "+0.89", "87.5%"])
+            self.assertEqual([cell["value"] for cell in response.context["vital_rows"][0]["values"][:2]],
+                             ["2.2", "87.5%"])
             response = self.client.get(url + "&metrics=1")
             self.assertContains(response, "Choose a metric to show the table.")
-
-    def test_daily_overview_other_shows_hr_zone_matrix_and_hides_empty_athletes(self):
-        coach = get_user_model().objects.create_user(
-            username="hr-zones-overview-coach",
-            password="secret",
-            is_staff=True,
-        )
-        Athlete.objects.create(
-            owner=coach,
-            name="Single HR Athlete",
-            birth_year=2000,
-            gender="X",
-            zone_hr_bpm={"1": "145", "2": "160", "3": "175", "4": "185", "5": "190"},
-        )
-        Athlete.objects.create(
-            owner=coach,
-            name="Aligned HR Athlete",
-            birth_year=2000,
-            gender="X",
-            zone_hr_bpm={"1": "0-145", "2": "146-160", "3": "161-175", "4": "176-185", "5": "186-190"},
-        )
-        Athlete.objects.create(
-            owner=coach,
-            name="Misaligned HR Athlete",
-            birth_year=2000,
-            gender="X",
-            zone_hr_bpm={"1": "0-145", "2": "150-160"},
-        )
-        Athlete.objects.create(
-            owner=coach,
-            name="No HR Athlete",
-            birth_year=2000,
-            gender="X",
-        )
-
-        self.client.force_login(coach)
-        response = self.client.get("/coach/daily-overview-other/?vital=hr_zones")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "HR zones")
-        self.assertContains(response, "0-145")
-        self.assertContains(response, "146-160")
-        self.assertContains(response, "Single HR Athlete")
-        self.assertContains(response, "hr-zone-misaligned", html=False)
-        self.assertEqual(len(response.context["hr_zone_rows"]), 3)
-        self.assertNotIn(
-            "No HR Athlete",
-            [row["athlete"].name for row in response.context["hr_zone_rows"]],
-        )
-
-        shown_na = self.client.get("/coach/daily-overview-other/?vital=hr_zones&show_na=1")
-        self.assertEqual(len(shown_na.context["hr_zone_rows"]), 4)
-        self.assertContains(shown_na, "No HR Athlete")
-        self.assertContains(shown_na, ">NA<", html=False)
 
     def test_focus_points_page_lists_active_coach_athletes(self):
         coach = get_user_model().objects.create_user(

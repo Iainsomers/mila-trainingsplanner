@@ -294,7 +294,7 @@ Garmin C en D tonen bij gemeten WU/CD alleen het gemiddelde tempo in min/km: tot
 
 Bij Garmin C én D tonen Main-blokken op tijd (minuten/seconden) achter de training uitsluitend het gemeten tempo of temporange in min/km. Main-blokken op afstand tonen zowel reptijd(en) als tempo. WU/CD behouden hun ene gemiddelde tempo. De klokdetails veranderen niet.
 
-Daily vitals toont boven de tabel gecentreerde, op mobiel ombrekende metriekvinkjes. Kies maximaal vier. Standaard staan Today, 3-day avg, 4-week avg en High–low aan. Elk vital krijgt dezelfde subkolommen. De tabel scrolt horizontaal op smalle schermen en de selectie blijft behouden bij wisselen naar HR zones en terug. Show NA toont ook atleten zonder een waarde voor de geselecteerde metriek.
+Daily vitals toont boven de tabel gecentreerde, op mobiel ombrekende metriekvinkjes. Kies maximaal vier. De keuzes heten Today, 3dAVG, 4wAVG, 6mAVG, SD, Hi-Lo en 1d%. Standaard staan Today, 3dAVG, 4wAVG en Hi-Lo aan. Elk vital krijgt dezelfde subkolommen. Slaapduur staat zonder eenheid in de cellen. De tabel scrolt horizontaal op smalle schermen.
 
 Camp details: Comments staat direct na Accommodation, als compact tekstvak van één regel dat verticaal vergroot kan worden. De kolom is sorteerbaar en blijft onderdeel van de horizontaal scrollbare deelnemerstabel op mobiel.
 
