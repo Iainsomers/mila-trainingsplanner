@@ -371,6 +371,19 @@ class GarminFEndpointTests(TestCase):
             self.assertEqual(response["mapping"]["main1"], [[1]])
             self.assertEqual(self.client.post(self.url, {**payload, "action": "match"}).status_code, 403)
             model.assert_not_called()
+            polar[0].update(distanceMeters=14289.5, durationMillis=4020283, startTime="2026-11-14T08:03:54")
+            polar[0]["exercises"] = [{}]
+            session = self.client.get(self.url).json()["results"][0]
+            part = session["parts"][0]
+            self.assertTrue(part["f_polar_totals_only"])
+            self.assertEqual(len(part["watch_loads"]), 1)
+            self.assertEqual(part["watch_loads"][0]["meters"], 14289.5)
+            self.assertAlmostEqual(part["watch_loads"][0]["seconds"], 4020.283)
+            response = self.client.post(self.url, {
+                "start": session["start"], "action": "manual", "mapping": '{"main1": [[1]]}',
+                "template": json.dumps(dict(wu="", main1="14300m Z1", main2="", main3="", cd="")),
+            }).json()
+            self.assertTrue(response["ok"], response)
 
     def test_manual_save_with_sprint_and_four_mains(self):
         distances = [4151, 78, 131, 74, 134, 68, 141, 72, 166, 69, 475,

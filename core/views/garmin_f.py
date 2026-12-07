@@ -140,8 +140,13 @@ def polar_recordings(request, athlete):
             if not isinstance(item, dict) or polar_sport_id(item, session) not in {"", "1"}:
                 continue
             loads = type_a_watch_loads(item, athlete, recorded_only=True)
+            totals_only = not loads
+            if totals_only:
+                loads = type_a_watch_loads(item, athlete)
+                if not loads and len(items) == 1 and item is not session:
+                    loads = type_a_watch_loads(session, athlete)
             if loads:
-                parts.append({"index": index, "watch_loads": loads})
+                parts.append({"index": index, "watch_loads": loads, "f_polar_totals_only": totals_only})
         if parts and session.get("startTime"):
             results.append({"start": session["startTime"], "parts": parts, "f_is_polar": True})
     return results, message

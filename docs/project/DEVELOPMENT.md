@@ -275,6 +275,6 @@ Staff Team Overview bewaart de Vitals-statistieken per ingelogde coach via een C
 
 Individual Plans bewaart Weeks per ingelogde trainer bij een wijziging in de dropdown. Migratie 0183 voegt de voorkeur toe met standaard twee weken. Een expliciete weeks-query bepaalt alleen de huidige weergave.
 
-Model F leest bij handmatig openen ook geregistreerde hardlooprondes via de Polar v4-koppeling wanneer Polar-toegang en Model F aanstaan. Lokale planmatch, handmatige controle en Combine gebruiken de bestaande opslag. Polar-rondes en combinaties met Polar worden niet naar AI gestuurd. De achtergrondcontrole haalt geen Polar-opnames op.
+Model F leest bij handmatig openen ook geregistreerde hardlooprondes via de Polar v4-koppeling wanneer Polar-toegang en Model F aanstaan. Als er alleen een gemeten sessietotaal is, toont Model F dat als één doorlopend blok met het label Session totals. Lokale planmatch, handmatige controle en Combine gebruiken de bestaande opslag. Polar-rondes en combinaties met Polar worden niet naar AI gestuurd. De achtergrondcontrole haalt geen Polar-opnames op.
 
 Model F kan een doorlopende geplande Z1-afstand aan de hele opname koppelen binnen de normale afstandsmarge, inclusief een kort slotrestant. De handmatige preview kan een afzonderlijke rustige opname koppelen als de geplande sprints daarin ontbreken. Automatische opslag blijft voor dit laatste geval uitgesloten.
