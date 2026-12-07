@@ -8,6 +8,12 @@
   </div>
   {% include 'core/partials/planning_athlete_oura.html' %}
   {% include 'core/partials/planning_athlete_garmin.html' %}
+  {% if polar_enabled %}
+  <section class="card card-body mb-4">
+    <h2 class="h5">Polar Connection</h2>
+    <a class="btn btn-outline-primary align-self-start" href="{% url 'polar_integration' %}">Polar account</a>
+  </section>
+  {% endif %}
   {% if is_athlete_user and mysasy_connection_enabled %}<section class="card card-body mb-4"><h2 class="h5">mySASY Connection</h2><p>Connect your own mySASY account and view recent measurements.</p><a class="btn btn-outline-primary align-self-start" href="{% url 'mysasy' %}">mySASY account</a></section>{% endif %}
   {% if is_athlete_user and coros_connection_enabled %}
   <section class="card card-body mb-4">

@@ -6775,6 +6775,7 @@ def planning_overview_view(request):
         "active_coach": active_coach,
         "active_coach_access_label": _active_coach_access_label(request) if is_trainer_user else 'own',
         "current_athlete": athlete,
+        "polar_enabled": bool(is_athlete_user and athlete.polar_enabled),
         "garmin_upload_athlete_count": int(bool(is_athlete_user and athlete.garmin_fit_upload_enabled)),
         "garmin_connection_enabled": bool(is_athlete_user and athlete.garmin_connection_enabled),
         "garmin_tile_visible": bool(is_athlete_user and (athlete.garmin_connection_enabled or athlete.garmin_ai_withdrawn_at)),

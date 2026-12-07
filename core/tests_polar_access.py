@@ -21,7 +21,7 @@ class AthletePolarPermissionTests(TestCase):
         self.client.force_login(self.athlete_user)
 
     def test_polar_access_is_off_by_default_and_enforced_on_pages_and_api(self):
-        dashboard = self.client.get(reverse("dashboard"))
+        hardware = self.client.get(reverse("planning_overview"), {"section": "hardware"})
         calendar = self.client.get(reverse("athlete_year_calendar"))
         integration = self.client.get(reverse("polar_integration"))
         api = self.client.get(
@@ -29,7 +29,7 @@ class AthletePolarPermissionTests(TestCase):
         )
 
         self.assertFalse(self.athlete.polar_enabled)
-        self.assertNotContains(dashboard, "Polar (under development)")
+        self.assertNotContains(hardware, reverse("polar_integration"))
         self.assertNotContains(calendar, 'id="suggestInputBtn"')
         self.assertNotContains(calendar, 'id="suggestInputBtnB"')
         self.assertRedirects(integration, reverse("dashboard"), fetch_redirect_response=False)
@@ -39,9 +39,11 @@ class AthletePolarPermissionTests(TestCase):
         self.athlete.polar_enabled = True
         self.athlete.save(update_fields=["polar_enabled"])
 
-        dashboard = self.client.get(reverse("dashboard"))
+        hardware = self.client.get(reverse("planning_overview"), {"section": "hardware"})
         calendar = self.client.get(reverse("athlete_year_calendar"))
 
-        self.assertContains(dashboard, "Polar (under development)")
+        self.assertContains(hardware, reverse("polar_integration"))
+        integration = self.client.get(reverse("polar_integration"))
+        self.assertContains(integration, reverse("planning_overview") + "?section=hardware")
         self.assertContains(calendar, 'id="suggestInputBtn"')
         self.assertContains(calendar, 'id="suggestInputBtnB"')
