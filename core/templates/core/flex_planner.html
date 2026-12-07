@@ -542,6 +542,16 @@
       form.submit();
     }
 
+    function saveFlexPlannerWeeks(form, maxCount) {
+      if (!limitAthleteSelection(maxCount)) return;
+      const csrf = form.querySelector("template[data-save-weeks]");
+      if (csrf) {
+        form.appendChild(csrf.content.cloneNode(true));
+        form.method = "post";
+      }
+      form.submit();
+    }
+
     const FLEX_ZONE_SPEEDS_MPS = {
       "1": 3.0,
       "2": 3.5,
@@ -1326,6 +1336,7 @@
     <summary class="mb-2">Filters <span class="text-secondary">· {{ selected_athletes|length }} selected</span></summary>
 {% endif %}
 <form method="get" class="mb-3" onsubmit="return limitAthleteSelection({{ max_athletes }});">
+  {% if request.user.is_staff or request.user.is_superuser %}<template data-save-weeks>{% csrf_token %}</template>{% endif %}
   <div class="flex-toolbar">
     <div>
       <label class="form-label mb-1 small text-secondary">Start week</label>
@@ -1334,7 +1345,7 @@
 
     <div>
       <label class="form-label mb-1 small text-secondary">Weeks</label>
-      <select name="weeks" class="form-select form-select-sm" onchange="submitFlexPlannerForm(this.form, {{ max_athletes }});">
+      <select name="weeks" class="form-select form-select-sm" onchange="saveFlexPlannerWeeks(this.form, {{ max_athletes }});">
         {% for n in week_options %}
           <option value="{{ n }}" {% if weeks == n %}selected{% endif %}>{{ n }}</option>
         {% endfor %}

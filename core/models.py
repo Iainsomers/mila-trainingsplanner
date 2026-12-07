@@ -112,6 +112,7 @@ class CoachSettings(models.Model):
     team_vital_metrics = models.JSONField(null=True, blank=True)
     race_calendar_hide_past = models.BooleanField(default=False)
     individual_plans_day_cards = models.BooleanField(default=False)
+    individual_plans_weeks = models.PositiveSmallIntegerField(default=2)
     stats_overview_sort = models.CharField(max_length=40, blank=True, default="name")
 
     created_at = models.DateTimeField(auto_now_add=True)

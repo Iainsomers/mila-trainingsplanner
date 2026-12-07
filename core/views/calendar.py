@@ -4,8 +4,9 @@ import json
 import re
 from uuid import UUID, uuid4
 
-from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse, QueryDict
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.utils.html import escape
 from django.utils import timezone
 from django.db import transaction
@@ -53,6 +54,7 @@ from .common import (
     _get_selected_athlete_from_request,
     _format_km,
     _pct,
+    _parse_int,
     _apply_parse_to_segment,
     _compute_norm_distance_m,
     _active_coach_user,
@@ -1164,15 +1166,26 @@ def _get_athlete_year_flex_plan(user, athlete, start, end):
 
 @login_required
 def flex_planner_view(request):
-    """
-    Experimental multi-athlete planner.
+    """Show Individual Plans and save the trainer's week preference."""
+    week_options = (1, 2, 3, 4, 5, 12, 26, 100)
+    is_trainer = request.user.is_staff or request.user.is_superuser
+    if request.method == "POST":
+        if not is_trainer:
+            return HttpResponse("Not allowed", status=403)
+        weeks = _parse_int(request.POST.get("weeks"))
+        if weeks not in week_options:
+            return HttpResponseBadRequest("Invalid number of weeks")
+        settings, _ = CoachSettings.objects.get_or_create(user=request.user)
+        if settings.individual_plans_weeks != weeks:
+            settings.individual_plans_weeks = weeks
+            settings.save(update_fields=["individual_plans_weeks", "updated_at"])
+        filters = QueryDict(mutable=True)
+        for key in ("start", "group", "athletes"):
+            if key in request.POST:
+                filters.setlist(key, request.POST.getlist(key))
+        filters["weeks"] = weeks
+        return redirect(f"{reverse('flex_planner')}?{filters.urlencode()}")
 
-    V1:
-    - no new models
-    - no migrations
-    - reads existing TrainingPlan / TrainingSlot data
-    - opens the existing slot modal with plan + athlete
-    """
     accessible_athletes = list(_filter_accessible(Athlete.objects.order_by("name"), request))
     coach_settings, _ = CoachSettings.objects.get_or_create(user=_active_coach_user(request))
     accessible_trainer_plans = list(
@@ -1193,12 +1206,13 @@ def flex_planner_view(request):
         start = default_start
     start = start - timedelta(days=start.weekday())
 
-    week_options = (1, 2, 3, 4, 5, 12, 26, 100)
-    weeks_raw = (request.GET.get("weeks") or "2").strip()
-    try:
-        weeks = int(weeks_raw)
-    except Exception:
-        weeks = 2
+    preferred_weeks = 2
+    if is_trainer and "weeks" not in request.GET:
+        if coach_settings.user_id == request.user.pk:
+            preferred_weeks = coach_settings.individual_plans_weeks
+        else:
+            preferred_weeks = CoachSettings.objects.filter(user=request.user).values_list("individual_plans_weeks", flat=True).first() or 2
+    weeks = _parse_int(request.GET.get("weeks")) if "weeks" in request.GET else preferred_weeks
     if weeks not in week_options:
         weeks = 2
 

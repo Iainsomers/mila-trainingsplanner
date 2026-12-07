@@ -272,3 +272,5 @@ Model F Combine haalt geselecteerde opnames opnieuw op uit de gemeten bron, verl
 Migratie 0178 bewaart lopende Garmin-autorisaties kort in de database zodat Safari na een sessiewissel kan hervatten. De poging blijft gebonden aan dezelfde MiLa-gebruiker en atleet, gebruikt PKCE en wordt bij voltooiing verbruikt. Een nieuwe poging vervangt de vorige voor dezelfde atleet. Neem de migratie mee in de Render-uitrol.
 
 Staff Team Overview bewaart de Vitals-statistieken per ingelogde coach via een CSRF-beveiligde POST. Migratie 0182 voegt de voorkeur toe. Een lege selectie blijft leeg en een expliciete query kunnen coaches tijdelijk bekijken zonder de opgeslagen selectie te wijzigen.
+
+Individual Plans bewaart Weeks per ingelogde trainer bij een wijziging in de dropdown. Migratie 0183 voegt de voorkeur toe met standaard twee weken. Een expliciete weeks-query bepaalt alleen de huidige weergave.

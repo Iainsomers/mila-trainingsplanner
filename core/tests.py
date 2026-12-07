@@ -11849,6 +11849,23 @@ class WatchProcessedMainRepTests(TestCase):
 
 
 class FlexPlannerAltTotalsTests(TestCase):
+    def test_individual_plans_remembers_weeks_per_trainer(self):
+        users = get_user_model().objects
+        trainer = users.create_user(username="remember-flex-weeks", is_staff=True)
+        other = users.create_user(username="other-flex-weeks", is_staff=True)
+        url = reverse("flex_planner")
+        self.client.force_login(trainer)
+        self.assertEqual(self.client.get(url).context["weeks"], 2)
+
+        response = self.client.post(url, {"weeks": "5", "start": "2026-12-07", "group": "all"})
+        self.assertRedirects(response, url + "?start=2026-12-07&group=all&weeks=5")
+        self.assertEqual(self.client.get(url + "?weeks=3").context["weeks"], 3)
+        self.assertEqual(self.client.post(url, {"weeks": "99"}).status_code, 400)
+        self.assertEqual(self.client.get(url).context["weeks"], 5)
+
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(url).context["weeks"], 2)
+
     def test_manual_races_have_delete_action_and_stay_deleted_in_flex(self):
         coach = get_user_model().objects.create_user(username="manualracecoach", is_staff=True)
         athlete = Athlete.objects.create(owner=coach, name="Manual race athlete", birth_year=2000, gender="X")
