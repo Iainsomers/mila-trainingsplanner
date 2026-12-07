@@ -1,5 +1,6 @@
 """Garmin F: measurements first, immutable user template, assignments only."""
 from copy import copy
+from datetime import date
 import json
 
 from django.contrib.auth.decorators import login_required
@@ -13,7 +14,7 @@ from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
-from core.views.polar_raw import lap_zone_paces
+from core.views.polar_raw import lap_zone_paces, polar_sport_id, type_a_watch_loads
 
 
 def record_match_sources(loads, session):
@@ -75,7 +76,36 @@ def mark_alternative_hr_differences(athlete, part, loads):
                 lap["measured_zone"] = measured_zone
 
 
+def polar_recordings(request, athlete):
+    from core.views.coach import _polar_connection_for_athlete_request, _polar_v4_sessions_for_day
+
+    if not athlete.polar_enabled:
+        return [], ""
+    _, connection = _polar_connection_for_athlete_request(request, str(athlete.pk))
+    if not connection or not connection.v4_access_token:
+        return [], ""
+    sessions, message = _polar_v4_sessions_for_day(connection, date.fromisoformat(request.GET["date"]))
+    results = []
+    for session in sessions:
+        if not isinstance(session, dict):
+            continue
+        exercises = session.get("exercises") or []
+        items = [session] if session.get("laps") or not exercises else exercises
+        parts = []
+        for index, item in enumerate(items, 1):
+            if not isinstance(item, dict) or polar_sport_id(item, session) not in {"", "1"}:
+                continue
+            loads = type_a_watch_loads(item, athlete, recorded_only=True)
+            if loads:
+                parts.append({"index": index, "watch_loads": loads})
+        if parts and session.get("startTime"):
+            results.append({"start": session["startTime"], "parts": parts, "f_is_polar": True})
+    return results, message
+
+
 def session_ai_allowed(athlete, session):
+    if session.get("f_is_polar"):
+        return False
     if session.get("f_combined_starts"):
         return ((not session["e_requires_fit"] or fit_ai_allowed(athlete))
                 and (not session["e_requires_push"] or ai_allowed(athlete)))
@@ -126,6 +156,16 @@ def garmin_type_f_ayc_view(request):
             if session.get("start") and recording_daypart(session["start"]) is not None and has_recorded_laps(session)
         ]})
     action = request.POST.get("action")
+    if action != "auto_match":
+        polar, polar_message = polar_recordings(request, athlete)
+        if polar:
+            results = data.setdefault("results", [])
+            starts = {session["start"] for session in results}
+            results.extend(session for session in polar if session["start"] not in starts)
+            results.sort(key=lambda session: session["start"])
+            data.update(ok=True, message="")
+        elif polar_message and not data.get("results"):
+            data["message"] = polar_message
     combined_session = None
     combine_token = request.POST.get("combine_token")
     if request.method == "POST" and (action == "combine" or combine_token):

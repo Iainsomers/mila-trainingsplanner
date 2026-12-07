@@ -327,6 +327,34 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_polar_recorded_laps_support_local_model_f_without_ai(self):
+        from core.models import PolarConnection
+
+        GarminActivitySummary.objects.filter(athlete=self.athlete).delete()
+        self.athlete.polar_enabled = True
+        self.athlete.save(update_fields=["polar_enabled"])
+        user = get_user_model().objects.create_user(username="f-polar-runner", first_name="F", last_name="Runner")
+        PolarConnection.objects.create(user=user, member_id="f-polar", v4_access_token="test-token")
+        start = "2026-11-14T10:00:00+01:00"
+        polar = [{"startTime": start, "sport": {"id": 1}, "exercises": [{
+            "laps": {"autoLaps": [{"distanceMeters": 1000, "durationMillis": 240000}]},
+        }]}]
+        self.client.force_login(user)
+        with patch("core.views.coach._polar_v4_sessions_for_day", return_value=(polar, "")), patch(
+            "core.views.garmin_f.ask_model",
+        ) as model:
+            session = self.client.get(self.url).json()["results"][0]
+            self.assertTrue(session["f_is_polar"])
+            self.assertFalse(session["f_ai_allowed"])
+            self.assertEqual(session["parts"][0]["watch_loads"][0]["meters"], 1000)
+            template = json.dumps(dict(wu="", main1="1000m Z2", main2="", main3="", cd=""))
+            payload = {"start": start, "template": template}
+            response = self.client.post(self.url, {**payload, "action": "match_plan"}).json()
+            self.assertTrue(response["ok"], response)
+            self.assertEqual(response["mapping"]["main1"], [[1]])
+            self.assertEqual(self.client.post(self.url, {**payload, "action": "match"}).status_code, 403)
+            model.assert_not_called()
+
     def test_manual_save_with_sprint_and_four_mains(self):
         distances = [4151, 78, 131, 74, 134, 68, 141, 72, 166, 69, 475,
                      1570, 132, 1570, 274, 1044, 187, 1040, 304, 824, 226, 828, 112, 828, 3259]

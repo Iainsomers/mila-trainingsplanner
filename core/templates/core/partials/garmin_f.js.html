@@ -180,6 +180,7 @@
       data.results.forEach(function(session, sessionIndex) { (session.parts || []).forEach(function(part, partIndex) {
         var box = element("div",host); box.style.cssText="border:1px solid #ddd;padding:10px;margin-bottom:12px;border-radius:6px";
         var sessionLabel="Session "+(sessionIndex+1)+" · "+sessionDate(session.start);
+        if(session.f_is_polar && !data.combine_token) sessionLabel += " · Polar";
         if(data.combine_token) sessionLabel="Combined training · Sessions "+session.f_combined_starts.map(
           start=>original.results.findIndex(source=>source.start===start)+1).join(", ");
         element("strong",box,sessionLabel).className="d-block mb-2";

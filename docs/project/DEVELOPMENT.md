@@ -274,3 +274,5 @@ Migratie 0178 bewaart lopende Garmin-autorisaties kort in de database zodat Safa
 Staff Team Overview bewaart de Vitals-statistieken per ingelogde coach via een CSRF-beveiligde POST. Migratie 0182 voegt de voorkeur toe. Een lege selectie blijft leeg en een expliciete query kunnen coaches tijdelijk bekijken zonder de opgeslagen selectie te wijzigen.
 
 Individual Plans bewaart Weeks per ingelogde trainer bij een wijziging in de dropdown. Migratie 0183 voegt de voorkeur toe met standaard twee weken. Een expliciete weeks-query bepaalt alleen de huidige weergave.
+
+Model F leest bij handmatig openen ook geregistreerde hardlooprondes via de Polar v4-koppeling wanneer Polar-toegang en Model F aanstaan. Lokale planmatch, handmatige controle en Combine gebruiken de bestaande opslag. Polar-rondes en combinaties met Polar worden niet naar AI gestuurd. De achtergrondcontrole haalt geen Polar-opnames op.

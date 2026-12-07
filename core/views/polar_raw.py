@@ -419,14 +419,16 @@ def type_a_training_fields(description):
     return fields
 
 
-def type_a_watch_loads(exercise, athlete=None):
+def type_a_watch_loads(exercise, athlete=None, *, recorded_only=False):
     """Return actual Type A distance/time loads for later AYC accounting."""
     if not isinstance(exercise, dict):
         return []
     laps_container = exercise.get("laps") or {}
     laps_container = laps_container if isinstance(laps_container, dict) else {}
     manual_laps = laps_container.get("laps") or laps_container.get("manualLaps") or laps_container.get("manual-laps") or []
-    if manual_laps:
+    if recorded_only:
+        source_laps = manual_laps or laps_container.get("autoLaps") or laps_container.get("auto-laps") or []
+    elif manual_laps:
         source_laps = manual_laps
     else:
         source_laps = [{
