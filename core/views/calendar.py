@@ -1019,7 +1019,7 @@ def _virtual_segment_from_text(seg_type, text):
         return _VirtualSegment(
             text=text,
             type=seg_type,
-            zone=str(parsed.zone or ""),
+            zone="6" if seg_type == "SPR" else str(parsed.zone or ""),
             special=getattr(parsed, "special", "") or "",
             t_type=getattr(parsed, "t_type", "") or "",
             reps=getattr(parsed, "reps", 1) or 1,
@@ -1042,6 +1042,8 @@ def _virtual_slot_from_base_training(text):
             parts = split_alternative_segments(value)
         elif seg_type == "CORE":
             parts = split_main_segments(value)
+        elif seg_type == "SPR":
+            parts = split_main_segments(value, split_hyphens=False)
         else:
             parts = [value]
         segments.extend(_virtual_segment_from_text(seg_type, part) for part in parts)
@@ -3382,7 +3384,11 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
     now = timezone.now()
     order = 1
 
-    for segment_type, value, default_zone in fields:
+    for segment_type, value, default_zone in (
+        (segment_type, part, default_zone)
+        for segment_type, value, default_zone in fields
+        for part in (split_main_segments(value, split_hyphens=False) if segment_type == "SPR" else [value])
+    ):
         raw_text = (value or "").strip()
         if not raw_text and not (segment_type == "MOB" and (selected_standard_strength or photo_ids)) and not (segment_type == "CORE2" and strength_photo_ids):
             continue

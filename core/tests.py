@@ -12007,6 +12007,29 @@ class FlexPlannerAltTotalsTests(TestCase):
         self.assertEqual(stats["zones"]["3"]["distance_m"], 200)
         self.assertEqual(stats["zones"]["4"]["distance_m"], 200)
 
+    def test_sprint_saves_both_blocks_and_reopens_them(self):
+        from core.stats import athlete_week_stats
+
+        coach = get_user_model().objects.create_user(username="split-sprint", is_staff=True)
+        athlete = Athlete.objects.create(owner=coach, name="Sprint Athlete", birth_year=2000, gender="X")
+        day = date(2026, 10, 26)
+        plan = TrainingPlan.objects.create(owner=coach, name="Flex Planner Sprint", start_date=day, end_date=day)
+        self.client.force_login(coach)
+        url = f"/slot-modal/{day.year}/{day.month}/{day.day}/1/"
+        context = {"plan": plan.pk, "athlete": athlete.pk, "source": "flex"}
+        first = "5x40m standing start"
+        second = "2x (4x80m) p2 Z6 sp5 - tall running"
+        for separator in (" + ", " // "):
+            self.assertEqual(self.client.post(url, {**context, "sprint_text": first + separator + second}).status_code, 200)
+            slot = TrainingSlot.objects.get(plan=plan, athlete=athlete, date=day, slot_index=1)
+            blocks = slot.segments.filter(type="SPR").order_by("order", "id")
+            self.assertEqual(list(blocks.values_list("text", "zone", "norm_distance_m")),
+                             [(first, "6", 200), (second, "6", 640)])
+            self.assertEqual(athlete_week_stats(plan, athlete, day)["zones"]["6"]["distance_m"], 840)
+            self.assertEqual(self.client.get(url, context).context["sprint_text"], first + " // " + second)
+        self.client.post(url, {**context, "sprint_text": first})
+        self.assertEqual(slot.segments.filter(type="SPR").count(), 1)
+
     def test_flex_plus_saves_main_as_two_segments_and_both_zones_count(self):
         from core.stats import athlete_week_stats
 

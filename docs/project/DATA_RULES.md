@@ -146,7 +146,7 @@ Onder meer ondersteund:
 - `p1`/`p=1` en `ap1`/`ap=1` betekenen één minuut. Zonder tijdseenheid zijn waarden t/m 10 minuten en waarden boven 10 seconden. Een expliciete tijdseenheid blijft leidend.
 - `p50m`/`p=50m` en `ap50m`/`ap=50m` betekenen een pauzeafstand van 50 meter.
 
-Compound onderdelen moeten afstand, zone en T-label per deel correct optellen. Een tijdreeks zoals `(4'-5'-6'-7'-8'-10') Z2` betekent één set van 40 minuten, ook zonder `1*`. De planners en statistieken gebruiken alle deeltijden, ook bij eerder opgeslagen blokken. In `Main` scheiden zowel `//` als een `+` op het hoogste niveau zelfstandige segmenten; tekens binnen haakjes blijven onderdeel van het herhaalblok. `//` blijft de scheiding voor Alternative-blokken.
+Compound onderdelen moeten afstand, zone en T-label per deel correct optellen. Een tijdreeks zoals `(4'-5'-6'-7'-8'-10') Z2` betekent één set van 40 minuten, ook zonder `1*`. De planners en statistieken gebruiken alle deeltijden, ook bij eerder opgeslagen blokken. In `Sprint` splitsen `+` en `//` op het hoogste niveau de blokken. Elk blok wordt apart geteld in Z6. In `Main` scheiden zowel `//` als een `+` op het hoogste niveau zelfstandige segmenten; tekens binnen haakjes blijven onderdeel van het herhaalblok. `//` blijft de scheiding voor Alternative-blokken.
 
 Tempo-labels worden alleen herkend als afzonderlijke aanduidingen (`TM`, `THM`, `T4`, `T1500`, enzovoort), eventueel met spaties binnen het label. Vrije tekst mag geen tempo-label opleveren: `ritme` bevat bijvoorbeeld de letters `tm`, maar telt niet als TM. Deze regel geldt identiek voor Flex Planner en AYC.
 

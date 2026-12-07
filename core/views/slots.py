@@ -364,7 +364,7 @@ def _virtual_segment_from_base_text(seg_type, text):
         return _VirtualSegment(
             text=text,
             type=seg_type,
-            zone=str(parsed.zone or ""),
+            zone="6" if seg_type == "SPR" else str(parsed.zone or ""),
             special=getattr(parsed, "special", "") or "",
             t_type=getattr(parsed, "t_type", "") or "",
             reps=getattr(parsed, "reps", 1) or 1,
@@ -395,9 +395,10 @@ def _virtual_slot_from_base_training_for_slot_reset(text):
         values["CORE"] = raw
 
     segments = [
-        _virtual_segment_from_base_text(seg_type, values[seg_type])
+        _virtual_segment_from_base_text(seg_type, part)
         for seg_type in ("WU", "MOB", "SPR", "CORE", "CORE2", "ALT", "CD")
         if values.get(seg_type)
+        for part in (split_main_segments(values[seg_type], split_hyphens=False) if seg_type == "SPR" else [values[seg_type]])
     ]
     return _VirtualSlot(segments) if segments else None
 
@@ -416,7 +417,8 @@ def _virtual_slot_from_modal_prefill(request):
     for seg_type, param in fields:
         text = (request.GET.get(param) or request.POST.get(param) or "").strip()
         if text:
-            segments.append(_virtual_segment_from_base_text(seg_type, text))
+            parts = split_main_segments(text, split_hyphens=False) if seg_type == "SPR" else [text]
+            segments.extend(_virtual_segment_from_base_text(seg_type, part) for part in parts)
     return _VirtualSlot(segments) if segments else None
 
 
@@ -1664,7 +1666,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     if request.method == "GET":
         wu_seg = visible_slot.segments.filter(type="WU").order_by("order", "id").first() if visible_slot else None
         mob_seg = visible_slot.segments.filter(type="MOB").order_by("order", "id").first() if visible_slot else None
-        sprint_seg = visible_slot.segments.filter(type="SPR").order_by("order", "id").first() if visible_slot else None
+        sprint_segs = visible_slot.segments.filter(type="SPR").order_by("order", "id") if visible_slot else []
         core_segs = list(visible_slot.segments.filter(type="CORE").order_by("order", "id")) if visible_slot else []
         core_text = " // ".join(seg.text for seg in core_segs if seg.text)
         if getattr(visible_slot, "source", "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
@@ -1693,7 +1695,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 "mob_photos": mob_photos, "strength_photos": strength_photos,
                 "standard_strength_programs": _standard_strength_programs_for_user(request),
                 "selected_standard_strength_id": str(getattr(mob_seg, "standard_strength_program_id", "") or ""),
-                "sprint_text": (sprint_seg.text if (sprint_seg and tb_show_sprint) else ""),
+                "sprint_text": (" // ".join(seg.text for seg in sprint_segs if seg.text) if tb_show_sprint else ""),
                 "core_text": core_text,
                 "core2_text": (core2_seg.text if (core2_seg and tb_show_core2) else ""),
                 "alt_text": (" // ".join(seg.text for seg in alt_segs if seg.text) if alt_segs else ""),
@@ -1932,7 +1934,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     # existing segments
     wu_seg = slot.segments.filter(type="WU").order_by("order", "id").first()
     mob_seg = slot.segments.filter(type="MOB").order_by("order", "id").first()
-    sprint_seg = slot.segments.filter(type="SPR").order_by("order", "id").first()
+    sprint_segs = list(slot.segments.filter(type="SPR").order_by("order", "id"))
     core_seg = slot.segments.filter(type="CORE").order_by("order", "id").first()
     core2_seg = slot.segments.filter(type="CORE2").order_by("order", "id").first()
     if strength_only:
@@ -2141,11 +2143,11 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             },
         )
 
-    # validatie: Core, Mob/Tech of Alt moet gevuld zijn
+    # Require training content beyond the warm-up and cooldown.
     has_mob_content = bool(mob_text or selected_standard_strength or kept_photo_ids or prepared_photos)
 
     has_strength_content = bool(core2_text or strength_photo_ids or prepared_strength_photos)
-    if not core_text and not has_strength_content and not has_mob_content and not alt_text:
+    if not (core_text or sprint_text or has_strength_content or has_mob_content or alt_text):
         return render(
             request,
             "core/partials/slot_modal.html",
@@ -2171,7 +2173,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 "alt_text": alt_text,
                 "cd_text": cd_text,
 
-                "core_error": "Fill in Main, Strength, Mob/Tech, or Alternative.",
+                "core_error": "Fill in Main, Sprint, Strength, Mob/Tech, or Alternative.",
                 "saved_templates": _saved_templates_for_user(request),
                 "selected_template_id": (request.POST.get("template_id") or "").strip(),
                 "template_name": (request.POST.get("template_name") or "").strip(),
@@ -2190,9 +2192,10 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         )
 
     # Parse running fields only; Strength remains unrestricted text.
-    sprint_text_for_parse = _ensure_zone_in_text(sprint_text, "6")
     wu_parse = parse_segment_text(wu_text, zone_required=False) if wu_text else None
-    sprint_parse = parse_segment_text(sprint_text_for_parse) if sprint_text else None
+    sprint_parts = [sprint_text] if watch_sprint else split_main_segments(sprint_text, split_hyphens=False)
+    sprint_parses = [parse_segment_text(_ensure_zone_in_text(part, "6")) for part in sprint_parts]
+    sprint_parse = next((parsed for parsed in sprint_parses if not parsed.ok), None)
     if core_text:
         core_parse = None
         for core_part in split_main_segments(core_text):
@@ -2266,8 +2269,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
 
                 "wu_feedback": (wu_parse.message if wu_parse else ""),
                 "wu_ok": (wu_parse.ok if wu_parse else None),
-                "sprint_feedback": (sprint_parse.message if sprint_parse else ""),
-                "sprint_ok": (sprint_parse.ok if sprint_parse else None),
+                "sprint_feedback": sprint_parse.message if sprint_parse else " · ".join(parsed.message for parsed in sprint_parses),
+                "sprint_ok": not sprint_parse if sprint_parses else None,
                 "core_feedback": (core_parse.message if core_parse else ""),
                 "core_ok": (core_parse.ok if core_parse else None),
                 "core2_feedback": (core2_parse.message if core2_parse else ""),
@@ -2358,21 +2361,17 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             mob_seg.save(update_fields=["photo_ids"])
 
     if not preserve_watch_fields or watch_sprint:
-        # Save SPRINT
-        if sprint_text:
-            if sprint_seg:
-                sprint_seg.text = sprint_text
-                sprint_seg.order = 2
-            else:
-                sprint_seg = slot.segments.create(type="SPR", text=sprint_text, order=2)
-            _apply_parse_to_segment(sprint_seg, sprint_parse)
-            sprint_seg.zone = "6"
-            sprint_seg.norm_distance_m = None if sprint_seg.duration_s is not None else _compute_norm_distance_m(sprint_seg)
-            sprint_seg.parsed_at = now
-            sprint_seg.save()
-        else:
-            if sprint_seg:
-                sprint_seg.delete()
+        for index, (part, parsed) in enumerate(zip(sprint_parts, sprint_parses)):
+            segment = sprint_segs[index] if index < len(sprint_segs) else TrainingSegment(slot=slot, type="SPR")
+            segment.text = part
+            segment.order = 2
+            _apply_parse_to_segment(segment, parsed)
+            segment.zone = "6"
+            segment.norm_distance_m = None if segment.duration_s is not None else _compute_norm_distance_m(segment)
+            segment.parsed_at = now
+            segment.save()
+        for segment in sprint_segs[len(sprint_parts):]:
+            segment.delete()
 
     # Save CORE
     next_followup_order = 3
