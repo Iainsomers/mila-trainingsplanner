@@ -5,6 +5,17 @@ from core.stats import _alt_zone_durations
 
 
 class AlternativeProgressionTests(SimpleTestCase):
+    def test_unzoned_cycling_keeps_full_minutes_in_alt_z1(self):
+        from core.alternative import parse_alternative_text
+
+        text = """Indoor Cycling 56'27" """
+        parsed = parse_alternative_text(text)
+        self.assertEqual((parsed.zone, parsed.duration_s), (1, 3387))
+        segment = SimpleNamespace(type="ALT", text=text.strip(), zone="", duration_s=27)
+        self.assertEqual(_alt_zone_durations(segment), [("1", 3387)])
+        loads = _ayc_slot_loads_for_totals(_VirtualSlot([segment]))
+        self.assertEqual([(load["zone"], load["seconds"]) for load in loads], [("1", 3387)])
+
     def test_compound_main_counts_each_distance_in_its_zone(self):
         from core.stats import _compound_rep_loads
 

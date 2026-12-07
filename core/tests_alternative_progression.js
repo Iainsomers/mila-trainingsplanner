@@ -14,4 +14,6 @@ for (const symbol of ['*', 'x', '×']) {
   const prefixed = ctx.flexAlternativeLoads(`Elliptical 16${symbol}3' p45 Z2>Z3`,'2',180,p=>durations[p] || 0);
   assert.deepEqual(JSON.parse(JSON.stringify(prefixed)).map(l=>[l.zone,l.seconds]),[['2',1440],['3',1440]]);
 }
+const cycling = ctx.flexAlternativeLoads(`Indoor Cycling 56'27"`, '', 27, () => 27);
+assert.deepEqual(JSON.parse(JSON.stringify(cycling)), [{kind:'alt', zone:'1', seconds:3387}]);
 console.log('Alternative progression: combined, downward and high zones passed');

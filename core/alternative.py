@@ -116,12 +116,13 @@ def _compact_pause_loads(text):
 
 def parse_alternative_text(text):
     from core.parser import ParseResult, parse_segment_text
-    expanded = expand_time_notation(text) or _compact_pause_loads(text)
+    zoned_text = text if re.search(r"\bz\s*[1-6]\b", text, re.I) else f"{text} Z1"
+    expanded = expand_time_notation(zoned_text) or _compact_pause_loads(zoned_text)
     if expanded:
         zones = {zone for zone,_ in expanded}
         return ParseResult(ok=True,duration_s=round(sum(seconds for _,seconds in expanded)),
             zone=int(next(iter(zones))) if len(zones)==1 else None,raw=text)
-    return parse_segment_text(text,zone_required=False)
+    return parse_segment_text(zoned_text, zone_required=False)
 
 
 def segment_zone_durations(seg, duration_for_text):
@@ -235,7 +236,12 @@ def zone_durations(text, fallback_zone, stored_seconds, duration_for_text):
             zones = [str(z) for z in range(start, end+step, step)]
         else:
             match = re.search(r'\bz\s*([1-6])\b', part, re.I)
-            zones = [match.group(1)] if match else [str(fallback_zone or '')]
+            zones = [match.group(1)] if match else ["1"]
+            if not match:
+                defaulted = expand_time_notation(f"{part} Z1")
+                if defaulted:
+                    output.extend(defaulted)
+                    continue
         repeated = re.search(r"\b(\d+)\s*(?:x|\*|×)\s*(\d+(?:[.,]\d+)?\s*(?:'|min\b|\"|sec\b|s\b))", part, re.I)
         seconds = (int(repeated.group(1))*duration_for_text(repeated.group(2))
                    if repeated else duration_for_text(part))
