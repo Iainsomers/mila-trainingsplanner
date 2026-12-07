@@ -26,6 +26,23 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_plan_matches_eight_kilometre_run_with_short_tail(self):
+        part = {"watch_loads": [
+            {"meters": meters, "seconds": seconds, "zone": "1", "pace_zone": "Z1"}
+            for meters, seconds in [(1000, 280)] * 8 + [(53.22, 14.82)]
+        ]}
+        for wu, main, sprint in (("", "8km", ""), ("", "8km Z1", "8x100m"), ("8km", "", "8x100m")):
+            plan = json.dumps(dict(wu=wu, main1=main, main2="", main3="", cd="", sprint=sprint))
+            _, mapping, recovery, fields, loads = checked_planned_match(part, plan, preview=True)
+            self.assertEqual(mapping["main1"], [list(range(1, 10))])
+            self.assertEqual(fields["main"], "8km Z1")
+            self.assertNotIn("sprint", fields)
+            self.assertEqual(recovery, [])
+            self.assertAlmostEqual(sum(load["meters"] for load in loads), 8053.22)
+            if sprint:
+                with self.assertRaises(ValueError):
+                    checked_planned_match(part, plan)
+
     def test_planned_forest_intervals_match_with_measured_warmup_and_cooldown(self):
         meters = [10027.58, 1685.03, 108.61, 1198.76, 184.37, 614.59, 303.66,
                   1657.51, 205.97, 1156.6, 112.48, 612.49, 185]

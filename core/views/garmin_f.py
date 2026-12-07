@@ -2,6 +2,7 @@
 from copy import copy
 from datetime import date
 import json
+import re
 
 from django.contrib.auth.decorators import login_required
 from django.core import signing
@@ -27,16 +28,59 @@ def has_recorded_laps(session):
     return any(part.get("watch_loads") or part.get("alternative_laps") for part in session.get("parts", []))
 
 
+def continuous_easy_plan_match(plan, template, expected, facts, *, preview):
+    """Match an entire easy recording, including a short GPS remainder."""
+    main_keys = [key for key in MAIN_FIELDS if expected.get(key)]
+    if not main_keys and preview and plan.get("wu"):
+        key = "main1"
+        text = plan["wu"]
+        reps = segment_targets("wu", text)
+    elif len(main_keys) == 1:
+        key = main_keys[0]
+        text = template[key]
+        reps = expected[key]
+    else:
+        return None
+    if len(reps) != 1 or reps[0][2] != "1" or not reps[0][0] or not facts:
+        return None
+    if abs(sum(lap["distance_m"] for lap in facts) - reps[0][0]) > distance_tolerance(reps[0][0]):
+        return None
+    if template.get("sprint"):
+        if not preview or any(lap.get("zone") not in {"Z1", "Z"} for lap in facts):
+            return None
+        template["sprint"] = ""
+    if not main_keys and not re.search(r"\bz\s*1\b", text, re.I):
+        text += " Z1"
+    template[key] = text
+    return {key: [[lap["lap"] for lap in facts]]}
+
+
 def checked_planned_match(part, raw_template, *, preview=False, zone_basis="speed"):
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
-    template = template_fields({**json.loads(raw_template), "wu": "", "cd": ""})
+    plan = json.loads(raw_template)
+    candidate = {**plan, "wu": "", "cd": ""}
+    for key in MAIN_FIELDS:
+        if isinstance(candidate.get(key), str) and re.fullmatch(r"\s*\d+(?:[.,]\d+)?\s*(?:km|m)\s*", candidate[key], re.I):
+            candidate[key] += " Z1"
+    template = template_fields(candidate)
     if not template.get("sprint") and not any(template.get(key) for key in MAIN_FIELDS):
         raise ValueError
     facts = lap_facts({"watch_loads": part.get("watch_loads")})
     expected = {key: segment_targets(key, text) for key, text in template.items()}
     distance_margin = preview_distance_tolerance if preview else distance_tolerance
-    mapping = match_planned_laps(facts, expected, distance_margin=distance_margin)
+    mapping = None
+    if not template.get("sprint"):
+        mapping = continuous_easy_plan_match(plan, template, expected, facts, preview=preview)
+    if mapping is None:
+        try:
+            mapping = match_planned_laps(facts, expected, distance_margin=distance_margin)
+        except ValueError:
+            if not (preview and template.get("sprint")):
+                raise
+            mapping = continuous_easy_plan_match(plan, template, expected, facts, preview=True)
+            if mapping is None:
+                raise
     work = [lap for groups in mapping.values() for group in groups for lap in group]
     for key, boundary in (("wu", range(1, work[0])), ("cd", range(work[-1]+1, len(facts)+1))):
         laps = list(boundary)
@@ -251,7 +295,10 @@ def garmin_type_f_ayc_view(request):
         record_match_sources(loads, session)
         token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
                                preview_digest(fields, loads)], salt="garmin-f-save")
-        return JsonResponse({"ok": True, "message": "Planned training matched. Review the laps before saving.",
+        message = "Planned training matched. Review the laps before saving."
+        if json.loads(request.POST["template"]).get("sprint") and not template.get("sprint"):
+            message = "Planned easy run matched. Planned sprints were not found in this recording."
+        return JsonResponse({"ok": True, "message": message,
                              "template": template, "mapping": mapping, "recovery": recovery,
                              "fields": fields, "watch_loads": loads, "validation": token})
     excluded = []
