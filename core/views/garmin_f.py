@@ -15,7 +15,7 @@ from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked
 from core.garmin_e import ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
-from core.views.polar_raw import lap_zone_paces, polar_sport_id, type_a_watch_loads
+from core.views.polar_raw import lap_zone_paces, polar_alternative_laps, polar_sport_id, type_a_watch_loads
 
 
 def record_match_sources(loads, session):
@@ -137,7 +137,26 @@ def polar_recordings(request, athlete):
         items = [session] if session.get("laps") or not exercises else exercises
         parts = []
         for index, item in enumerate(items, 1):
-            if not isinstance(item, dict) or polar_sport_id(item, session) not in {"", "1"}:
+            if not isinstance(item, dict):
+                continue
+            sport = item.get("sport") or session.get("sport")
+            sport_name = sport.get("name") if isinstance(sport, dict) else sport
+            sport_id = polar_sport_id(item, session)
+            if not isinstance(sport, dict) and str(sport or "").isdigit():
+                sport_id, sport_name = str(sport), None
+            is_running = (sport_id == "1" or (not sport_id and not sport_name)
+                          or (isinstance(sport_name, str) and "running" in sport_name.lower()))
+            if not is_running:
+                laps, totals_only = polar_alternative_laps(item)
+                if not laps and len(items) == 1 and item is not session:
+                    laps, totals_only = polar_alternative_laps(session)
+                if laps:
+                    label = sport_name.strip() if isinstance(sport_name, str) and sport_name.strip() else "Alternative"
+                    parts.append({
+                        "index": index, "alternative_label": label, "alternative_laps": laps,
+                        "training_fields": {"alt": label}, "f_polar_totals_only": totals_only,
+                        "alternative_duration_s": sum(lap["seconds"] for lap in laps),
+                    })
                 continue
             loads = type_a_watch_loads(item, athlete, recorded_only=True)
             totals_only = not loads
@@ -307,6 +326,20 @@ def garmin_type_f_ayc_view(request):
                              "template": template, "mapping": mapping, "recovery": recovery,
                              "fields": fields, "watch_loads": loads, "validation": token})
     excluded = []
+    if action == "polar_totals" and is_alternative:
+        laps = part.get("alternative_laps") or []
+        if not (session.get("f_is_polar") and part.get("f_polar_totals_only") and len(laps) == 1):
+            return JsonResponse({"ok": False, "message": "No Polar session totals available."}, status=400)
+        lap = laps[0]
+        average_hr = lap.get("average_hr")
+        correction = max(0, int(athlete.alternative_hr_correction or 0))
+        zone = hr_zone(athlete, average_hr + correction) if average_hr and 0 < average_hr < 300 else None
+        edits = [{"text": f"{lap['seconds']:g}s Z{zone or 1}", "laps": [1], "role": "Work"}]
+        try:
+            fields, loads = checked_alternative_edit(part, edits, athlete)
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "message": str(exc)}, status=400)
+        return alternative_response(request, athlete, fields, loads, session)
     if action == "polar_totals":
         loads = part.get("watch_loads") or []
         if not (session.get("f_is_polar") and part.get("f_polar_totals_only") and len(loads) == 1):

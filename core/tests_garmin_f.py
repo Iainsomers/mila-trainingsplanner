@@ -391,6 +391,39 @@ class GarminFEndpointTests(TestCase):
             }).json()
             self.assertTrue(response["ok"], response)
 
+    def test_polar_indoor_alternative_uses_durations_without_distance(self):
+        from core.models import PolarConnection
+
+        GarminActivitySummary.objects.filter(athlete=self.athlete).delete()
+        self.athlete.polar_enabled = True
+        self.athlete.save(update_fields=["polar_enabled"])
+        user = get_user_model().objects.create_user(username="f-polar-alt", first_name="F", last_name="Runner")
+        PolarConnection.objects.create(user=user, member_id="f-polar-alt", v4_access_token="test-token")
+        start = "2026-11-14T16:00:00"
+        polar = [{"startTime": start, "sport": {"name": "Indoor Cycling"}, "exercises": [{
+            "laps": {"manualLaps": [{"durationMillis": 60000}, {"durationMillis": 15000}]},
+        }]}]
+        self.client.force_login(user)
+        with patch("core.views.coach._polar_v4_sessions_for_day", return_value=(polar, "")):
+            session = self.client.get(self.url).json()["results"][0]
+            self.assertFalse(session["f_ai_allowed"])
+            part = session["parts"][0]
+            self.assertTrue(part["f_is_alternative"])
+            self.assertEqual([lap["seconds"] for lap in part["alternative_laps"]], [60, 15])
+            data = self.client.post(self.url, {
+                "start": start, "action": "check_alternative",
+                "blocks": json.dumps([{"text": "1' Z2 - 15s Z1", "laps": [], "role": "Work"}]),
+            }).json()
+            self.assertTrue(data["ok"], data)
+            self.assertEqual(data["watch_loads"][0]["seconds"], 75)
+            polar[0]["exercises"] = [{"durationMillis": 3387000}]
+            session = self.client.get(self.url).json()["results"][0]
+            self.assertTrue(session["parts"][0]["f_polar_totals_only"])
+            data = self.client.post(self.url, {"start": start, "action": "polar_totals"}).json()
+            self.assertTrue(data["ok"], data)
+            self.assertEqual(data["fields"]["alt"], "Indoor Cycling 3387s Z1")
+            self.assertEqual(data["watch_loads"][0]["seconds"], 3387)
+
     def test_manual_save_with_sprint_and_four_mains(self):
         distances = [4151, 78, 131, 74, 134, 68, 141, 72, 166, 69, 475,
                      1570, 132, 1570, 274, 1044, 187, 1040, 304, 824, 226, 828, 112, 828, 3259]

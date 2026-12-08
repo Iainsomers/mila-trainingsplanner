@@ -342,12 +342,13 @@
               +lap.end_hr>0?Math.round(lap.end_hr):"—"].forEach(function(value){element("td",row,String(value));});
             alternativeLapCells.push(element("td",row));
           });
-          if(alternativePlan || part.f_auto_suggest) queueSuggestion(box,async function(){
+          if(alternativePlan || part.f_auto_suggest || part.f_polar_totals_only) queueSuggestion(box,async function(){
             if(alternativeVersion) return;
             if(alternativePlan){
               var matched=await getAlternative("match_plan");
               if(matched || alternativeVersion || !current(box)) return;
             }
+            if(part.f_polar_totals_only) return getAlternative("polar_totals");
             if(part.f_auto_suggest) return getAlternative("suggest");
           });
           return;

@@ -1207,6 +1207,37 @@ def polar_sport_id(item, session=None):
     return str(sport.get("id", "")) if isinstance(sport, dict) else ""
 
 
+def polar_alternative_laps(exercise):
+    """Read Polar time and HR even when an indoor lap has no distance."""
+    laps = exercise.get("laps")
+    laps = laps if isinstance(laps, dict) else {}
+    recorded = (laps.get("laps") or laps.get("manualLaps") or laps.get("manual-laps")
+                or laps.get("autoLaps") or laps.get("auto-laps") or [])
+    result = []
+    elapsed_ms = 0
+    for lap in recorded:
+        if not isinstance(lap, dict):
+            continue
+        duration_ms = number(lap.get("durationMillis"))
+        if not duration_ms or not math.isfinite(duration_ms) or duration_ms <= 0:
+            continue
+        end_ms = elapsed_ms + duration_ms
+        samples = exercise.get("samples")
+        result.append({
+            "seconds": duration_ms / 1000,
+            "average_hr": number(lap_average_hr(lap, elapsed_ms, end_ms, samples)),
+            "end_hr": number(lap_average_hr_last_15(lap, elapsed_ms, end_ms, samples)),
+        })
+        elapsed_ms = end_ms
+    if result:
+        return result, False
+    duration_ms = number(exercise.get("durationMillis"))
+    if duration_ms and math.isfinite(duration_ms) and duration_ms > 0:
+        average_hr = number(exercise.get("hrAvg"))
+        return [{"seconds": duration_ms / 1000, "average_hr": average_hr, "end_hr": None}], True
+    return [], True
+
+
 def translate(payload, interval, mode="A", athlete=None):
     sessions = payload if isinstance(payload, list) else next(
         (payload[key] for key in ("trainingSessions", "training-sessions", "sessions")
