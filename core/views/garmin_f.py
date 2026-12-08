@@ -307,7 +307,18 @@ def garmin_type_f_ayc_view(request):
                              "template": template, "mapping": mapping, "recovery": recovery,
                              "fields": fields, "watch_loads": loads, "validation": token})
     excluded = []
-    if action == "suggest" or (action == "retry_alternative" and is_alternative):
+    if action == "polar_totals":
+        loads = part.get("watch_loads") or []
+        if not (session.get("f_is_polar") and part.get("f_polar_totals_only") and len(loads) == 1):
+            return JsonResponse({"ok": False, "message": "No Polar session totals available."}, status=400)
+        lap = loads[0]
+        zone = lap.get("hr_zone") if request.POST.get("zone_basis") == "hr" else None
+        zone = zone or lap.get("pace_zone")
+        if zone not in {"Z1", "Z2", "Z3", "Z4", "Z5", "Z6"}:
+            return JsonResponse({"ok": False, "message": "Enter a zone for the Polar recording."})
+        template = dict(wu="", main1=f"{round(lap['meters'])}m {zone}", main2="", main3="", cd="")
+        mapping, recovery = {"main1": [[1]]}, []
+    elif action == "suggest" or (action == "retry_alternative" and is_alternative):
         permitted = session_ai_allowed(athlete, session)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI permission is required."}, status=403)
@@ -427,7 +438,7 @@ def garmin_type_f_ayc_view(request):
                         for group in groups
                     ):
                         mapping[key] = groups
-    prefill = {"template": template} if action == "suggest" else {}
+    prefill = {"template": template} if action in {"suggest", "polar_totals"} else {}
     zone_basis = request.POST.get("zone_basis", "speed")
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
@@ -441,5 +452,7 @@ def garmin_type_f_ayc_view(request):
     record_match_sources(loads, session)
     token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
     message = "Lap assignments checked." if prefill else "Lap assignments checked. Your template is unchanged."
+    if action == "polar_totals":
+        message = "Continuous run from Polar session totals. Review before saving."
     return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery,
                          "fields": fields, "watch_loads": loads, "validation": token})

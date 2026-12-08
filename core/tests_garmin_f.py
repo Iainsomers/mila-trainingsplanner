@@ -379,6 +379,12 @@ class GarminFEndpointTests(TestCase):
             self.assertEqual(len(part["watch_loads"]), 1)
             self.assertEqual(part["watch_loads"][0]["meters"], 14289.5)
             self.assertAlmostEqual(part["watch_loads"][0]["seconds"], 4020.283)
+            with patch("core.views.garmin_f.lap_zone_paces", return_value=("Z1", "")):
+                proposal = self.client.post(self.url, {"start": session["start"], "action": "polar_totals"}).json()
+            self.assertTrue(proposal["ok"], proposal)
+            self.assertEqual(proposal["template"]["main1"], "14290m Z1")
+            self.assertEqual(proposal["mapping"], {"main1": [[1]]})
+            self.assertIn("validation", proposal)
             response = self.client.post(self.url, {
                 "start": session["start"], "action": "manual", "mapping": '{"main1": [[1]]}',
                 "template": json.dumps(dict(wu="", main1="14300m Z1", main2="", main3="", cd="")),
