@@ -416,13 +416,15 @@ class GarminFEndpointTests(TestCase):
             }).json()
             self.assertTrue(data["ok"], data)
             self.assertEqual(data["watch_loads"][0]["seconds"], 75)
-            polar[0]["exercises"] = [{"durationMillis": 3387000}]
-            session = self.client.get(self.url).json()["results"][0]
-            self.assertTrue(session["parts"][0]["f_polar_totals_only"])
-            data = self.client.post(self.url, {"start": start, "action": "polar_totals"}).json()
-            self.assertTrue(data["ok"], data)
-            self.assertEqual(data["fields"]["alt"], "Indoor Cycling 3387s Z1")
-            self.assertEqual(data["watch_loads"][0]["seconds"], 3387)
+            for millis, minutes in [(3387000, 56), (2700030, 45), (3330000, 56)]:
+                with self.subTest(millis=millis):
+                    polar[0]["exercises"] = [{"durationMillis": millis}]
+                    session = self.client.get(self.url).json()["results"][0]
+                    self.assertTrue(session["parts"][0]["f_polar_totals_only"])
+                    data = self.client.post(self.url, {"start": start, "action": "polar_totals"}).json()
+                    self.assertTrue(data["ok"], data)
+                    self.assertEqual(data["fields"]["alt"], f"Indoor Cycling {minutes}' Z1")
+                    self.assertEqual(data["watch_loads"][0]["seconds"], millis / 1000)
 
     def test_manual_save_with_sprint_and_four_mains(self):
         distances = [4151, 78, 131, 74, 134, 68, 141, 72, 166, 69, 475,

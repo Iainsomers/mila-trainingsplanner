@@ -14,7 +14,7 @@ from django.db.models import Q, Prefetch
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 
-from core.alternative import split_alternative_segments, watch_alternative_blocks
+from core.alternative import display_measured_alternative, split_alternative_segments, watch_alternative_blocks
 from core.access import evaluation_visibility_for_request
 
 from core.models import (
@@ -2689,6 +2689,7 @@ def _annotate_slot_segment_display_times(slot, athlete):
         if seg.type == "ALT":
             parts = split_alternative_segments(text)
             seg.pilates_strength = bool(parts) and all(is_pilates(part) for part in parts)
+            text = display_measured_alternative(text, getattr(seg, "watch_alternative_data", None) or {})
         if seg.type in {"ALT", "CORE2"}:
             text = display_long_durations(text)
         matched_loads = ordered_rep_loads.get(id(seg))

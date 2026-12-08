@@ -12,7 +12,8 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_e import ask_model, lap_facts
+from core.alternative import whole_alternative_minutes
+from core.garmin_e import alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
 from core.views.polar_raw import lap_zone_paces, polar_alternative_laps, polar_sport_id, type_a_watch_loads
@@ -334,12 +335,11 @@ def garmin_type_f_ayc_view(request):
         average_hr = lap.get("average_hr")
         correction = max(0, int(athlete.alternative_hr_correction or 0))
         zone = hr_zone(athlete, average_hr + correction) if average_hr and 0 < average_hr < 300 else None
-        edits = [{"text": f"{lap['seconds']:g}s Z{zone or 1}", "laps": [1], "role": "Work"}]
-        try:
-            fields, loads = checked_alternative_edit(part, edits, athlete)
-        except ValueError as exc:
-            return JsonResponse({"ok": False, "message": str(exc)}, status=400)
-        return alternative_response(request, athlete, fields, loads, session)
+        zone = str(zone or 1)
+        label = f"{part['alternative_label']} {whole_alternative_minutes(lap['seconds'])}' Z{zone}"
+        entries = [{"ids": [1], "zone": zone, "role": "Work", "explicit_zone": True}]
+        loads = [alternative_measured_load(part, entries, label)]
+        return alternative_response(request, athlete, {"alt": label}, loads, session)
     if action == "polar_totals":
         loads = part.get("watch_loads") or []
         if not (session.get("f_is_polar") and part.get("f_polar_totals_only") and len(loads) == 1):

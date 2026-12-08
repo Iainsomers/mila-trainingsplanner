@@ -4,6 +4,24 @@ import math
 from core.training_text import split_main_segments
 
 
+def whole_alternative_minutes(seconds):
+    return max(1, math.floor(seconds / 60 + 0.5))
+
+
+def display_measured_alternative(text, measured):
+    """Round older continuous watch labels in the diary."""
+    laps = measured.get("laps") or []
+    if measured.get("text") != text or len(laps) != 1:
+        return text
+    seconds = laps[0].get("seconds")
+    if not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or seconds < 60:
+        return text
+    match = re.fullmatch(r"([^\d+/'\";]+) (\d+(?:\.\d+)?)s (Z[1-6])", text)
+    if not match or match[2] != f"{seconds:g}":
+        return text
+    return f"{match[1]} {whole_alternative_minutes(seconds)}' {match[3]}"
+
+
 def expand_time_notation(text):
     """Bounded Alternative time/zone grammar, including repeated mixed sets."""
     value = str(text or "").strip()
