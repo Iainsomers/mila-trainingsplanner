@@ -551,14 +551,35 @@ def find_laps(facts, expected, entered, recovery, template=None):
             return mapping
 
 
-class LapDistanceMismatch(ValueError):
-    def __init__(self, message, lap):
-        super().__init__(message)
-        self.lap = lap
+def interval_recovery_laps(raw, groups, expected, distance_margin):
+    """Recognize alternating single-lap work and clearly slower recovery."""
+    if len(groups) < 3 or len(groups) != len(expected):
+        return set()
+    target = expected[0][0]
+    if not target or any(meters != target for meters, _, _ in expected):
+        return set()
+    if any(not isinstance(group, list) or len(group) != 1
+           or type(group[0]) is not int or not 1 <= group[0] <= len(raw) for group in groups):
+        return set()
+    ids = [group[0] for group in groups]
+    if any(right != left + 2 for left, right in zip(ids, ids[1:])):
+        return set()
+    deviations = [abs(float(raw[i-1]["meters"]) - target) for i in ids]
+    if max(deviations) > max(distance_margin(target), target * .10) or sum(
+        deviation > distance_margin(target) for deviation in deviations
+    ) > 1:
+        return set()
+    for left, right in zip(ids, ids[1:]):
+        recovery = raw[left]
+        work_speed = min(float(raw[i-1]["meters"]) / float(raw[i-1]["seconds"]) for i in (left, right))
+        if (float(recovery["meters"]) > target * .6
+                or float(recovery["meters"]) / float(recovery["seconds"]) > work_speed * .65):
+            return set()
+    return {i + 1 for i in ids[:-1]}
 
 
 def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance,
-                    excluded=None, confirmed_distance_lap=None):
+                    excluded=None):
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
         raise ValueError("Choose Speed or HR for zone determination.")
@@ -576,6 +597,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             raise ValueError("The recording contains incomplete lap measurements.")
     loads = deepcopy(raw)
     seen, previous, rep_number = set(), 0, 0
+    interval_recovery = set()
 
     def measured_zone(lap):
         labels = (lap.get("hr_zone"), lap.get("pace_zone")) if zone_basis == "hr" else (lap.get("pace_zone"),)
@@ -594,6 +616,8 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             raise ValueError(f"{LABELS[key]}: Enter the source laps as groups.")
         if len(groups) != len(expected):
             raise ValueError(f"{LABELS[key]}: Expected {len(expected)} lap groups, assigned {len(groups)}. Enter one group per rep.")
+        cadence = interval_recovery_laps(raw, groups, expected, distance_margin) if key in MAIN_FIELDS else set()
+        interval_recovery.update(cadence)
         for number, (ids, (meters, seconds, zone)) in enumerate(zip(groups, expected), start=1):
             label = f"{LABELS[key]}, group {number}"
             claim(ids, label)
@@ -604,15 +628,9 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             block = [raw[i-1] for i in ids]
             actual_m = sum(float(load["meters"]) for load in block)
             actual_s = sum(float(load["seconds"]) for load in block)
-            if not matches_target(actual_m, actual_s, meters, seconds, distance_margin=distance_margin):
+            if not cadence and not matches_target(actual_m, actual_s, meters, seconds, distance_margin=distance_margin):
                 target, actual, unit = (meters, actual_m, "m") if meters else (seconds, actual_s, "s")
-                message = f"{label} (laps {laps}): expected {target:g} {unit}, measured {actual:.1f} {unit}."
-                can_confirm = (key.startswith("main") and len(expected) > 1 and len(ids) == 1
-                               and meters and abs(actual_m - meters) <= meters * .10)
-                if not can_confirm:
-                    raise ValueError(message)
-                if ids[0] != confirmed_distance_lap:
-                    raise LapDistanceMismatch(message, ids[0])
+                raise ValueError(f"{label} (laps {laps}): expected {target:g} {unit}, measured {actual:.1f} {unit}.")
             rep_number += 1
             for i in ids:
                 loads[i-1].update(f_field=key, f_text=template[key], ai_rep=rep_number,
@@ -635,9 +653,11 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             for label, key in (("pace", "pace_zone"), ("end HR", "hr_zone"))
             if lap.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"}
         ]
-        if high_zones:
+        if high_zones and (i not in interval_recovery or lap.get("pace_zone") in {"Z3", "Z4", "Z5", "Z6", "Z7"}):
             raise ValueError(f"Lap {i} cannot count as recovery ({', '.join(high_zones)}). Assign it to a segment.")
         loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False, zone=measured_zone(lap))
+        if i in interval_recovery:
+            loads[i-1]["f_interval_recovery"] = True
     fields = {"wu": template["wu"], "main": " // ".join(template[k] for k in MAIN_FIELDS if template.get(k)), "cd": template["cd"]}
     if template.get("sprint"):
         fields["sprint"] = template["sprint"]

@@ -502,8 +502,8 @@ Garmin F koppelt resterende rondes automatisch aan herstel zodra alle templategr
 
 In Model F mogen WU en CD zonder zone worden ingevoerd. Beide tellen als Z1 en behouden de ingevoerde tekst. Bij een afwijkende expliciete zone geeft het veld een foutmelding.
 
-Bij een gecontroleerde hardlooptoewijzing kan de gebruiker voor één toegewezen ronde in een herhaald Main-afstandsblok een afwijking buiten de normale marge bevestigen tot en met 10%. Model F bewaart de gemeten meters en de nominale afstand apart. De overige toewijzingscontroles blijven van toepassing.
+Bij een duidelijk afwisselend patroon van minstens drie Main-herhalingen op dezelfde afstand en korte, duidelijk tragere herstelrondes accepteert Model F per blok één afstandsafwijking tot en met 10%. Het bewaart de gemeten meters en de nominale afstand apart.
 
-Model F gebruikt Speed of HR voor gemeten zones bij een zonebereik en bij herstel. HR gebruikt de eindhartslagzone en valt bij ontbrekende HR-zone terug op tempo. Een expliciete enkelvoudige Main-zone en WU/CD in Z1 hebben voorrang. De herstelcontrole blijft beide gemeten zones toetsen.
+Model F gebruikt Speed of HR voor gemeten zones bij een zonebereik en bij herstel. HR gebruikt de eindhartslagzone en valt bij ontbrekende HR-zone terug op tempo. Een expliciete enkelvoudige Main-zone en WU/CD in Z1 hebben voorrang. Binnen een duidelijk intervalpatroon kan een trage herstelronde meer dan drie minuten duren en blokkeert een hoge eindhartslag op zichzelf de hersteltoewijzing niet.
 
 Bewerkte Alternative-blokken in Model F worden gecontroleerd op een volledige chronologische rondetoewijzing. Voor een gedeelde laatste herstel- en cooldownronde wordt de bestaande Model E-splitscontrole hergebruikt. Gemeten seconden en HR-zones worden opnieuw uit de opname berekend.

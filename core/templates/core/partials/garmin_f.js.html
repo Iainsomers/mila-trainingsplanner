@@ -365,8 +365,7 @@
         };
         var cells={};
         var texts={}, sources={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
-        var distanceConfirmation;
-        function invalidate() { generation++; validated=null; if(distanceConfirmation) distanceConfirmation.remove(); buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
+        function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         function recheckAfterExclusion() {
           if(!keys.some(key=>texts[key].value.trim())){
             status.textContent="All blocks are empty. Keep a block to save this training.";
@@ -462,7 +461,7 @@
           (recovery||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Recovery";});
           (excluded||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Excluded";});
         }
-        function submit(action, planFailure, confirmedDistanceLap) {
+        function submit(action, planFailure) {
           if(busy)return;
           var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery,excluded=[];
           try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(sources[k].value);});
@@ -477,7 +476,6 @@
           payload.append("template",action==="match_plan"?plannedTemplate:JSON.stringify(template));
           payload.append("mapping",JSON.stringify(mapping));
           payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
-          if(confirmedDistanceLap) payload.append("confirmed_distance_lap",String(confirmedDistanceLap));
           status.textContent=action==="suggest"?"Getting a suggestion from Model E...":
             action==="match_plan"?"Matching the planned training...":"Matching recorded laps...";
           return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
@@ -501,13 +499,6 @@
               var currentRecovery=action==="match"?enteredRecovery:recoveryInput.value;
               recoveryInput.value=[currentRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
               paint(result.mapping,result.recovery,excluded);
-            }
-            if(result.confirm_distance_lap && !confirmedDistanceLap){
-              var lap=result.confirm_distance_lap;
-              distanceConfirmation=element("button",status,"Accept measured distance for lap "+lap);
-              distanceConfirmation.type="button";
-              distanceConfirmation.className="btn btn-sm btn-outline-primary ms-2";
-              distanceConfirmation.onclick=function(){submit("manual",null,lap);};
             }
             if(result.ok){
               validated=result;

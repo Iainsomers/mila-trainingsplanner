@@ -26,6 +26,30 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_clear_intervals_allow_an_outlier_and_high_recovery_hr(self):
+        part = {"watch_loads": [
+            dict(meters=300, seconds=55, pace_zone="Z4"),
+            dict(meters=87.12, seconds=31, pace_zone="Z1", hr_zone="Z3"),
+            dict(meters=326.64, seconds=55, pace_zone="Z4"),
+            dict(meters=141, seconds=260, pace_zone="Z1"),
+            dict(meters=304, seconds=55, pace_zone="Z4"),
+        ]}
+        template = dict(wu="", main1="3x300m Z3", main2="", main3="", cd="")
+        mapping = {"main1": [[1], [3], [5]]}
+        _, loads = checked_mapping(part, template, mapping, [])
+        self.assertEqual(loads[2]["meters"], 326.64)
+        self.assertEqual(loads[2]["ai_nominal_m"], 300)
+        self.assertEqual(loads[1]["f_field"], "recovery")
+        _, planned, recovery, _, _ = checked_planned_match(part, json.dumps(template), preview=True)
+        self.assertEqual(planned["main1"], mapping["main1"])
+        self.assertEqual(recovery, [2, 4])
+        part["watch_loads"][1]["pace_zone"] = "Z3"
+        with self.assertRaisesRegex(ValueError, "Lap 2 cannot count as recovery"):
+            checked_mapping(part, template, mapping, [])
+        part["watch_loads"][0]["meters"] = 328
+        with self.assertRaisesRegex(ValueError, "expected 300 m"):
+            checked_mapping(part, template, mapping, [])
+
     def test_plan_matches_eight_kilometre_run_with_short_tail(self):
         part = {"watch_loads": [
             {"meters": meters, "seconds": seconds, "zone": "1", "pace_zone": "Z1"}
@@ -343,25 +367,6 @@ class GarminFEndpointTests(TestCase):
         session=self.client.get(self.url).json()["results"][0]
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
-
-    def test_manual_confirmation_preserves_measured_distance(self):
-        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
-        activity.analysis_data["laps"] = [
-            {"distance": meters, "elapsed_time": seconds}
-            for meters, seconds in [(300, 55), (326.64, 55), (304, 55)]
-        ]
-        activity.save(update_fields=["analysis_data"])
-        session = self.client.get(self.url).json()["results"][0]
-        payload = dict(action="manual", start=session["start"], part="0",
-                       template=json.dumps(dict(wu="", main1="3x300m Z3", main2="", main3="", cd="")),
-                       mapping=json.dumps({"main1": [[1], [2], [3]]}))
-        first = self.client.post(self.url, payload).json()
-        self.assertFalse(first["ok"], first)
-        self.assertEqual(first.get("confirm_distance_lap"), 2, first)
-        accepted = self.client.post(self.url, {**payload, "confirmed_distance_lap": 2}).json()
-        self.assertTrue(accepted["ok"], accepted)
-        self.assertEqual(accepted["watch_loads"][1]["meters"], 326.64)
-        self.assertEqual(accepted["watch_loads"][1]["ai_nominal_m"], 300)
 
     def test_polar_recorded_laps_support_local_model_f_without_ai(self):
         from core.models import PolarConnection

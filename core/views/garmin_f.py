@@ -12,7 +12,6 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_f import LapDistanceMismatch
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -77,12 +76,17 @@ def checked_planned_match(part, raw_template, *, preview=False, zone_basis="spee
     if mapping is None:
         try:
             mapping = match_planned_laps(facts, expected, distance_margin=distance_margin)
-        except ValueError:
-            if not (preview and template.get("sprint")):
-                raise
-            mapping = continuous_easy_plan_match(plan, template, expected, facts, preview=True)
+        except ValueError as strict_error:
+            if not template.get("sprint"):
+                # The validator accepts the wider candidate only when the laps
+                # establish the repeated work/recovery pattern.
+                mapping = match_planned_laps(
+                    facts, expected, distance_margin=lambda meters: max(distance_margin(meters), meters * .10)
+                )
+            elif preview:
+                mapping = continuous_easy_plan_match(plan, template, expected, facts, preview=True)
             if mapping is None:
-                raise
+                raise strict_error
     work = [lap for groups in mapping.values() for group in groups for lap in group]
     for key, boundary in (("wu", range(1, work[0])), ("cd", range(work[-1]+1, len(facts)+1))):
         laps = list(boundary)
@@ -94,7 +98,7 @@ def checked_planned_match(part, raw_template, *, preview=False, zone_basis="spee
     fields, loads = checked_mapping(part, template, mapping, [], zone_basis=zone_basis, distance_margin=distance_margin)
     recovery = [i for i, load in enumerate(loads, 1) if not load.get("work_rep")]
     for lap in recovery:
-        if loads[lap-1]["seconds"] <= 180:
+        if loads[lap-1]["seconds"] <= 180 or loads[lap-1].get("f_interval_recovery"):
             continue
         before, after = loads[lap-2], loads[lap]
         if not (preview and before["work_rep"] and after["work_rep"]
@@ -474,15 +478,10 @@ def garmin_type_f_ayc_view(request):
                         mapping[key] = groups
     prefill = {"template": template} if action in {"suggest", "polar_totals"} else {}
     zone_basis = request.POST.get("zone_basis", "speed")
-    confirmed_lap = request.POST.get("confirmed_distance_lap", "")
-    confirmed_lap = int(confirmed_lap) if action == "manual" and re.fullmatch(r"[0-9]{1,4}", confirmed_lap) else None
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
                                         distance_margin=preview_distance_tolerance if prefill or action == "manual" else distance_tolerance,
-                                        excluded=excluded, confirmed_distance_lap=confirmed_lap)
-    except LapDistanceMismatch as exc:
-        return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery,
-                             "confirm_distance_lap": exc.lap})
+                                        excluded=excluded)
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
