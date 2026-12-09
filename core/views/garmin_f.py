@@ -12,6 +12,7 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
+from core.garmin_f import LapDistanceMismatch
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -473,10 +474,15 @@ def garmin_type_f_ayc_view(request):
                         mapping[key] = groups
     prefill = {"template": template} if action in {"suggest", "polar_totals"} else {}
     zone_basis = request.POST.get("zone_basis", "speed")
+    confirmed_lap = request.POST.get("confirmed_distance_lap", "")
+    confirmed_lap = int(confirmed_lap) if action == "manual" and re.fullmatch(r"[0-9]{1,4}", confirmed_lap) else None
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
                                         distance_margin=preview_distance_tolerance if prefill or action == "manual" else distance_tolerance,
-                                        excluded=excluded)
+                                        excluded=excluded, confirmed_distance_lap=confirmed_lap)
+    except LapDistanceMismatch as exc:
+        return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery,
+                             "confirm_distance_lap": exc.lap})
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]

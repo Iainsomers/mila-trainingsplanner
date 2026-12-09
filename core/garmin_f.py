@@ -551,7 +551,14 @@ def find_laps(facts, expected, entered, recovery, template=None):
             return mapping
 
 
-def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance, excluded=None):
+class LapDistanceMismatch(ValueError):
+    def __init__(self, message, lap):
+        super().__init__(message)
+        self.lap = lap
+
+
+def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance,
+                    excluded=None, confirmed_distance_lap=None):
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
         raise ValueError("Choose Speed or HR for zone determination.")
@@ -599,7 +606,13 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             actual_s = sum(float(load["seconds"]) for load in block)
             if not matches_target(actual_m, actual_s, meters, seconds, distance_margin=distance_margin):
                 target, actual, unit = (meters, actual_m, "m") if meters else (seconds, actual_s, "s")
-                raise ValueError(f"{label} (laps {laps}): expected {target:g} {unit}, measured {actual:.1f} {unit}.")
+                message = f"{label} (laps {laps}): expected {target:g} {unit}, measured {actual:.1f} {unit}."
+                can_confirm = (key.startswith("main") and len(expected) > 1 and len(ids) == 1
+                               and meters and abs(actual_m - meters) <= meters * .10)
+                if not can_confirm:
+                    raise ValueError(message)
+                if ids[0] != confirmed_distance_lap:
+                    raise LapDistanceMismatch(message, ids[0])
             rep_number += 1
             for i in ids:
                 loads[i-1].update(f_field=key, f_text=template[key], ai_rep=rep_number,

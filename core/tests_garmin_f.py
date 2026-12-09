@@ -344,6 +344,25 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_manual_confirmation_preserves_measured_distance(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        activity.analysis_data["laps"] = [
+            {"distance": meters, "elapsed_time": seconds}
+            for meters, seconds in [(300, 55), (326.64, 55), (304, 55)]
+        ]
+        activity.save(update_fields=["analysis_data"])
+        session = self.client.get(self.url).json()["results"][0]
+        payload = dict(action="manual", start=session["start"], part="0",
+                       template=json.dumps(dict(wu="", main1="3x300m Z3", main2="", main3="", cd="")),
+                       mapping=json.dumps({"main1": [[1], [2], [3]]}))
+        first = self.client.post(self.url, payload).json()
+        self.assertFalse(first["ok"], first)
+        self.assertEqual(first.get("confirm_distance_lap"), 2, first)
+        accepted = self.client.post(self.url, {**payload, "confirmed_distance_lap": 2}).json()
+        self.assertTrue(accepted["ok"], accepted)
+        self.assertEqual(accepted["watch_loads"][1]["meters"], 326.64)
+        self.assertEqual(accepted["watch_loads"][1]["ai_nominal_m"], 300)
+
     def test_polar_recorded_laps_support_local_model_f_without_ai(self):
         from core.models import PolarConnection
 
