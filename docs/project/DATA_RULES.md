@@ -502,6 +502,8 @@ Garmin F koppelt resterende rondes automatisch aan herstel zodra alle templategr
 
 In Model F mogen WU en CD zonder zone worden ingevoerd. Beide tellen als Z1 en behouden de ingevoerde tekst. Bij een afwijkende expliciete zone geeft het veld een foutmelding.
 
+Model F kan een volledige reeks werk­rondes zonder gemeten pauzerondes aan herhaalde Main-afstandsblokken koppelen, ook bij een gedeeltelijke bronlaptoewijzing. De preview kan maximaal twee kleine start-/stopfragmenten uitsluiten. Werkreps tot en met 200 m krijgen binnen die herkenning maximaal 15% meetmarge als dat ruimer is dan de gewone marge. Ongemeten pauzes krijgen geen geschatte tijd.
+
 Bij een duidelijk afwisselend patroon van minstens drie Main-herhalingen op dezelfde afstand en korte, duidelijk tragere herstelrondes accepteert Model F per blok één afstandsafwijking tot en met 10%. Het bewaart de gemeten meters en de nominale afstand apart.
 
 Model F gebruikt Speed of HR voor gemeten zones bij een zonebereik en bij herstel. HR gebruikt de eindhartslagzone en valt bij ontbrekende HR-zone terug op tempo. Een expliciete enkelvoudige Main-zone en WU/CD in Z1 hebben voorrang. Binnen een duidelijk intervalpatroon kan een trage herstelronde meer dan drie minuten duren en blokkeert een hoge eindhartslag op zichzelf de hersteltoewijzing niet.

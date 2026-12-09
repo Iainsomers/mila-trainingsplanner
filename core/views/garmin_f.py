@@ -12,6 +12,7 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
+from core.garmin_f import paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -70,6 +71,13 @@ def checked_planned_match(part, raw_template, *, preview=False, zone_basis="spee
     facts = lap_facts({"watch_loads": part.get("watch_loads")})
     expected = {key: segment_targets(key, text) for key, text in template.items()}
     distance_margin = preview_distance_tolerance if preview else distance_tolerance
+    paused = paused_interval_mapping(facts, expected, {}, []) if preview else None
+    if paused:
+        mapping, excluded = paused
+        fields, loads = checked_mapping(part, template, mapping, [], zone_basis=zone_basis,
+                                        distance_margin=paused_interval_distance_margin, excluded=excluded)
+        mark_overwritten_zones(loads, zone_basis)
+        return template, mapping, [], fields, loads
     mapping = None
     if not template.get("sprint"):
         mapping = continuous_easy_plan_match(plan, template, expected, facts, preview=preview)
@@ -322,6 +330,8 @@ def garmin_type_f_ayc_view(request):
             detail = str(exc) if isinstance(exc, ValueError) and not isinstance(exc, json.JSONDecodeError) else ""
             message = "The planned training did not match the recorded laps."
             return JsonResponse({"ok": False, "message": f"{message} {detail}".strip()})
+        excluded = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "excluded"]
+        loads = [load for load in loads if load.get("f_field") != "excluded"]
         record_match_sources(loads, session)
         token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
                                preview_digest(fields, loads)], salt="garmin-f-save")
@@ -329,7 +339,7 @@ def garmin_type_f_ayc_view(request):
         if json.loads(request.POST["template"]).get("sprint") and not template.get("sprint"):
             message = "Planned easy run matched. Planned sprints were not found in this recording."
         return JsonResponse({"ok": True, "message": message,
-                             "template": template, "mapping": mapping, "recovery": recovery,
+                             "template": template, "mapping": mapping, "recovery": recovery, "excluded": excluded,
                              "fields": fields, "watch_loads": loads, "validation": token})
     excluded = []
     if action == "polar_totals" and is_alternative:
@@ -421,10 +431,20 @@ def garmin_type_f_ayc_view(request):
                 ids = [group[0] for group in groups]
                 if all(right == left + 1 for left, right in zip(ids, ids[1:])):
                     mapping[key] = [ids]
-    if action == "match":
-        permitted = session_ai_allowed(athlete, session)
-        if not permitted:
-            return JsonResponse({"ok": False, "message": "AI permission is required. You can assign laps manually."}, status=403)
+    if action == "match" and not session_ai_allowed(athlete, session):
+        return JsonResponse({"ok": False, "message": "AI permission is required. You can assign laps manually."}, status=403)
+    paused = None
+    if action in {"manual", "match"} and not recovery and isinstance(mapping, dict) and not set(mapping) - set(template):
+        try:
+            facts = lap_facts(part)
+        except (ValueError, KeyError, TypeError):
+            facts = []
+        expected = {key: segment_targets(key, value) for key, value in template.items()}
+        if all(isinstance(groups, list) for groups in mapping.values()):
+            paused = paused_interval_mapping(facts, expected, mapping, excluded)
+        if paused:
+            mapping, excluded = paused
+    if action == "match" and not paused:
         if not isinstance(mapping, dict) or set(mapping) - set(template) or not isinstance(recovery, list):
             return JsonResponse({"ok": False, "message": "Assign source laps to each segment."}, status=400)
         if any(not isinstance(groups, list) or any(
@@ -480,7 +500,8 @@ def garmin_type_f_ayc_view(request):
     zone_basis = request.POST.get("zone_basis", "speed")
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
-                                        distance_margin=preview_distance_tolerance if prefill or action == "manual" else distance_tolerance,
+                                        distance_margin=paused_interval_distance_margin if paused else (
+                                            preview_distance_tolerance if prefill or action == "manual" else distance_tolerance),
                                         excluded=excluded)
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
@@ -492,5 +513,5 @@ def garmin_type_f_ayc_view(request):
     message = "Lap assignments checked." if prefill else "Lap assignments checked. Your template is unchanged."
     if action == "polar_totals":
         message = "Continuous run from Polar session totals. Review before saving."
-    return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery,
+    return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery, "excluded": excluded,
                          "fields": fields, "watch_loads": loads, "validation": token})

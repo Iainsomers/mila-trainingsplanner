@@ -503,6 +503,44 @@ def timed_interval_groups(facts, reps, fixed, blocked, text):
     return matches[0] if len(matches) == 1 else None
 
 
+def paused_interval_distance_margin(meters):
+    return max(distance_tolerance(meters), meters * .15) if meters <= 200 else distance_tolerance(meters)
+
+
+def paused_interval_mapping(facts, expected, entered, excluded):
+    """Match complete work-only recordings with a few timer/start-stop fragments."""
+    if len(set(excluded)) != len(excluded) or any(not 1 <= lap <= len(facts) for lap in excluded):
+        return None
+    blocks = [(key, reps) for key, reps in expected.items() if reps]
+    if not blocks or any(key not in MAIN_FIELDS or len(reps) < 2 or not reps[0][0]
+                         or any(rep[0] != reps[0][0] for rep in reps) for key, reps in blocks):
+        return None
+    targets = [rep[0] for _, reps in blocks for rep in reps]
+    if len(targets) < 3 or min(targets) < 100:
+        return None
+    fragments = [lap["lap"] for lap in facts if lap["lap"] not in excluded
+                 and (lap["distance_m"] <= 5 and lap["duration_s"] <= 2
+                      or lap["distance_m"] <= 10 and lap["duration_s"] <= 20
+                      and lap["distance_m"] / lap["duration_s"] <= 1)]
+    omitted = set(excluded) | set(fragments)
+    work = [lap for lap in facts if lap["lap"] not in omitted]
+    if len(fragments) > 2 or len(work) != len(targets) or any(
+        abs(lap["distance_m"] - target) > paused_interval_distance_margin(target)
+        for lap, target in zip(work, targets)
+    ):
+        return None
+    mapping = {}
+    offset = 0
+    for key, reps in blocks:
+        mapping[key] = [[lap["lap"]] for lap in work[offset:offset + len(reps)]]
+        offset += len(reps)
+    for key, groups in entered.items():
+        if groups and (groups != mapping.get(key, [])[:len(groups)]
+                       or any(type(group[0]) is not int for group in groups)):
+            return None
+    return mapping, sorted(omitted)
+
+
 def find_laps(facts, expected, entered, recovery, template=None):
     """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)

@@ -498,6 +498,10 @@
               var additions=(result.recovery||[]).filter(function(n){return !recovery.includes(n);});
               var currentRecovery=action==="match"?enteredRecovery:recoveryInput.value;
               recoveryInput.value=[currentRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
+              if(Array.isArray(result.excluded)) {
+                excluded=result.excluded;
+                excludedInput.value=excluded.join(",");
+              }
               paint(result.mapping,result.recovery,excluded);
             }
             if(result.ok){

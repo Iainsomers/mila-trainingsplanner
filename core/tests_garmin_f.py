@@ -368,6 +368,30 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_work_only_intervals_complete_partial_assignments_without_inventing_recovery(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        laps = [(303, 74)] * 8 + [(6.39, 17)] + [(306, 75)] * 12
+        laps += [(171.51, 28), (171.05, 27), (3.34, 1)]
+        activity.analysis_data["laps"] = [
+            {"distance": meters, "elapsed_time": seconds} for meters, seconds in laps
+        ]
+        activity.save(update_fields=["analysis_data"])
+        session = self.client.get(self.url).json()["results"][0]
+        template = dict(wu="", main1="20*300m Z2", main2="2*150m T8", main3="", cd="")
+        for action in ("manual", "match", "match_plan"):
+            with self.subTest(action=action), patch("core.views.garmin_f.ask_model") as ask:
+                data = self.client.post(self.url, dict(
+                    action=action, start=session["start"], part="0", template=json.dumps(template),
+                    mapping=json.dumps({"main1": [[1], [2]]}), excluded="[9]",
+                )).json()
+                self.assertTrue(data["ok"], data)
+                self.assertEqual(data["mapping"]["main1"], [[i] for i in range(1, 22) if i != 9])
+                self.assertEqual(data["mapping"]["main2"], [[22], [23]])
+                self.assertEqual(data["excluded"], [9, 24])
+                self.assertEqual(data["recovery"], [])
+                self.assertEqual(data["watch_loads"][-2]["meters"], 171.51)
+                ask.assert_not_called()
+
     def test_polar_recorded_laps_support_local_model_f_without_ai(self):
         from core.models import PolarConnection
 
