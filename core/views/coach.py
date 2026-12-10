@@ -13883,8 +13883,21 @@ def _lactate_color(value):
     except ValueError:
         return ""
     if math.isfinite(amount) and amount >= 0:
-        return ("gray", "pink", "red", "green", "blue")[sum(amount >= cut for cut in (1, 2, 4, 8))]
+        return ("gray", "pink", "red", "green", "blue")[
+            (amount >= 1) + (amount > 2) + (amount > 4) + (amount >= 8)
+        ]
     return ""
+
+
+def _lactate_zone_labels(athlete):
+    def threshold(text, default):
+        match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:mmol\s*/\s*l)?\s*", text or "", re.I)
+        return match[1] if match else default
+
+    lt1 = threshold(athlete.lactate_lt1, "2.0")
+    lt2 = threshold(athlete.lactate_lt2, "4.0")
+    return [("gray", "0–1"), ("pink", f"1–{lt1}"), ("red", f"{lt1}–{lt2}"),
+            ("green", f"{lt2}–8"), ("blue", "8+")]
 
 
 @login_required
@@ -13977,6 +13990,7 @@ def daily_overview_other_view(request):
             return render(request, "core/daily_overview_other.html", {
                 "overview_mode": "lactate_detail",
                 "lactate_athlete": selected,
+                "lactate_zones": _lactate_zone_labels(selected),
                 "lactate_measurements": [
                     (day, slot, {**_lactate_with_watch_fields(row, watch_reps.get((day, slot), [])),
                                  "color": _lactate_color(row["lactate"])})

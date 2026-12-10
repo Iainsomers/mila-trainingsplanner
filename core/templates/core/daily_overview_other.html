@@ -138,11 +138,13 @@
     text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
   }
   .lactate-detail-table :is(th, td):last-child { width: 36%; min-width: 11rem; }
-  .lactate-detail-table tr[data-lactate-color="gray"] { --bs-table-bg: #e7e9ed; }
-  .lactate-detail-table tr[data-lactate-color="pink"] { --bs-table-bg: #f7c6d0; }
-  .lactate-detail-table tr[data-lactate-color="red"] { --bs-table-bg: #f7b2aa; }
-  .lactate-detail-table tr[data-lactate-color="green"] { --bs-table-bg: #bfe7bf; }
-  .lactate-detail-table tr[data-lactate-color="blue"] { --bs-table-bg: #b7d7ff; }
+  [data-lactate-color="gray"] { --lactate-bg: #e7e9ed; }
+  [data-lactate-color="pink"] { --lactate-bg: #f7c6d0; }
+  [data-lactate-color="red"] { --lactate-bg: #f7b2aa; }
+  [data-lactate-color="green"] { --lactate-bg: #bfe7bf; }
+  [data-lactate-color="blue"] { --lactate-bg: #b7d7ff; }
+  .lactate-detail-table tr[data-lactate-color] { --bs-table-bg: var(--lactate-bg, transparent); }
+  .lactate-zone-label { background: var(--lactate-bg); padding: .15rem .4rem; border-radius: .35rem; white-space: nowrap; }
   .lactate-session-dialog { width: min(32rem, calc(100% - 1.5rem)); max-height: 85dvh; }
   .staff-overview-tile-content { min-width: 0; }
   .staff-overview-tile-heading { display: flex; align-items: center; gap: .5rem; }
@@ -299,7 +301,16 @@
   <section class="overview-block" aria-labelledby="lactate-detail-heading">
     <div class="overview-content">
       <a href="?view=lactate_profile" class="btn btn-sm btn-outline-secondary mb-3">Lactate Profile</a>
-      <h2 id="lactate-detail-heading" class="h5 mb-3 text-break">{{ lactate_athlete.name }}</h2>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 id="lactate-detail-heading" class="h5 mb-0 me-2 text-break">{{ lactate_athlete.name }}</h2>
+        <div class="d-flex flex-wrap align-items-center gap-1 small" aria-label="Lactate zones in mmol/L">
+          <strong class="me-1">Lactate zones</strong>
+          {% for color, bounds in lactate_zones %}
+            <span class="lactate-zone-label" data-lactate-color="{{ color }}">Z{{ forloop.counter }}: {{ bounds }}</span>
+          {% endfor %}
+          <span class="text-muted ms-1">mmol/L</span>
+        </div>
+      </div>
       {% if lactate_measurements %}
       <div class="table-responsive" tabindex="0" role="region" aria-labelledby="lactate-detail-heading">
         <table class="table table-sm align-middle mb-0 lactate-detail-table">

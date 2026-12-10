@@ -105,12 +105,18 @@ class LactateProfileTests(TestCase):
         slot.segments.create(type="CORE", text="Planned session")
         self.log(self.athlete, day, 2, [
             {"rep": rep, "lactate": value}
-            for rep, value in enumerate(("0,9", "1", "2,0", "4", "8"), 1)
+            for rep, value in enumerate(("0,9", "1", "2,0", "2,01", "4", "4,01", "8"), 1)
         ])
         params = {"view": "lactate_profile", "athlete": self.athlete.pk}
         response = self.client.get(self.url, params)
         self.assertEqual([row["color"] for _, _, row in response.context["lactate_measurements"]],
-                         ["blue", "green", "red", "pink", "gray"])
+                         ["blue", "green", "red", "red", "pink", "pink", "gray"])
+        self.assertContains(response, "Z2: 1–2.0")
+        self.assertContains(response, "Z3: 2.0–4.0")
+        Athlete.objects.filter(pk=self.athlete.pk).update(lactate_lt1="2,4 mmol/L", lactate_lt2="4.6")
+        personalized = self.client.get(self.url, params)
+        self.assertContains(personalized, "Z3: 2,4–4.6")
+        self.assertContains(personalized, "Z4: 4.6–8")
         self.assertContains(response, "data-lactate-session=")
         self.assertContains(response, "lactate-session-dialog")
         params["session"] = day.isoformat()
