@@ -44,6 +44,23 @@ class LactateProfileTests(TestCase):
     def test_athlete_login_is_denied(self):
         self.client.force_login(get_user_model().objects.create_user("lactate-athlete"))
         self.assertEqual(self.client.get(self.url, {"view": "lactate_profile"}).status_code, 403)
+        self.assertEqual(self.client.get(self.url, {"view": "lactate_profile", "athlete": self.athlete.pk}).status_code, 403)
+
+    def test_details_show_one_row_per_measurement_with_newest_first(self):
+        today = timezone.localdate()
+        older = _add_months(today, -13)
+        first = {"rep": 3, "lactate": "4,3", "rpe": "7", "length": "400", "speed": "3:13",
+                 "hr": "169", "end_hr": "174", "comment": "Last rep"}
+        self.log(self.athlete, today, 2, [{"rep": 1, "lactate": "3,2"}, {"rep": 2, "rpe": "5"}, first])
+        self.log(self.athlete, today, 1, [{"rep": 1, "lactate": "2,7"}])
+        self.log(self.athlete, older, 2, [{"rep": 1, "lactate": "1,8"}])
+        overview = self.client.get(self.url, {"view": "lactate_profile"})
+        self.assertContains(overview, f"?view=lactate_profile&amp;athlete={self.athlete.pk}")
+        response = self.client.get(self.url, {"view": "lactate_profile", "athlete": self.athlete.pk})
+        self.assertEqual([(day, slot, row["lactate"]) for day, slot, row in response.context["lactate_measurements"]],
+                         [(today, 2, "4,3"), (today, 2, "3,2"), (today, 1, "2,7"), (older, 2, "1,8")])
+        for value in ("Last rep", "3:13", "169", "174", "400"):
+            self.assertContains(response, value)
 
     def test_shared_coach_without_training_report_access_cannot_see_count(self):
         other = get_user_model().objects.create_user("lactate-shared-coach", is_staff=True)
@@ -56,3 +73,4 @@ class LactateProfileTests(TestCase):
         session.save()
         response = self.client.get(self.url, {"view": "lactate_profile"})
         self.assertEqual(response.context["lactate_rows"], [(self.athlete, None)])
+        self.assertEqual(self.client.get(self.url, {"view": "lactate_profile", "athlete": self.athlete.pk}).status_code, 404)

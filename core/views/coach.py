@@ -13885,13 +13885,31 @@ def daily_overview_other_view(request):
             athlete.pk: 0 for athlete in athletes
             if athlete.pk in training_visible_athlete_ids and athlete.training_reports_enabled
         }
+        def measurements(rows):
+            return (
+                row for row in (rows if isinstance(rows, list) else [])
+                if isinstance(row, dict) and isinstance(row.get("lactate"), str) and row["lactate"].strip()
+            )
+
+        if "athlete" in request.GET:
+            athlete_id = _parse_int(request.GET["athlete"])
+            selected = next((athlete for athlete in athletes if athlete.pk == athlete_id), None)
+            if selected is None or selected.pk not in counts:
+                return HttpResponse(status=404)
+            logs = EvaluationLactateLog.objects.filter(athlete_id=selected.pk).order_by("-date", "-slot_index")
+            return render(request, "core/daily_overview_other.html", {
+                "overview_mode": "lactate_detail",
+                "lactate_athlete": selected,
+                "lactate_measurements": [
+                    (day, slot, row)
+                    for day, slot, rows in logs.values_list("date", "slot_index", "rows").iterator()
+                    for row in sorted(measurements(rows), key=lambda row: row["rep"] if type(row.get("rep")) is int else 0,
+                                      reverse=True)
+                ],
+            })
         logs = EvaluationLactateLog.objects.filter(athlete_id__in=counts, date__range=(since, today))
         for athlete_id, rows in logs.values_list("athlete_id", "rows").iterator():
-            if isinstance(rows, list):
-                counts[athlete_id] += sum(
-                    1 for row in rows
-                    if isinstance(row, dict) and isinstance(row.get("lactate"), str) and row["lactate"].strip()
-                )
+            counts[athlete_id] += sum(1 for _ in measurements(rows))
         return render(request, "core/daily_overview_other.html", {
             "overview_mode": requested_view,
             "lactate_since": since,

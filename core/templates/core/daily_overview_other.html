@@ -273,12 +273,45 @@
         <thead><tr><th scope="col">Athlete</th><th scope="col" class="text-end">Lactate measurements</th></tr></thead>
         <tbody>
           {% for athlete, count in lactate_rows %}
-          <tr><th scope="row" class="fw-normal text-break">{{ athlete.name }}</th><td class="text-end">{% if count is None %}<span title="Measurements unavailable">—</span>{% else %}{{ count }}{% endif %}</td></tr>
+          <tr><th scope="row" class="fw-normal text-break">{% if count is None %}{{ athlete.name }}{% else %}<a href="?view=lactate_profile&amp;athlete={{ athlete.pk }}">{{ athlete.name }}</a>{% endif %}</th><td class="text-end">{% if count is None %}<span title="Measurements unavailable">—</span>{% else %}{{ count }}{% endif %}</td></tr>
           {% endfor %}
         </tbody>
       </table>
       {% else %}
       <p class="text-muted mb-0">No athletes in this overview.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% elif overview_mode == 'lactate_detail' %}
+  <section class="overview-block" aria-labelledby="lactate-detail-heading">
+    <div class="overview-content">
+      <a href="?view=lactate_profile" class="btn btn-sm btn-outline-secondary mb-3">Lactate Profile</a>
+      <h2 id="lactate-detail-heading" class="h5 mb-3 text-break">{{ lactate_athlete.name }}</h2>
+      {% if lactate_measurements %}
+      <div class="table-responsive" tabindex="0" role="region" aria-labelledby="lactate-detail-heading">
+        <table class="table table-sm align-middle mb-0" style="min-width:44rem">
+          <thead><tr>
+            <th scope="col">Date</th><th scope="col">Session</th><th scope="col">Rep</th>
+            <th scope="col">Lactate <small>(mmol/L)</small></th><th scope="col">RPE</th>
+            <th scope="col">Length <small>(m)</small></th><th scope="col">Speed <small>(min/km)</small></th>
+            <th scope="col">Avg HR <small>(bpm)</small></th><th scope="col">HR last 10% <small>(bpm)</small></th>
+            <th scope="col">Comment</th>
+          </tr></thead>
+          <tbody>
+            {% for day, slot, row in lactate_measurements %}
+            <tr>
+              <td class="text-nowrap">{{ day|date:"d-m-Y" }}</td><td>{% if slot == 1 %}AM{% else %}PM{% endif %}</td>
+              <td>{{ row.rep|default:"—" }}</td><td>{{ row.lactate }}</td><td>{{ row.rpe|default:"—" }}</td>
+              <td>{{ row.length|default:"—" }}</td><td class="text-nowrap">{{ row.speed|default:"—" }}</td>
+              <td>{{ row.hr|default:"—" }}</td><td>{{ row.end_hr|default:"—" }}</td>
+              <td class="text-break">{{ row.comment|default:"—"|linebreaksbr }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="text-muted mb-0">No lactate measurements recorded.</p>
       {% endif %}
     </div>
   </section>
