@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_f import match_training_assignment, paused_interval_distance_margin, paused_interval_mapping
+from core.garmin_f import paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -57,13 +57,6 @@ def continuous_easy_plan_match(plan, template, expected, facts, *, preview):
     return {key: [[lap["lap"] for lap in facts]]}
 
 
-def mark_required_work(facts, loads):
-    for fact, load in zip(facts, loads):
-        fact["requires_segment"] = any(
-            load.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"} for key in ("pace_zone", "hr_zone")
-        )
-
-
 def checked_planned_match(part, raw_template, *, preview=False, zone_basis="speed"):
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
@@ -92,15 +85,13 @@ def checked_planned_match(part, raw_template, *, preview=False, zone_basis="spee
         try:
             mapping = match_planned_laps(facts, expected, distance_margin=distance_margin)
         except ValueError as strict_error:
-            mark_required_work(facts, part["watch_loads"])
-            mapping = match_training_assignment(facts, expected, {}, set(), distance_margin=distance_margin)
-            if mapping is None and not template.get("sprint"):
+            if not template.get("sprint"):
                 # The validator accepts the wider candidate only when the laps
                 # establish the repeated work/recovery pattern.
                 mapping = match_planned_laps(
                     facts, expected, distance_margin=lambda meters: max(distance_margin(meters), meters * .10)
                 )
-            elif mapping is None and preview:
+            elif preview:
                 mapping = continuous_easy_plan_match(plan, template, expected, facts, preview=True)
             if mapping is None:
                 raise strict_error
@@ -443,7 +434,7 @@ def garmin_type_f_ayc_view(request):
     if action == "match" and not session_ai_allowed(athlete, session):
         return JsonResponse({"ok": False, "message": "AI permission is required. You can assign laps manually."}, status=403)
     paused = None
-    if action in {"manual", "match", "match_local"} and not recovery and isinstance(mapping, dict) and not set(mapping) - set(template):
+    if action in {"manual", "match"} and not recovery and isinstance(mapping, dict) and not set(mapping) - set(template):
         try:
             facts = lap_facts(part)
         except (ValueError, KeyError, TypeError):
@@ -453,7 +444,7 @@ def garmin_type_f_ayc_view(request):
             paused = paused_interval_mapping(facts, expected, mapping, excluded)
         if paused:
             mapping, excluded = paused
-    if action in {"match", "match_local"} and not paused:
+    if action == "match" and not paused:
         if not isinstance(mapping, dict) or set(mapping) - set(template) or not isinstance(recovery, list):
             return JsonResponse({"ok": False, "message": "Assign source laps to each segment."}, status=400)
         if any(not isinstance(groups, list) or any(
@@ -465,21 +456,14 @@ def garmin_type_f_ayc_view(request):
             facts = lap_facts({"watch_loads": part.get("watch_loads")})
         except (ValueError, KeyError, TypeError):
             return JsonResponse({"ok": False, "message": "The recording contains incomplete lap measurements."}, status=400)
-        if not facts or len(facts) > 2000:
+        if not facts:
             return JsonResponse({"ok": False, "message": "No usable running laps are available."}, status=400)
-        mark_required_work(facts, part["watch_loads"])
-        expected = {key: segment_targets(key, value) for key, value in template.items()}
-        blocked = set(recovery) | set(excluded)
-        if action == "match_local":
-            matched = match_training_assignment(
-                facts, expected, mapping, blocked, distance_margin=preview_distance_tolerance,
+        for fact, load in zip(facts, part["watch_loads"]):
+            fact["requires_segment"] = any(
+                load.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"} for key in ("pace_zone", "hr_zone")
             )
-            if matched is None:
-                return JsonResponse({"ok": False, "message":
-                    "No unique match for the complete training. Assign a source group to narrow the search."})
-            mapping = matched
-        else:
-            mapping = find_laps(facts, expected, mapping, blocked, template)
+        expected = {key: segment_targets(key, value) for key, value in template.items()}
+        mapping = find_laps(facts, expected, mapping, set(recovery) | set(excluded), template)
         context = {
             "immutable_template": template,
             "expanded_targets": {
@@ -493,7 +477,7 @@ def garmin_type_f_ayc_view(request):
             "fixed_recovery": recovery,
             "excluded_laps": excluded,
         }
-        if action == "match" and any(expected[key] and not mapping.get(key) for key in template):
+        if any(expected[key] and not mapping.get(key) for key in template):
             partial = {"ok": False, "mapping": mapping, "recovery": recovery}
             try:
                 answer = ask_model(facts, [], context, system_prompt=SYSTEM)
@@ -517,8 +501,7 @@ def garmin_type_f_ayc_view(request):
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
                                         distance_margin=paused_interval_distance_margin if paused else (
-                                            preview_distance_tolerance if prefill or action in {"manual", "match_local"}
-                                            else distance_tolerance),
+                                            preview_distance_tolerance if prefill or action == "manual" else distance_tolerance),
                                         excluded=excluded)
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
