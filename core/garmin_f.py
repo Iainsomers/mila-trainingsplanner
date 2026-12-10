@@ -529,6 +529,70 @@ def first_complete_match(facts, reps, recovery, *, distance_margin=distance_tole
     return groups
 
 
+def match_training_assignment(facts, expected, entered, blocked, *, distance_margin=distance_tolerance):
+    """Return the sole complete assignment, preserving entered groups and lap order."""
+    if len(facts) > 2000 or any(len(groups) > len(expected[key]) for key, groups in entered.items()):
+        return None
+    reps = [(key, target, fixed) for key, targets in expected.items()
+            for target, fixed in zip(targets, entered.get(key, []) + [None] * len(targets))]
+    size = len(facts)
+    if len(reps) > size:
+        return None
+    ids = [lap["lap"] for lap in facts]
+    distances = list(accumulate((lap["distance_m"] for lap in facts), initial=0))
+    durations = list(accumulate((lap["duration_s"] for lap in facts), initial=0))
+    can_skip = [not lap.get("requires_segment") or lap["lap"] in blocked for lap in facts]
+    # Each row counts suffix solutions, capped at two. A skip leaves a lap as recovery.
+    counts = [0] * size + [1]
+    for i in range(size - 1, -1, -1):
+        counts[i] = counts[i + 1] if can_skip[i] else 0
+    choices = []
+    for _, (meters, seconds, _), fixed in reversed(reps):
+        totals = distances if meters else durations
+        target = meters or seconds
+        margin = distance_margin(meters) if meters else max(15, seconds * .06)
+        row = [0] * (size + 1)
+        ends = [0] * size
+        viable_ends = [end for end, count in enumerate(counts) if count]
+        boundary = size
+        for start in range(size - 1, -1, -1):
+            row[start] = row[start + 1] if can_skip[start] else 0
+            if ids[start] in blocked or (start + 1 < size and ids[start + 1] != ids[start] + 1):
+                boundary = start if ids[start] in blocked else start + 1
+            if row[start] == 2 or boundary == start or (fixed and ids[start] != fixed[0]):
+                continue
+            first = bisect_left(totals, totals[start] + target - margin, start + 1, boundary + 1)
+            if fixed:
+                fixed_end = start + len(fixed)
+                candidates = [fixed_end] if first <= fixed_end <= boundary and ids[start:fixed_end] == fixed else []
+            else:
+                offset = bisect_left(viable_ends, first)
+                candidates = viable_ends[offset:offset + 2]
+            for end in candidates:
+                if end > boundary:
+                    break
+                if totals[end] - totals[start] > target + margin:
+                    break
+                if counts[end]:
+                    row[start] = min(2, row[start] + counts[end])
+                    ends[start] = end
+                    if row[start] == 2:
+                        break
+        choices.append(ends)
+        counts = row
+    if not reps or counts[0] != 1:
+        return None
+    mapping = {key: [] for key in expected}
+    start = 0
+    for (key, _, _), ends in zip(reps, reversed(choices)):
+        while not ends[start]:
+            start += 1
+        end = ends[start]
+        mapping[key].append(ids[start:end])
+        start = end
+    return mapping
+
+
 def match_planned_laps(facts, expected, *, distance_margin=distance_tolerance):
     """Require the same complete assignment from both chronological directions."""
     reps = [rep for key in expected for rep in expected[key]]

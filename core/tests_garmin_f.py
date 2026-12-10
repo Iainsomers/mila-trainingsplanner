@@ -26,6 +26,36 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_complete_ordered_assignment_joins_split_kilometres_across_main_blocks(self):
+        from core.garmin_f import match_training_assignment, segment_targets
+
+        template = dict(wu="2911m", main1="4×1000 m z2 p55", main2="3*1000m z3",
+                        main3="2*1000m z4", cd="1517m")
+        distances = [1000, 1000, 911]
+        work = []
+        for rep in range(9):
+            start = len(distances) + 1
+            laps = [503.89, 503.41] if rep >= 2 else [1000]
+            work.append(list(range(start, start + len(laps))))
+            distances.extend([*laps, 80])
+        distances.extend([1000, 517])
+        facts = [dict(lap=i, distance_m=m, duration_s=m / 4, requires_segment=m > 400)
+                 for i, m in enumerate(distances, 1)]
+        edges = dict(wu=[[1, 2, 3]], cd=[[len(facts) - 1, len(facts)]])
+        expected = {key: segment_targets(key, value) for key, value in template.items()}
+        assignment = match_training_assignment(facts, expected, edges, set())
+        self.assertEqual(assignment, dict(**edges, main1=work[:4], main2=work[4:7], main3=work[7:]))
+        self.assertIsNone(match_training_assignment(facts, expected, edges, {work[2][0]}))
+
+    def test_complete_assignment_keeps_ambiguous_laps_unassigned(self):
+        from core.garmin_f import match_training_assignment
+
+        facts = [dict(lap=i, distance_m=1000, duration_s=240) for i in range(1, 4)]
+        expected = {"main1": [(1000, 0, "2"), (1000, 0, "2")]}
+        self.assertIsNone(match_training_assignment(facts, expected, {}, set()))
+        self.assertEqual(match_training_assignment(facts, expected, {"main1": [[2]]}, set()),
+                         {"main1": [[2], [3]]})
+
     def test_alternative_work_reps_ignore_variation_in_recovery_lengths(self):
         durations = [600, 180, 75, 181, 167, 180, 75, 180, 172, 180, 149]
         part = dict(alternative_label="Elliptical", training_fields={"alt": "Elliptical"}, alternative_laps=[
@@ -931,6 +961,17 @@ class GarminFEndpointTests(TestCase):
         self.assertTrue(data["ok"], data)
         self.assertEqual(data["mapping"]["main1"], [[2], [4]])
         self.assertEqual(data["recovery"], [3, 5])
+
+    def test_match_laps_checks_complete_assignment_without_ai(self):
+        self.mapping = {"wu": [[1]], "cd": [[7]]}
+        self.recovery = []
+        with patch("core.views.garmin_f.ask_model") as model:
+            data = self.assign("match_local").json()
+        model.assert_not_called()
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["mapping"]["main1"], [[2], [4]])
+        self.assertEqual(data["recovery"], [3, 5])
+        self.assertIn("validation", data)
 
     def test_manual_save_clock_diary_and_tamper(self):
         self.template.update(wu="1000m", cd="1000m")

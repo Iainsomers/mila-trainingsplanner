@@ -535,7 +535,7 @@ Garmin F toont lege trainingstekstvelden zonder voorbeeldtekst. De invoerhulp bi
 
 Bij opnieuw koppelen houdt Garmin F de handmatig ingevulde bron- en herstelrondes vast. Nieuwe AI-suggesties vullen open segmentvelden aan en kunnen herstelrondes toevoegen.
 
-De Garmin F-rondetabel toont Pace Zx, HR last 10% en HR Zx. Zonecellen gebruiken de standaardzonekleuren. Alle tekst- en rondevelden openen zonder voorbeeldtekst.
+De Garmin F-rondetabel toont Pace Zx, HR last 10% en HR Zx. Zonecellen gebruiken de standaardzonekleuren. Alle tekst- en rondevelden openen zonder voorbeeldtekst. Match laps zoekt lokaal op basis van de ingevulde training en werkt ook zonder AI-toestemming. De afzonderlijke AI-keuze voor Model E-voorstellen behoudt de toestemmingscontrole.
 
 In de evaluatie staat Model E vóór Model F. De meetpopup van het klokje toont in Diary en Individual Plans de bron van de opgeslagen rondes, ook bij het bekijken van de Plan-versie.
 

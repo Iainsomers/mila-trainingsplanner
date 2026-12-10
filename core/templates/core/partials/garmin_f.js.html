@@ -490,9 +490,9 @@
           if(busy)return;
           var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery,excluded=[];
           try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(sources[k].value);});
-            recovery=[].concat.apply([],groups(action==="match"?enteredRecovery:recoveryInput.value));
+            recovery=[].concat.apply([],groups(action==="match_local"?enteredRecovery:recoveryInput.value));
             payload.append("recovery",JSON.stringify(recovery));
-            if(action==="manual" || action==="match"){
+            if(action==="manual" || action==="match_local"){
               excluded=groups(excludedInput.value).flat();
               payload.append("excluded",JSON.stringify(excluded));
             }
@@ -507,7 +507,6 @@
           .then(function(r){return r.json();}).then(function(result){
             if(version!==generation || !current(box))return;
             status.textContent=[planFailure,result.message].filter(Boolean).join(" ");
-            // Partial AI output helps the user locate missing segments, but is never saveable.
             if(result.mapping && typeof result.mapping==="object") {
               if((action==="suggest" || action==="match_plan" || action==="polar_totals") && result.template){
                 excludedInput.value="";
@@ -517,11 +516,11 @@
                   sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");
                 });
               }
-              if(action==="match" || action==="manual"){
+              if(action==="match_local" || action==="manual"){
                 keys.forEach(function(k){if(Array.isArray(result.mapping[k]) && result.mapping[k].length !== mapping[k].length) sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");});
               }
               var additions=(result.recovery||[]).filter(function(n){return !recovery.includes(n);});
-              var currentRecovery=action==="match"?enteredRecovery:recoveryInput.value;
+              var currentRecovery=action==="match_local"?enteredRecovery:recoveryInput.value;
               recoveryInput.value=[currentRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
               if(Array.isArray(result.excluded)) {
                 excluded=result.excluded;
@@ -543,10 +542,10 @@
             }
             return result;
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";return false;})
-          .finally(function(){busy=false;runningProposalSource.busy(false);match.disabled=!session.f_ai_allowed;manual.disabled=false;});
+          .finally(function(){busy=false;runningProposalSource.busy(false);match.disabled=false;manual.disabled=false;});
         }
         var runningProposalSource=proposalButtons(controls,!!plannedTemplate&&!alternativePlan,part.f_auto_suggest,submit);
-        var match=element("button",controls,"Match laps with AI");match.type="button";match.className="btn btn-sm btn-outline-primary";match.disabled=!session.f_ai_allowed;match.onclick=function(){submit("match");};
+        var match=element("button",controls,"Match laps");match.type="button";match.className="btn btn-sm btn-outline-primary";match.onclick=function(){submit("match_local");};
         var manual=element("button",controls,"Check assigned laps");manual.type="button";manual.className="btn btn-sm btn-outline-primary";manual.onclick=function(){submit("manual");};
         buttons=daypartButtons(controls,function(slotIndex,add,button){
             var proposal=validated;

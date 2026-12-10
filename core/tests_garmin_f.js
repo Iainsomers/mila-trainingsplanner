@@ -72,7 +72,7 @@ async function main(){
   assert.deepEqual(headers.flatMap((cell,index)=>cell.style.borderLeft?[index+1]:[]),[1,4,6,9]);
   assert(headers[8].style.borderRight);
   texts[1].value='1000m z2';
-  const ai=buttons.find(b=>b.textContent==='Match laps with AI'), use=buttons.find(b=>b.textContent==='Use AM');
+  const ai=buttons.find(b=>b.textContent==='Match laps'), use=buttons.find(b=>b.textContent==='Use AM');
   ai.onclick();
   assert.equal(calls.at(-1).body.data.zone_basis,'speed');
   finish({ok:true,message:'Linked',mapping:{main1:[[1]]},recovery:[],fields:{wu:'',main:'1000m z2',cd:''},watch_loads:[{seconds:241}],validation:'signed'});
@@ -132,7 +132,7 @@ async function main(){
   assert.equal(saved.at(-1)[0].cd,'1500m');
   assert(!all(nodes.suggestInputPlaceholder).some(n=>n.tag==='dialog'));
   suggestedMain.value='1000m z4';suggestedMain.listeners.input();
-  suggestionDom.find(n=>n.textContent==='Match laps with AI').onclick();
+  suggestionDom.find(n=>n.textContent==='Match laps').onclick();
   assert.deepEqual(JSON.parse(calls.at(-1).body.data.mapping).main1,[[1]]);
   finish({ok:true,fields:{main:'1000m z4'},watch_loads:[{zone:'4',f_zone_overwritten:true}],
     mapping:{main1:[[1]]},recovery:[],validation:'manual-signature'});
