@@ -146,14 +146,26 @@ assert.equal(requestedUrl.searchParams.get("athlete"), "42");
         result = self.client.post(self.url, {**payload, "evaluation_lactate": "save", "rows": json.dumps(rows)})
         self.assertEqual(result.status_code, 200)
         self.assertEqual(result.json()["rows"], rows)
-        self.assertContains(self.client.get(self.url),
+        self.client.post(self.url, {**payload, "slot_index": 1, "evaluation_lactate": "save",
+                                   "rows": json.dumps([{"rep": 1, "rpe": "6"}])})
+        diary = self.client.get(self.url)
+        self.assertContains(diary,
                             'data-lactate-values="{&quot;10&quot;:{&quot;lactate&quot;:&quot;2,5&quot;,&quot;rpe&quot;:&quot;5&quot;}}"')
+        html = diary.content.decode()
+        for daypart in (1, 2):
+            marks = re.findall(
+                rf'data-date="{self.day}" data-slot-index="{daypart}"(?:(?!class="slotbox).)*?'
+                r'<span class="ayc-lactate-indicator"([^>]*)>',
+                html, re.DOTALL,
+            )
+            self.assertGreaterEqual(len(marks), 2)  # Desktop and mobile both render the session header.
+            self.assertTrue(all((" hidden" in mark) == (daypart == 1) for mark in marks))
         self.assertFalse(AthleteDayCheck.objects.filter(athlete=self.athlete).exists())
         runner = get_user_model().objects.create_user(username="Evaluation_Runner")
         self.client.force_login(runner)
         self.assertEqual(self.client.post(self.url, {**payload, "evaluation_lactate": "list"}).json()["rows"], rows)
         self.assertEqual(self.client.post(self.url, {**payload, "slot_index": 1,
-                                                   "evaluation_lactate": "list"}).json()["rows"], [])
+                                                   "evaluation_lactate": "list"}).json()["rows"], [{"rep": 1, "rpe": "6"}])
         invalid = self.client.post(self.url, {**payload, "evaluation_lactate": "save",
                                              "rows": json.dumps([{"rep": 10, "rpe": "11"}])})
         self.assertEqual(invalid.status_code, 400)

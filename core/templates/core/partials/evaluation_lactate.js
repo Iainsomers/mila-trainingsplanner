@@ -142,7 +142,11 @@
       const values = JSON.stringify(Object.fromEntries(saved.filter(row => row.lactate || row.rpe)
         .map(({rep, lactate, rpe}) => [rep, {lactate, rpe}])));
       document.querySelectorAll('.slotbox[data-date="' + session.day + '"][data-slot-index="' + session.slot + '"]')
-        .forEach(box => { box.dataset.lactateValues = values; });
+        .forEach(box => {
+          box.dataset.lactateValues = values;
+          const indicator = box.querySelector('[data-lactate-indicator]');
+          if (indicator) indicator.hidden = !saved.some(row => row.lactate);
+        });
       if (lactateSession === session && session.opening === opening && lactateDialog.open) lactateDialog.close();
     } catch (error) {
       if (lactateSession === session && session.opening === opening) lactateStatus.textContent = error.message;

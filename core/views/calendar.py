@@ -4333,6 +4333,7 @@ def athlete_year_calendar_view(request):
             comment_map[c.date] = c
 
     lactate_values = {}
+    lactate_slots = set()
     if show_training_reports:
         logs = EvaluationLactateLog.objects.filter(athlete=selected_athlete, date__range=(start, end))
         for day, slot_index, rows in logs.values_list("date", "slot_index", "rows"):
@@ -4342,6 +4343,8 @@ def athlete_year_calendar_view(request):
             }
             if values:
                 lactate_values[(day, slot_index)] = json.dumps(values, separators=(",", ":"))
+                if any(value.get("lactate") for value in values.values()):
+                    lactate_slots.add((day, slot_index))
 
     week_report_map = {}
     if selected_athlete and evaluation_visibility["week"]:
@@ -4547,6 +4550,7 @@ def athlete_year_calendar_view(request):
                 "watch_main_reps_json": json.dumps(getattr(slot1, "watch_main_reps", []) or [], separators=(",", ":")),
                 "watch_alt_blocks_json": json.dumps(watch_alternative_blocks(slot1), separators=(",", ":")),
                 "lactate_values_json": lactate_values.get((day, 1), ""),
+                "has_lactate": (day, 1) in lactate_slots,
                 "session_km": _ayc_slot_session_km(slot1, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_km", True) else "",
                 "session_zones": _ayc_slot_session_zones(slot1, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_zones", True) else [],
                 "session_alt_zones": _ayc_slot_session_alt_zones(slot1, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_zones", True) else [],
@@ -4565,6 +4569,7 @@ def athlete_year_calendar_view(request):
                 "watch_main_reps_json": json.dumps(getattr(slot2, "watch_main_reps", []) or [], separators=(",", ":")),
                 "watch_alt_blocks_json": json.dumps(watch_alternative_blocks(slot2), separators=(",", ":")),
                 "lactate_values_json": lactate_values.get((day, 2), ""),
+                "has_lactate": (day, 2) in lactate_slots,
                 "session_km": _ayc_slot_session_km(slot2, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_km", True) else "",
                 "session_zones": _ayc_slot_session_zones(slot2, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_zones", True) else [],
                 "session_alt_zones": _ayc_slot_session_alt_zones(slot2, selected_athlete, athlete_pause_mode) if selected_athlete and getattr(selected_athlete, "see_session_zones", True) else [],

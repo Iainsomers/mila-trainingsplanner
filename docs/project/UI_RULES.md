@@ -586,3 +586,4 @@ Model F toont de opnamedatum als DD-MM-JJJJ met uren en minuten uit de opname. D
 De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar ook begon. Tekst selecteren vanuit een invoerveld houdt de pop-up open.
 - In de trainingsweergave worden duren boven 20 minuten bij Alternative en Strength afgerond op de dichtstbijzijnde hele minuut. De oorspronkelijke tekst en gemeten tijden blijven beschikbaar.
 - Coach Settings slaat wijzigingen aan vinkjes en keuzelijsten automatisch per veld op.
+- In Athlete Diary staat een kleine L bij de sessiekop naast het klokje zodra het dagdeel een lactaatmeting bevat. De markering volgt de zichtbaarheid van de trainingsevaluatie en verandert direct na opslaan.

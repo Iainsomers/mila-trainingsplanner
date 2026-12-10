@@ -238,6 +238,18 @@
     min-height: 14px;
     white-space: nowrap;
   }
+  .session-summary-label:has(> [data-lactate-indicator]):not(:has(> :not([hidden]))) { display: none; }
+  .session-summary-label > .watch-source-indicator { order: -2; }
+  .ayc-lactate-indicator {
+    order: -1;
+    color: #85497d;
+    background: #f5eaf4;
+    border-radius: 3px;
+    padding: 1px 3px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+  }
 
   .training-content {
     display: flex;
