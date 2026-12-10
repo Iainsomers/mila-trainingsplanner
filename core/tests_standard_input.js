@@ -9,11 +9,13 @@ const format = window.milaFormatStandardSegment;
 const block = {sets: '3', reps: '2', parts: [{distance: '400', zone: 'z2'}], pause: '1', setPause: '3', note: ''};
 assert.equal(format(block), '3*(2*400m z2 p1) sp 3');
 assert.equal(format({...block, sets: '', reps: '', pause: '', setPause: ''}), '400m z2');
+assert.equal(format({...block, reps: '10', parts: [{distance: '400', zone: '2'}], note: 'Rechtop lopen'}),
+             '3*(10*400m z2 p1) sp 3 Rechtop lopen');
 assert.equal(format({...block, reps: '1', parts: [
   ...block.parts, {distance: '300', zone: 'z3'}, {distance: '200', zone: 'z4'}, {distance: '100', zone: 'z6'},
 ], note: 'Walk straight'}), '3*(400m z2-300m z3-200m z4-100m z6 p1) sp 3 Walk straight');
 assert.throws(() => format({...block, reps: '0'}), /positive whole number/);
-assert.throws(() => format({...block, parts: [{distance: '400', zone: ''}]}), /zone or T-label/);
+assert.throws(() => format({...block, parts: [{distance: '400', zone: ''}]}), /or T-label/);
 console.log('Standard Main input checks passed');
 
 if (process.env.MILA_MOBILE_CHROME) {
@@ -64,14 +66,14 @@ if (process.env.MILA_MOBILE_CHROME) {
         field.dispatchEvent(new Event('input', {bubbles:true}));
       }
       const zone = first.querySelector('[data-zone]');
-      enter(zone, 'z2');
-      const pink = zone.style.backgroundColor === 'rgb(247, 198, 208)';
+      enter(zone, '2');
+      const pink = getComputedStyle(zone).backgroundColor === 'rgb(247, 198, 208)';
       dialog.querySelector('[data-standard-add]').click();
       const second = dialog.querySelectorAll('tbody')[1];
       enter(second.querySelector('[data-distance]'), '150');
       const tempo = second.querySelector('[data-zone]');
       enter(tempo, 'T8');
-      const blue = tempo.style.backgroundColor === 'rgb(183, 215, 255)';
+      const blue = getComputedStyle(tempo).backgroundColor === 'rgb(183, 215, 255)';
       dialog.querySelector('[data-standard-apply]').click();
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && pink && blue &&
           form.elements.core_text.value === '2*400m z2 // 150m t8' && !dialog.open) {
