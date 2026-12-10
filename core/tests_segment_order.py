@@ -97,6 +97,13 @@ class SegmentOrderTests(TestCase):
         self.assertEqual(list(slot.segments.filter(type="CORE").order_by("order").values_list("text", "reps", "distance_m")),
                          [(main.split(" // ")[0], 6, 400), (main.split(" // ")[1], 3, 1000)])
 
+    def test_standard_main_progressions_save_as_entered(self):
+        main = "4*850m z3>z4 p5 // 8*200m t3>t15 p90"
+        self.assertEqual(self.client.post(self.url(), {"plan": self.plan.pk, "core_text": main}).status_code, 200)
+        slot = TrainingSlot.objects.get(plan=self.plan, date=self.day, slot_index=1)
+        segments = slot.segments.filter(type="CORE").order_by("order")
+        self.assertEqual(list(segments.values_list("text", "parse_ok")), [(part, True) for part in main.split(" // ")])
+
     def test_custom_order_persists_across_all_form_sources_am_pm_and_keeps_main_parts(self):
         for source in ['', 'athlete_year','flex']:
             for index in (1,2):

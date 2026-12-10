@@ -10,6 +10,9 @@ const block = {sets: '3', reps: '2', parts: [{distance: '400', zone: 'z2'}], pau
 assert.equal(format(block), '3*(2*400m z2 p1) sp 3');
 assert.equal(format({...block, sets: '', reps: '', pause: '', setPause: ''}), '400m z2');
 assert.throws(() => format({...block, parts: [{distance: '400', zone: '2'}]}), /Z2 or T1/);
+assert.throws(() => format({...block, parts: [{distance: '400', zone: 'z3>t15'}]}), /Z2 or T1/);
+assert.equal(format({...block, parts: [{distance: '400', zone: 'Z3 > Z4'}]}), '3*(2*400m z3>z4 p1) sp 3');
+assert.equal(format({...block, parts: [{distance: '400', zone: 't3>t15'}]}), '3*(2*400m t3>t15 p1) sp 3');
 assert.equal(format({...block, reps: '1', parts: [
   ...block.parts, {distance: '300', zone: 'z3'}, {distance: '200', zone: 'z4'}, {distance: '100', zone: 'z6'},
 ], note: 'Walk straight'}), '3*(400m z2-300m z3-200m z4-100m z6 p1) sp 3 Walk straight');
@@ -72,15 +75,21 @@ if (process.env.MILA_MOBILE_CHROME) {
       enter(zone, 'z2');
       const pink = getComputedStyle(zone).backgroundColor === 'rgb(247, 198, 208)';
       const clearsError = error.hidden && !dialog.querySelector('[data-standard-apply]').disabled;
+      enter(zone, 'z3>z4');
+      const zoneRange = getComputedStyle(zone).backgroundImage.includes('rgb(240, 111, 95)') &&
+        getComputedStyle(zone).backgroundImage.includes('rgb(191, 231, 191)');
       dialog.querySelector('[data-standard-add]').click();
       const second = dialog.querySelectorAll('tbody')[1];
       enter(second.querySelector('[data-distance]'), '150');
       const tempo = second.querySelector('[data-zone]');
       enter(tempo, 't1');
       const blue = getComputedStyle(tempo).backgroundColor === 'rgb(183, 215, 255)';
+      enter(tempo, 't3>t15');
+      const tempoRange = getComputedStyle(tempo).backgroundImage.includes('rgb(191, 231, 191)') &&
+        getComputedStyle(tempo).backgroundImage.includes('rgb(183, 215, 255)');
       dialog.querySelector('[data-standard-apply]').click();
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && rejectsNumber && clearsError && pink && blue &&
-          form.elements.core_text.value === '2*400m z2 // 150m t1' && !dialog.open) {
+          zoneRange && tempoRange && form.elements.core_text.value === '2*400m z3>z4 // 150m t3>t15' && !dialog.open) {
         document.body.dataset.layoutPassed = mobile ? 'mobile' : 'desktop';
       }
     </script>`;

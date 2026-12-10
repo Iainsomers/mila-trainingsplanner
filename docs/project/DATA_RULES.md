@@ -132,6 +132,8 @@ Standaardvolgorde: WU, MOB, CORE2, SPR, CORE, ALT, CD. Een opgeslagen TrainingSl
 
 ## Parsernotatie
 
+Standard input accepteert expliciete progressies tussen twee Z-labels of twee T-labels, zoals `z3>z4` en `t3>t15`. De invoervelden tonen een kleurverloop in de volgorde van de plannerzones of T-labels.
+
 Onder meer ondersteund:
 
 - `6*400m t3`;

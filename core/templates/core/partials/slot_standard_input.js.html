@@ -2,6 +2,14 @@ function normalizeStandardZone(value) {
   return value.toLowerCase().replace(/\s+/g, '');
 }
 
+function standardZoneEndpoints(label) {
+  const endpoints = label.split('>');
+  const isZone = value => /^z[1-6]$/.test(value);
+  const isTempo = value => /^(?:th?m|t(?:1|3|4|5|6|8|10|15|600|800|1000|1500|3000|5000|10000))$/.test(value);
+  return endpoints.length <= 2 && (endpoints.every(isZone) || endpoints.every(isTempo))
+    ? endpoints : [];
+}
+
 window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause, note}) {
   sets ||= '1';
   reps ||= '1';
@@ -20,7 +28,7 @@ window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause,
     const unit = (match[2] || 'm').toLowerCase();
     units.add(unit === 'm' || unit === 'km' ? 'distance' : 'time');
     zone = normalizeStandardZone(zone);
-    if (!/^(?:z[1-6]|th?m|t(?:1|3|4|5|6|8|10|15|600|800|1000|1500|3000|5000|10000))$/.test(zone)) {
+    if (!standardZoneEndpoints(zone).length) {
       throw new Error('Enter a zone or T-label, for example Z2 or T1.');
     }
     return match[1] + unit + ' ' + zone;
@@ -82,10 +90,16 @@ window.milaInitStandardInput = function(form) {
       [...segment.rows].slice(1).forEach(row => { row.hidden = reps !== '1'; });
       for (const input of segment.querySelectorAll('[data-zone]')) {
         const label = normalizeStandardZone(input.value);
-        const zone = /^z([1-6])$/.exec(label);
+        const endpoints = standardZoneEndpoints(label);
         const invalid = !input.closest('tr').hidden && /^\d+$/.test(label);
-        input.style.backgroundColor = zone ? flexZoneColor(zone[1]) :
-          (/^t/.test(label) ? flexTColor(flexNormalizeTKey(label)) : '');
+        let colors = [];
+        if (endpoints.length && label.startsWith('z')) {
+          colors = (flexProgressiveZones(label) || [label[1]]).map(flexZoneColor);
+        } else if (endpoints.length) {
+          colors = (flexProgressiveTKeys(label) || [flexNormalizeTKey(endpoints[0])]).map(flexTColor);
+        }
+        input.style.backgroundColor = colors[0] || '';
+        input.style.backgroundImage = colors.length > 1 ? 'linear-gradient(90deg, ' + colors.join(', ') + ')' : '';
         input.setAttribute('aria-invalid', String(invalid));
         input.nextElementSibling.hidden = !invalid;
         invalidNumber ||= invalid;
@@ -126,6 +140,7 @@ window.milaInitStandardInput = function(form) {
     for (const field of firstSegment.querySelectorAll('input, textarea')) {
       field.value = '';
       field.style.backgroundColor = '';
+      field.style.backgroundImage = '';
     }
     preview();
     dialog.showModal();
