@@ -1,6 +1,5 @@
 function normalizeStandardZone(value) {
-  const label = value.toLowerCase().replace(/\s+/g, '');
-  return /^[1-6]$/.test(label) ? 'z' + label : label;
+  return value.toLowerCase().replace(/\s+/g, '');
 }
 
 window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause, note}) {
@@ -22,7 +21,7 @@ window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause,
     units.add(unit === 'm' || unit === 'km' ? 'distance' : 'time');
     zone = normalizeStandardZone(zone);
     if (!/^(?:z[1-6]|th?m|t(?:1|3|4|5|6|8|10|15|600|800|1000|1500|3000|5000|10000))$/.test(zone)) {
-      throw new Error('Enter a zone (1–6) or T-label for each distance or time.');
+      throw new Error('Enter a zone or T-label, for example Z2 or T1.');
     }
     return match[1] + unit + ' ' + zone;
   });
@@ -58,6 +57,11 @@ window.milaInitStandardInput = function(form) {
     for (const field of segment.querySelectorAll('[aria-label]')) {
       field.setAttribute('aria-label', 'Segment ' + number + ' ' + field.getAttribute('aria-label'));
     }
+    segment.querySelectorAll('[data-zone]').forEach((input, index) => {
+      const error = input.nextElementSibling;
+      error.id = 'standard-zone-error-' + number + '-' + index;
+      input.setAttribute('aria-describedby', error.id);
+    });
   }
   numberSegment(firstSegment, 1);
 
@@ -72,6 +76,26 @@ window.milaInitStandardInput = function(form) {
   function preview() {
     const blocks = [];
     training = '';
+    let invalidNumber = false;
+    for (const segment of segments) {
+      const reps = segment.querySelector('[data-reps]').value.trim();
+      [...segment.rows].slice(1).forEach(row => { row.hidden = reps !== '1'; });
+      for (const input of segment.querySelectorAll('[data-zone]')) {
+        const label = normalizeStandardZone(input.value);
+        const zone = /^z([1-6])$/.exec(label);
+        const invalid = !input.closest('tr').hidden && /^\d+$/.test(label);
+        input.style.backgroundColor = zone ? flexZoneColor(zone[1]) :
+          (/^t/.test(label) ? flexTColor(flexNormalizeTKey(label)) : '');
+        input.setAttribute('aria-invalid', String(invalid));
+        input.nextElementSibling.hidden = !invalid;
+        invalidNumber ||= invalid;
+      }
+    }
+    if (invalidNumber) {
+      status.textContent = '';
+      apply.disabled = true;
+      return;
+    }
     let activeSegment = 0;
     try {
       segments.forEach((segment, index) => {
@@ -79,7 +103,6 @@ window.milaInitStandardInput = function(form) {
         const read = name => segment.querySelector('[data-' + name + ']').value.trim();
         const reps = read('reps');
         const rows = [...segment.rows];
-        rows.slice(1).forEach(row => { row.hidden = reps !== '1'; });
         const parts = rows.filter(row => !row.hidden).map(row => ({
           distance: row.querySelector('[data-distance]').value.trim(),
           zone: row.querySelector('[data-zone]').value.trim(),
@@ -111,14 +134,7 @@ window.milaInitStandardInput = function(form) {
     addSegment().querySelector('[data-sets]').focus();
     preview();
   });
-  dialog.addEventListener('input', event => {
-    if (event.target.matches('[data-zone]')) {
-      const label = normalizeStandardZone(event.target.value);
-      const zone = /^z([1-6])$/.exec(label);
-      event.target.style.backgroundColor = zone ? flexZoneColor(zone[1]) : flexTColor(flexNormalizeTKey(label));
-    }
-    preview();
-  });
+  dialog.addEventListener('input', preview);
   dialog.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target.matches('input')) event.preventDefault();
     if (event.key === 'Escape') event.stopPropagation();

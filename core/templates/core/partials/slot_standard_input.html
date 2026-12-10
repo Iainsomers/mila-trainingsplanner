@@ -27,6 +27,9 @@
   .standard-input [data-standard-extra] td { background: #f7f9fb; }
   .standard-input [data-standard-extra][hidden] { display: none; }
   .standard-input [data-note] { min-height: 3.25rem; resize: vertical; }
+  .standard-input [data-zone-error] { display: block; margin-top: .2rem; color: #b42318; font-size: .75rem; }
+  .standard-input [data-zone-error][hidden] { display: none; }
+  .standard-input [data-zone][aria-invalid="true"] { border-color: #b42318; }
   .standard-input [data-standard-add] { margin-top: .75rem; }
   .standard-input [data-standard-status] {
     margin: .75rem 0 0;
@@ -92,7 +95,8 @@
             <td data-label="Sets"><input class="form-control form-control-sm" data-sets inputmode="numeric" aria-label="sets"></td>
             <td data-label="Reps"><input class="form-control form-control-sm" data-reps inputmode="numeric" aria-label="reps"></td>
             <td data-label="Distance / time"><input class="form-control form-control-sm" data-distance aria-label="distance or time"></td>
-            <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="zone or T-label"></td>
+            <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="zone or T-label">
+              <span data-zone-error role="status" hidden>Use Z2 or T1.</span></td>
             <td data-label="Pause"><input class="form-control form-control-sm" data-pause aria-label="pause"></td>
             <td data-label="Set pause"><input class="form-control form-control-sm" data-set-pause aria-label="set pause"></td>
             <td data-label="Text" class="standard-input-text"><textarea class="form-control form-control-sm" data-note rows="2" aria-label="text"></textarea></td>
@@ -101,7 +105,8 @@
             <tr data-standard-extra class="table-light" hidden>
               <td colspan="3"></td>
               <td data-label="Distance / time"><input class="form-control form-control-sm" data-distance aria-label="part {{ part }} distance or time"></td>
-              <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="part {{ part }} zone or T-label"></td>
+              <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="part {{ part }} zone or T-label">
+                <span data-zone-error role="status" hidden>Use Z2 or T1.</span></td>
               <td colspan="3"></td>
             </tr>
           {% endfor %}
