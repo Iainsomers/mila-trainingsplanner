@@ -97,7 +97,7 @@ def expand_time_notation(text):
         return None
 
 
-def _compact_pause_loads(text):
+def _compact_pause_loads(text, *, include_recovery=True):
     compact_sequence = re.search(
         r"\b(\d+)\s*[×x*]\s*(?:\(([^)]+)\)|([^()]+?))\s*Z([1-6])"
         r"(?:\s*>\s*Z?([1-6]))?\s+p\s*(\d+(?:[.,]\d+)?)\s*(?:(['′’])(\d{1,2})?[\"″]?|([\"″]|s|sec))?\s*$",
@@ -128,8 +128,13 @@ def _compact_pause_loads(text):
             zones = range(start, end + step, step)
             loads = [(str(zone), reps * sum(seconds) / len(zones)) for zone in zones]
             pauses = reps * len(seconds) - 1
-            return loads + ([("1", pauses * pause)] if pauses else [])
+            return loads + ([("1", pauses * pause)] if include_recovery and pauses else [])
     return []
+
+
+def compact_alternative_work_zone(text):
+    work = _compact_pause_loads(text, include_recovery=False)
+    return work[0][0] if len(work) == 1 else ""
 
 
 def parse_alternative_text(text):

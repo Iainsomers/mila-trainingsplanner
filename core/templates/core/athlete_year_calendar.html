@@ -1343,7 +1343,7 @@
                     <span class="ayc-mobile-overview-training">
                       {% for seg in slot.training.display_segments %}
                         {% if seg.text or seg.standard_strength_program %}
-                          <span class="pill {% if seg.type == 'CORE2' or seg.pilates_strength or seg.standard_strength_program %}strength-text{% elif seg.special == 'IMPORTANT_RACE' %}pill-important-race{% elif seg.special == 'RACE' %}pill-race{% elif seg.zone %}pill-z{{ seg.zone }}{% endif %}" data-flex-segment data-flex-source-text="{{ seg.text }}">
+                          <span class="pill {% if seg.type == 'CORE2' or seg.pilates_strength or seg.standard_strength_program %}strength-text{% elif seg.special == 'IMPORTANT_RACE' %}pill-important-race{% elif seg.special == 'RACE' %}pill-race{% elif seg.alt_display_zone or seg.zone %}pill-z{{ seg.alt_display_zone|default:seg.zone }}{% endif %}" data-flex-segment data-flex-source-text="{{ seg.text }}">
                             {% if seg.standard_strength_program and seg.standard_strength_program.name != seg.text %}{{ seg.standard_strength_program.name }}{% if seg.text %} · {% endif %}{% endif %}{{ seg.display_text|default:seg.text|linebreaksbr }}
                           </span>
                         {% endif %}

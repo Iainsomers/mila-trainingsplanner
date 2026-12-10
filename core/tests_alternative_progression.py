@@ -5,6 +5,18 @@ from core.stats import _alt_zone_durations
 
 
 class AlternativeProgressionTests(SimpleTestCase):
+    def test_diary_colors_compact_alternative_by_work_zone(self):
+        from django.template.loader import render_to_string
+        from core.views.calendar import _annotate_slot_segment_display_times
+
+        text = "Elliptical 15*3' Z2 p75s"
+        segment = _virtual_segment_from_text("ALT", text)
+        slot = _VirtualSlot([segment])
+        _annotate_slot_segment_display_times(slot, None)
+        html = render_to_string("core/partials/segment_display.html", {"seg": segment})
+        self.assertIn('class="pill pill-z2"', html)
+        self.assertEqual(_alt_zone_durations(segment), [("2", 2700), ("1", 1050)])
+
     def test_unzoned_cycling_keeps_full_minutes_in_alt_z1(self):
         from core.alternative import parse_alternative_text
 
