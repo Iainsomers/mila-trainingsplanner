@@ -5,10 +5,9 @@
       <thead>
         <tr><th>Segment</th><th>Sets</th><th>Reps</th><th>Distance / time</th><th>Z/T</th><th>Pause</th><th>Set pause</th><th>Text</th></tr>
       </thead>
-      <template data-standard-template>
         <tbody data-standard-segment>
           <tr>
-            <th scope="row"></th>
+            <th scope="row">1</th>
             <td><input class="form-control form-control-sm" data-sets inputmode="numeric" aria-label="sets"></td>
             <td><input class="form-control form-control-sm" data-reps inputmode="numeric" aria-label="reps"></td>
             <td><input class="form-control form-control-sm" data-distance aria-label="distance or time"></td>
@@ -26,13 +25,12 @@
             </tr>
           {% endfor %}
         </tbody>
-      </template>
     </table>
   </div>
   <button type="button" class="btn btn-sm btn-outline-secondary my-2" data-standard-add>Add segment</button>
   <p data-standard-status class="small text-break" role="status"></p>
   <div class="d-flex justify-content-end gap-2">
     <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-cancel>Cancel</button>
-    <button type="button" class="btn btn-sm btn-primary" data-standard-apply>Replace Main</button>
+    <button type="button" class="btn btn-sm btn-primary" data-standard-apply disabled>Replace Main</button>
   </div>
 </dialog>

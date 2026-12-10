@@ -281,3 +281,5 @@ Model F kan een doorlopende geplande Z1-afstand aan de hele opname koppelen binn
 ## Standard input voor Main
 
 Migratie `0184_coachsettings_standardized_input` voegt de standaard uitgeschakelde Coach Settings-schakelaar toe. Test met `manage.py test core.tests_segment_order core.tests_alternative_progression` en `node core/tests_standard_input.js`.
+
+Segment 1 staat in het HTML-fragment van het trainingsinvoerveld. De Chrome-test voor een smal scherm laadt het fragment via `innerHTML`, initialiseert het via de plannerfunctie en controleert Add segment en Replace Main.

@@ -43,18 +43,23 @@ window.milaInitStandardInput = function(form) {
   const status = dialog.querySelector('[data-standard-status]');
   const apply = dialog.querySelector('[data-standard-apply]');
   const main = form.elements.core_text;
-  const template = dialog.querySelector('[data-standard-template]');
-  const segments = [];
+  const firstSegment = dialog.querySelector('[data-standard-segment]');
+  const blankSegment = firstSegment.cloneNode(true);
+  const segments = [firstSegment];
   let training = '';
 
-  function addSegment() {
-    const segment = template.content.firstElementChild.cloneNode(true);
-    const number = segments.length + 1;
+  function numberSegment(segment, number) {
     segment.querySelector('th').textContent = number;
     for (const field of segment.querySelectorAll('[aria-label]')) {
       field.setAttribute('aria-label', 'Segment ' + number + ' ' + field.getAttribute('aria-label'));
     }
-    template.before(segment);
+  }
+  numberSegment(firstSegment, 1);
+
+  function addSegment() {
+    const segment = blankSegment.cloneNode(true);
+    numberSegment(segment, segments.length + 1);
+    segments.at(-1).after(segment);
     segments.push(segment);
     return segment;
   }
@@ -89,8 +94,11 @@ window.milaInitStandardInput = function(form) {
   }
 
   button.addEventListener('click', () => {
-    segments.splice(0).forEach(segment => segment.remove());
-    addSegment();
+    segments.splice(1).forEach(segment => segment.remove());
+    for (const field of firstSegment.querySelectorAll('input, textarea')) {
+      field.value = '';
+      field.style.backgroundColor = '';
+    }
     preview();
     dialog.showModal();
   });

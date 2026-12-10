@@ -23,13 +23,23 @@ if (process.env.MILA_MOBILE_CHROME) {
     [...'234'].map(part => extra.replaceAll('{{ part }}', part)).join(''));
   const script = fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_standard_input.js.html'), 'utf8');
   const colors = fs.readFileSync(path.join(__dirname, 'templates/core/partials/progressive_pill_colors.js.html'), 'utf8');
+  const pace = fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_main_pace.js.html'), 'utf8')
+    .replace('{% include "core/partials/slot_standard_input.js.html" %}', script);
+  const fragment = `<div id="slotModal"><form><textarea name="core_text"></textarea>
+    <div class="compact-field"><button type="button" data-adjust-main-pace>Adjust speed</button>
+    <input type="hidden" name="main_pace_adjustments" value="{}"><script id="main-pace-ranges" type="application/json">{}</script>
+    <dialog><table><tbody data-pace-rows></tbody></table><div data-pace-t-labels></div>
+    <button data-pace-cancel></button><button data-pace-apply></button></dialog>
+    <button type="button" data-standard-input>Standard input</button>${dialog}</div></form></div>`;
   const html = `<!doctype html><meta charset="utf-8"><style>.table-responsive{overflow-x:auto}</style>
-    <form><textarea name="core_text"></textarea><button type="button" data-standard-input>Standard input</button>${dialog}</form>
-    <script>${colors}\n${script}
+    <div id="modal-container"></div>
+    <script>${colors}\n${pace}
+      document.querySelector('#modal-container').innerHTML = ${JSON.stringify(fragment).replaceAll('<', '\\u003c')};
       const form = document.querySelector('form');
-      window.milaInitStandardInput(form);
+      const renderedFirst = form.querySelector('[data-standard-segment] th').textContent === '1';
+      window.milaInitMainPace(document.querySelector('#slotModal'));
       form.querySelector('[data-standard-input]').click();
-      const dialog = form.querySelector('dialog');
+      const dialog = form.querySelector('[data-standard-dialog]');
       const first = dialog.querySelector('tbody');
       const reps = first.querySelector('[data-reps]');
       const extra = first.querySelector('[data-standard-extra]');
@@ -58,15 +68,25 @@ if (process.env.MILA_MOBILE_CHROME) {
       enter(tempo, 'T8');
       const blue = tempo.style.backgroundColor === 'rgb(183, 215, 255)';
       dialog.querySelector('[data-standard-apply]').click();
-      if (fits && startsBlank && showsExtra && hidesExtra && pink && blue &&
+      if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && pink && blue &&
           form.elements.core_text.value === '2*400m z2 // 150m t8' && !dialog.open) {
         document.body.dataset.mobilePassed = 'yes';
       }
     </script>`;
-  const result = spawnSync(process.env.MILA_MOBILE_CHROME, [
-    '--headless', '--disable-gpu', '--no-first-run', '--window-size=390,844', '--dump-dom',
-    'data:text/html;base64,' + Buffer.from(html).toString('base64'),
-  ], {encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore']});
+  const {pathToFileURL} = require('node:url');
+  const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'mila-standard-input-'));
+  const fixture = path.join(temp, 'planner.html');
+  let result;
+  try {
+    fs.writeFileSync(fixture, html);
+    result = spawnSync(process.env.MILA_MOBILE_CHROME, [
+      '--headless', '--disable-gpu', '--no-first-run', '--window-size=390,844', '--dump-dom',
+      pathToFileURL(fixture).href,
+    ], {encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore']});
+  } finally {
+    if (fs.existsSync(fixture)) fs.unlinkSync(fixture);
+    fs.rmdirSync(temp);
+  }
   assert.equal(result.status, 0, 'Headless Chrome must exit successfully');
   assert.ok(result.stdout.includes('<body data-mobile-passed="yes">'), 'The dialog must fit and apply the training at a narrow viewport');
   console.log('Narrow viewport interaction passed');
