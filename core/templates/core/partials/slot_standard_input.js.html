@@ -1,4 +1,6 @@
 window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause, note}) {
+  sets ||= '1';
+  reps ||= '1';
   const active = parts.filter(part => part.distance || part.zone);
   if (!active.length && sets === '1' && reps === '1' && !pause && !setPause && !note) return '';
   if (![sets, reps].every(value => /^[1-9]\d{0,3}$/.test(value))) {
@@ -41,8 +43,21 @@ window.milaInitStandardInput = function(form) {
   const status = dialog.querySelector('[data-standard-status]');
   const apply = dialog.querySelector('[data-standard-apply]');
   const main = form.elements.core_text;
-  const segments = [...dialog.querySelectorAll('[data-standard-segment]')];
+  const template = dialog.querySelector('[data-standard-template]');
+  const segments = [];
   let training = '';
+
+  function addSegment() {
+    const segment = template.content.firstElementChild.cloneNode(true);
+    const number = segments.length + 1;
+    segment.querySelector('th').textContent = number;
+    for (const field of segment.querySelectorAll('[aria-label]')) {
+      field.setAttribute('aria-label', 'Segment ' + number + ' ' + field.getAttribute('aria-label'));
+    }
+    template.before(segment);
+    segments.push(segment);
+    return segment;
+  }
 
   function preview() {
     const blocks = [];
@@ -60,7 +75,8 @@ window.milaInitStandardInput = function(form) {
           zone: row.querySelector('[data-zone]').value.trim(),
         }));
         const block = window.milaFormatStandardSegment({
-          sets: read('sets'), reps, parts, pause: read('pause'), setPause: read('set-pause'), note: read('note'),
+          sets: read('sets'), reps, parts, pause: read('pause'), setPause: read('set-pause'),
+          note: read('note').replace(/\s+/g, ' '),
         });
         if (block) blocks.push(block);
       });
@@ -72,8 +88,24 @@ window.milaInitStandardInput = function(form) {
     apply.disabled = !training;
   }
 
-  button.addEventListener('click', () => { preview(); dialog.showModal(); });
-  dialog.addEventListener('input', preview);
+  button.addEventListener('click', () => {
+    segments.splice(0).forEach(segment => segment.remove());
+    addSegment();
+    preview();
+    dialog.showModal();
+  });
+  dialog.querySelector('[data-standard-add]').addEventListener('click', () => {
+    addSegment().querySelector('[data-sets]').focus();
+    preview();
+  });
+  dialog.addEventListener('input', event => {
+    if (event.target.matches('[data-zone]')) {
+      const label = event.target.value.toUpperCase().replace(/\s+/g, '');
+      const zone = /^Z([1-6])$/.exec(label);
+      event.target.style.backgroundColor = zone ? flexZoneColor(zone[1]) : flexTColor(flexNormalizeTKey(label));
+    }
+    preview();
+  });
   dialog.addEventListener('keydown', event => {
     if (event.key === 'Enter' && event.target.matches('input')) event.preventDefault();
     if (event.key === 'Escape') event.stopPropagation();
