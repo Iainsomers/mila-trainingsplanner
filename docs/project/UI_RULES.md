@@ -561,6 +561,8 @@ Bij hardlopen vraagt Model F om Yes of No bij een zoneafwijking. Met HR vergelij
 In de klokpopup staat bij een afwijkende Main-zone de zone uit het gecontroleerde Model E-voorstel in rood. De getelde zone staat in de tooltip. Voor eerder gemarkeerde rondes zonder opgeslagen voorstelzone gebruikt de popup de beschikbare tempozone als die afwijkt.
 
 Model F nummert de sessies. Selecteer bovenaan twee of meer sessies en kies Combine voor één nieuwe preview. Back to sessions opent de oorspronkelijke opnames opnieuw.
+
+Combine neemt al gecontroleerde loopblokken en bronrondes over als de volgorde, blokrollen en zonebasis bij elkaar passen. Model F hernummert de bronrondes en controleert de combinatie opnieuw vóór Use of Add.
 Vanuit de AM-evaluatie toont Model F alleen opnames die vóór 12:00 beginnen. Vanuit PM toont Model F alleen opnames die na 12:00 beginnen. De tijd in de opname bepaalt het dagdeel.
 
 Een rood Diary-klokje meldt een openstaande opname en opent Model F wanneer dat model beschikbaar is. Het klokje bij opgeslagen rondes is groen als de opname handmatig is verwerkt en paars bij een automatische koppeling. In Athlete Info kunnen coach en atleet automatische koppeling aanzetten. Die staat standaard uit en vereist Model F. Bij openen van de Diary controleert Model F geplande hardloopsessies met één opname in het dagdeel op een volledige, eenduidige koppeling.

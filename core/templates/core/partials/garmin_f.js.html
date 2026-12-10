@@ -110,10 +110,11 @@
         }); return result;
       });
     }
-    function render(data, original) {
+    function render(data, original, combinedAssignments) {
       if (sequence !== watchPreviewSequence || date !== activeDate || athlete !== activeAthlete ||
           evaluationSlot !== activeEvaluationSlot || !host.isConnected) return;
       host.textContent = "";
+      var checkedSessions=new Map();
       if (!data.ok) { host.textContent = data.message || "Could not load laps."; return; }
       if (!(data.results || []).length) {
         host.textContent = evaluationSlot === "1" ? "No recordings starting before 12:00."
@@ -151,7 +152,31 @@
           fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
             .then(r=>r.json()).then(function(result){
               if(!current(toolbar)) return;
-              if(result.ok) render(result,original);
+              if(result.ok){
+                var starts=result.results[0]?.f_combined_starts || [];
+                var assignments={template:{},mapping:{},recovery:[],excluded:[]};
+                var offset=0, mainCount=0;
+                var canReuse=starts.length===selection.length && starts.every(function(start,index){
+                  var checked=checkedSessions.get(start);
+                  if(!checked || (assignments.zoneBasis && assignments.zoneBasis!==checked.zoneBasis)) return false;
+                  assignments.zoneBasis=checked.zoneBasis;
+                  var keys=Object.keys(checked.template).filter(key=>checked.template[key]);
+                  for(var key of keys){
+                    var target=key.startsWith("main")?"main"+(++mainCount):key;
+                    if(mainCount>10 || assignments.template[target] || !Array.isArray(checked.mapping[key]) ||
+                        (key==="wu" && index!==0) || (key==="cd" && index!==starts.length-1) ||
+                        (key==="sprint" && mainCount)) return false;
+                    assignments.template[target]=checked.template[key];
+                    assignments.mapping[target]=checked.mapping[key].map(group=>group.map(lap=>lap+offset));
+                  }
+                  assignments.recovery.push(...checked.recovery.map(lap=>lap+offset));
+                  assignments.excluded.push(...checked.excluded.map(lap=>lap+offset));
+                  offset+=checked.lapCount;
+                  return true;
+                });
+                var lapCount=result.results[0]?.parts[0]?.watch_loads?.length;
+                render(result,original,canReuse && offset===lapCount ? assignments : null);
+              }
               else combineStatus.textContent=result.message;
             }).catch(function(){
               if(current(toolbar)) combineStatus.textContent="Could not combine the selected sessions.";
@@ -365,7 +390,7 @@
         };
         var cells={};
         var texts={}, sources={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
-        function invalidate() { generation++; validated=null; buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
+        function invalidate() { generation++; validated=null; checkedSessions.delete(session.start); buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         function recheckAfterExclusion() {
           if(!keys.some(key=>texts[key].value.trim())){
             status.textContent="All blocks are empty. Keep a block to save this training.";
@@ -506,6 +531,13 @@
             }
             if(result.ok){
               validated=result;
+              if(!data.combine_token && session.parts.length===1 && result.mapping){
+                checkedSessions.set(session.start,{
+                  template:result.template || template, mapping:result.mapping,
+                  recovery:result.recovery || [], excluded:excluded, zoneBasis:zoneSwitch.checked?"hr":"speed",
+                  lapCount:part.watch_loads.length
+                });
+              }
               if(action==="suggest" || action==="match_plan") runningProposalSource.select(action);
               buttons.forEach(function(b,index){b.disabled=index>=2 && !result.fields.main;});
             }
@@ -537,7 +569,19 @@
             if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
         });
-        if((plannedTemplate && !alternativePlan) || part.f_auto_suggest || part.f_polar_totals_only) queueSuggestion(box,async function(){
+        if(combinedAssignments){
+          Object.keys(combinedAssignments.template).forEach(addBlock);
+          keys.forEach(function(key){
+            texts[key].value=combinedAssignments.template[key]||"";
+            sources[key].value=(combinedAssignments.mapping[key]||[]).map(group=>group.join(",")).join("; ");
+          });
+          recoveryInput.value=combinedAssignments.recovery.join(",");
+          enteredRecovery=recoveryInput.value;
+          excludedInput.value=combinedAssignments.excluded.join(",");
+          zoneSwitch.checked=combinedAssignments.zoneBasis==="hr";
+          paint(combinedAssignments.mapping,combinedAssignments.recovery,combinedAssignments.excluded);
+          queueSuggestion(box,()=>generation?null:submit("manual"));
+        }else if((plannedTemplate && !alternativePlan) || part.f_auto_suggest || part.f_polar_totals_only) queueSuggestion(box,async function(){
           if(generation) return;
           if(plannedTemplate && !alternativePlan){
             var result=await submit("match_plan");

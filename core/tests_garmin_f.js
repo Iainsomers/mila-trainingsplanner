@@ -190,6 +190,16 @@ async function main(){
   assert.equal(combine.disabled,true);
   const checkboxes=all(toolbar).filter(n=>n.type==='checkbox');
   assert.equal(checkboxes.length,2);
+  const runs=nodes.suggestInputPlaceholderBody.children.filter(node=>all(node).some(n=>n.textContent==='Check assigned laps'));
+  for(const [index, run] of runs.entries()){
+    const fields=all(run).filter(n=>n.tag==='textarea');
+    const key=index===0?'wu':'main1';
+    const text=index===0?'1000m':'400m Z2';
+    fields[index===0?0:1].value=text;
+    all(run).find(n=>n.textContent==='Check assigned laps').onclick();
+    finish({ok:true,fields:{[key]:text},mapping:{[key]:[[1]]},recovery:[],validation:'original'});
+    await tick();
+  }
   checkboxes.forEach(input=>{input.checked=true;input.listeners.change();});
   assert.equal(combine.disabled,false);
   combine.onclick();
@@ -199,7 +209,17 @@ async function main(){
     parts:[{f_auto_suggest:true,watch_loads:[{meters:1000,seconds:241},{meters:400,seconds:100}]}]
   }]});await tick();
   assert.equal(calls.at(-1).body.data.combine_token,'combined-token');
+  assert.equal(calls.at(-1).body.data.action,'manual');
+  const combinedMapping=JSON.parse(calls.at(-1).body.data.mapping);
+  assert.deepEqual(combinedMapping.wu,[[1]]);
+  assert.deepEqual(combinedMapping.main1,[[2]]);
   assert(all(nodes.suggestInputPlaceholderBody).some(n=>n.textContent==='Combined training · Sessions 1, 2'));
+  const combinedBox=nodes.suggestInputPlaceholderBody.children.find(n=>n.children[0]?.textContent==='Combined training · Sessions 1, 2');
+  const combinedUse=all(combinedBox).find(n=>n.textContent==='Use AM');
+  assert.equal(combinedUse.disabled,true);
+  finish({ok:true,fields:{wu:'1000m',main:'400m Z2'},mapping:combinedMapping,recovery:[],validation:'rechecked'});
+  await tick();
+  assert.equal(combinedUse.disabled,false);
   altPreview.find(n=>n.textContent==='Check assigned laps').onclick();
   assert.equal(calls.at(-1).body.data.action,'check_alternative');
   const edits=JSON.parse(calls.at(-1).body.data.blocks);
