@@ -31,7 +31,10 @@ if (process.env.MILA_MOBILE_CHROME) {
     <dialog><table><tbody data-pace-rows></tbody></table><div data-pace-t-labels></div>
     <button data-pace-cancel></button><button data-pace-apply></button></dialog>
     <button type="button" data-standard-input>Standard input</button>${dialog}</div></form></div>`;
-  const html = `<!doctype html><meta charset="utf-8"><style>.table-responsive{overflow-x:auto}</style>
+  const html = `<!doctype html><meta charset="utf-8"><style>
+    .form-control { display:block; width:100%; box-sizing:border-box }
+    .table { width:100%; border-collapse:collapse }
+    </style>
     <div id="modal-container"></div>
     <script>${colors}\n${pace}
       document.querySelector('#modal-container').innerHTML = ${JSON.stringify(fragment).replaceAll('<', '\\u003c')};
@@ -43,8 +46,10 @@ if (process.env.MILA_MOBILE_CHROME) {
       const first = dialog.querySelector('tbody');
       const reps = first.querySelector('[data-reps]');
       const extra = first.querySelector('[data-standard-extra]');
-      const scroller = dialog.querySelector('.table-responsive');
-      const fits = dialog.getBoundingClientRect().right <= innerWidth && scroller.scrollWidth > scroller.clientWidth;
+      const body = dialog.querySelector('.standard-input-body');
+      const mobile = matchMedia('(max-width: 720px)').matches;
+      const fits = dialog.getBoundingClientRect().right <= innerWidth && body.scrollWidth <= body.clientWidth &&
+        getComputedStyle(first.rows[0]).display === (mobile ? 'grid' : 'table-row');
       const startsBlank = dialog.querySelectorAll('tbody').length === 1 &&
         [...first.querySelectorAll('input, textarea')].every(field => !field.value && !field.placeholder) && extra.hidden;
       reps.value = '1';
@@ -70,24 +75,25 @@ if (process.env.MILA_MOBILE_CHROME) {
       dialog.querySelector('[data-standard-apply]').click();
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && pink && blue &&
           form.elements.core_text.value === '2*400m z2 // 150m t8' && !dialog.open) {
-        document.body.dataset.mobilePassed = 'yes';
+        document.body.dataset.layoutPassed = mobile ? 'mobile' : 'desktop';
       }
     </script>`;
   const {pathToFileURL} = require('node:url');
   const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'mila-standard-input-'));
   const fixture = path.join(temp, 'planner.html');
-  let result;
   try {
     fs.writeFileSync(fixture, html);
-    result = spawnSync(process.env.MILA_MOBILE_CHROME, [
-      '--headless', '--disable-gpu', '--no-first-run', '--window-size=390,844', '--dump-dom',
-      pathToFileURL(fixture).href,
-    ], {encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore']});
+    for (const [width, layout] of [[390, 'mobile'], [1440, 'desktop']]) {
+      const result = spawnSync(process.env.MILA_MOBILE_CHROME, [
+        '--headless', '--disable-gpu', '--no-first-run', '--window-size=' + width + ',844', '--dump-dom',
+        pathToFileURL(fixture).href,
+      ], {encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore']});
+      assert.equal(result.status, 0, 'Headless Chrome must exit successfully');
+      assert.ok(result.stdout.includes('<body data-layout-passed="' + layout + '">'), 'The dialog must fit and apply the training on ' + layout);
+    }
   } finally {
     if (fs.existsSync(fixture)) fs.unlinkSync(fixture);
     fs.rmdirSync(temp);
   }
-  assert.equal(result.status, 0, 'Headless Chrome must exit successfully');
-  assert.ok(result.stdout.includes('<body data-mobile-passed="yes">'), 'The dialog must fit and apply the training at a narrow viewport');
-  console.log('Narrow viewport interaction passed');
+  console.log('Mobile and desktop layout interactions passed');
 }

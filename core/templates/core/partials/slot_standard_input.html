@@ -1,36 +1,117 @@
-<dialog data-standard-dialog class="border rounded p-3" style="width:min(54rem,95vw);max-height:90vh;overflow:auto" aria-labelledby="standard-input-title">
-  <h2 id="standard-input-title" class="h6">Standard input</h2>
-  <div class="table-responsive" tabindex="0" aria-label="Main segments">
-    <table class="table table-sm align-middle" style="min-width:42rem">
+<style>
+  .standard-input {
+    box-sizing: border-box;
+    width: min(52rem, calc(100vw - 1.5rem));
+    max-height: 88vh;
+    max-height: 88dvh;
+    overflow: auto;
+    padding: 0;
+    border: 1px solid #d5dce3;
+    border-radius: .65rem;
+    background: #fff;
+    color: #212529;
+    box-shadow: 0 .75rem 2rem #17263738;
+  }
+  .standard-input::backdrop { background: #16212b42; }
+  .standard-input :is(header, footer) {
+    padding: .8rem 1rem;
+    background: #f7f9fb;
+  }
+  .standard-input header { border-bottom: 1px solid #dce2e8; }
+  .standard-input h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .standard-input h2:focus { outline: none; }
+  .standard-input-body { padding: .85rem 1rem; }
+  .standard-input table { margin: 0; table-layout: fixed; }
+  .standard-input :is(th, td) { padding: .35rem .25rem; vertical-align: middle; }
+  .standard-input thead th { color: #475569; font-size: .76rem; font-weight: 600; }
+  .standard-input [data-standard-extra] td { background: #f7f9fb; }
+  .standard-input [data-standard-extra][hidden] { display: none; }
+  .standard-input [data-note] { min-height: 3.25rem; resize: vertical; }
+  .standard-input [data-standard-add] { margin-top: .75rem; }
+  .standard-input [data-standard-status] {
+    margin: .75rem 0 0;
+    padding: .5rem .65rem;
+    border-radius: .35rem;
+    background: #f0f4f8;
+  }
+  .standard-input [data-standard-status]:empty { display: none; }
+  .standard-input footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: .5rem;
+    border-top: 1px solid #dce2e8;
+  }
+  @media (max-width: 720px) {
+    .standard-input table, .standard-input tbody { display: block; }
+    .standard-input colgroup { display: none; }
+    .standard-input thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .standard-input tbody {
+      padding: .55rem;
+      border: 1px solid #dce2e8;
+      border-radius: .45rem;
+    }
+    .standard-input tbody + tbody { margin-top: .65rem; }
+    .standard-input tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .45rem .65rem;
+    }
+    .standard-input tbody :is(th, td) { padding: 0; border: 0; }
+    .standard-input tbody th, .standard-input .standard-input-text { grid-column: 1 / -1; }
+    .standard-input tbody th::before { content: "Segment "; }
+    .standard-input td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: .15rem;
+      color: #475569;
+      font-size: .75rem;
+    }
+    .standard-input [data-standard-extra] {
+      margin-top: .45rem;
+      padding: .45rem;
+      background: #f7f9fb;
+      border-radius: .3rem;
+    }
+    .standard-input [data-standard-extra] td:empty { display: none; }
+  }
+</style>
+<dialog data-standard-dialog class="standard-input" aria-labelledby="standard-input-title">
+  <header><h2 id="standard-input-title" tabindex="-1" autofocus>Standard input</h2></header>
+  <div class="standard-input-body">
+    <table class="table table-sm">
+      <colgroup>
+        <col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:16%">
+        <col style="width:10%"><col style="width:9%"><col style="width:11%"><col>
+      </colgroup>
       <thead>
         <tr><th>Segment</th><th>Sets</th><th>Reps</th><th>Distance / time</th><th>Z/T</th><th>Pause</th><th>Set pause</th><th>Text</th></tr>
       </thead>
         <tbody data-standard-segment>
           <tr>
             <th scope="row">1</th>
-            <td><input class="form-control form-control-sm" data-sets inputmode="numeric" aria-label="sets"></td>
-            <td><input class="form-control form-control-sm" data-reps inputmode="numeric" aria-label="reps"></td>
-            <td><input class="form-control form-control-sm" data-distance aria-label="distance or time"></td>
-            <td><input class="form-control form-control-sm" data-zone aria-label="zone or T-label"></td>
-            <td><input class="form-control form-control-sm" data-pause aria-label="pause"></td>
-            <td><input class="form-control form-control-sm" data-set-pause aria-label="set pause"></td>
-            <td style="width:30%;min-width:12rem"><textarea class="form-control form-control-sm" data-note rows="2" aria-label="text"></textarea></td>
+            <td data-label="Sets"><input class="form-control form-control-sm" data-sets inputmode="numeric" aria-label="sets"></td>
+            <td data-label="Reps"><input class="form-control form-control-sm" data-reps inputmode="numeric" aria-label="reps"></td>
+            <td data-label="Distance / time"><input class="form-control form-control-sm" data-distance aria-label="distance or time"></td>
+            <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="zone or T-label"></td>
+            <td data-label="Pause"><input class="form-control form-control-sm" data-pause aria-label="pause"></td>
+            <td data-label="Set pause"><input class="form-control form-control-sm" data-set-pause aria-label="set pause"></td>
+            <td data-label="Text" class="standard-input-text"><textarea class="form-control form-control-sm" data-note rows="2" aria-label="text"></textarea></td>
           </tr>
           {% for part in "234" %}
             <tr data-standard-extra class="table-light" hidden>
               <td colspan="3"></td>
-              <td><input class="form-control form-control-sm" data-distance aria-label="part {{ part }} distance or time"></td>
-              <td><input class="form-control form-control-sm" data-zone aria-label="part {{ part }} zone or T-label"></td>
+              <td data-label="Distance / time"><input class="form-control form-control-sm" data-distance aria-label="part {{ part }} distance or time"></td>
+              <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="part {{ part }} zone or T-label"></td>
               <td colspan="3"></td>
             </tr>
           {% endfor %}
         </tbody>
     </table>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-add>Add segment</button>
+    <p data-standard-status class="small text-break" role="status"></p>
   </div>
-  <button type="button" class="btn btn-sm btn-outline-secondary my-2" data-standard-add>Add segment</button>
-  <p data-standard-status class="small text-break" role="status"></p>
-  <div class="d-flex justify-content-end gap-2">
+  <footer>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-cancel>Cancel</button>
     <button type="button" class="btn btn-sm btn-primary" data-standard-apply disabled>Replace Main</button>
-  </div>
+  </footer>
 </dialog>
