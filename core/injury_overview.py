@@ -4,9 +4,12 @@ from core.models import TrainingPlan, TrainingSlot, AthleteBasePlanningSlot
 
 
 def training_for_evaluation(check):
+    return training_for_session(check.athlete, check.date, check.slot_index)
+
+
+def training_for_session(athlete, day, index, *, prefer_recorded=False):
     from core.views.calendar import _virtual_slot_from_base_training, _calendar_race_slots, _slot_has_race, _slot_is_visually_empty
     from core.views.slots import _base_planning_slot_for_slot_reset
-    athlete, day, index = check.athlete, check.date, check.slot_index
     slot = None
     fixed = blocked = False
     plans = TrainingPlan.objects.filter(owner=athlete.owner).exclude(name__startswith='Flex Planner').order_by('name')
@@ -49,7 +52,17 @@ def training_for_evaluation(check):
     labels = {'WU':'WU', 'MOB':'Mob / Tech', 'SPR':'Sprint Z6', 'CORE':'Main', 'CORE2':'Strength', 'ALT':'Alternative', 'CD':'CD'}
     output = []
     if slot:
-        for segment in slot.display_segments:
+        segments = slot.display_segments
+        snapshot = getattr(slot, "watch_training_snapshot", None)
+        if prefer_recorded and slot.source == "planned" and isinstance(snapshot, dict) and snapshot.get("segments"):
+            from types import SimpleNamespace
+            from core.views.calendar import _VirtualSlot
+
+            segments = _VirtualSlot(
+                [SimpleNamespace(**segment) for segment in snapshot["segments"]],
+                segment_order=snapshot.get("segment_order"),
+            ).display_segments
+        for segment in segments:
             text = segment.text or ''
             program = getattr(segment, 'standard_strength_program', None)
             if program:

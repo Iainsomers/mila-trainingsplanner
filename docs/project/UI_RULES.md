@@ -587,3 +587,4 @@ De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar oo
 - In de trainingsweergave worden duren boven 20 minuten bij Alternative en Strength afgerond op de dichtstbijzijnde hele minuut. De oorspronkelijke tekst en gemeten tijden blijven beschikbaar.
 - Coach Settings slaat wijzigingen aan vinkjes en keuzelijsten automatisch per veld op.
 - In Athlete Diary staat een kleine witte L op een blauwe achtergrond bij de sessiekop naast het klokje zodra het dagdeel een lactaatmeting bevat. De markering volgt de zichtbaarheid van de trainingsevaluatie en verandert direct na opslaan.
+- Lactate Profile kleurt meetrijen grijs onder 1, roze vanaf 1, rood vanaf 2, groen vanaf 4 en blauw vanaf 8 mmol/L. In de detailtabel staan meetwaarden rechts uitgelijnd, met eenheden onder de kolomnaam. Een klik op AM of PM opent de training met de Diary-zonekleuren. Waar beschikbaar krijgt de opgeslagen Watch-versie voorrang op Plan.

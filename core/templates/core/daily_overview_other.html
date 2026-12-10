@@ -131,6 +131,19 @@
   .quick-report-dialog { max-width: min(28rem, calc(100% - 2rem)); white-space: normal; }
   .quick-report-comment { overflow-wrap: anywhere; white-space: pre-wrap; }
   .quick-report-zone-pill { display: inline-block; max-width: 100%; padding: 1px 5px; border-radius: 6px; }
+  .lactate-detail-table { min-width: 52rem; }
+  .lactate-detail-table :is(th, td) { padding: .45rem .6rem; }
+  .lactate-detail-table th small { display: block; font-weight: normal; }
+  .lactate-detail-table :is(th, td):nth-child(n+3):nth-child(-n+9) {
+    text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .lactate-detail-table :is(th, td):last-child { width: 36%; min-width: 11rem; }
+  .lactate-detail-table tr[data-lactate-color="gray"] { --bs-table-bg: #e7e9ed; }
+  .lactate-detail-table tr[data-lactate-color="pink"] { --bs-table-bg: #f7c6d0; }
+  .lactate-detail-table tr[data-lactate-color="red"] { --bs-table-bg: #f7b2aa; }
+  .lactate-detail-table tr[data-lactate-color="green"] { --bs-table-bg: #bfe7bf; }
+  .lactate-detail-table tr[data-lactate-color="blue"] { --bs-table-bg: #b7d7ff; }
+  .lactate-session-dialog { width: min(32rem, calc(100% - 1.5rem)); max-height: 85dvh; }
   .staff-overview-tile-content { min-width: 0; }
   .staff-overview-tile-heading { display: flex; align-items: center; gap: .5rem; }
   .staff-overview-tile-icon {
@@ -289,7 +302,7 @@
       <h2 id="lactate-detail-heading" class="h5 mb-3 text-break">{{ lactate_athlete.name }}</h2>
       {% if lactate_measurements %}
       <div class="table-responsive" tabindex="0" role="region" aria-labelledby="lactate-detail-heading">
-        <table class="table table-sm align-middle mb-0" style="min-width:44rem">
+        <table class="table table-sm align-middle mb-0 lactate-detail-table">
           <thead><tr>
             <th scope="col">Date</th><th scope="col">Session</th><th scope="col">Rep</th>
             <th scope="col">Lactate <small>(mmol/L)</small></th><th scope="col">RPE</th>
@@ -299,8 +312,11 @@
           </tr></thead>
           <tbody>
             {% for day, slot, row in lactate_measurements %}
-            <tr>
-              <td class="text-nowrap">{{ day|date:"d-m-Y" }}</td><td>{% if slot == 1 %}AM{% else %}PM{% endif %}</td>
+            <tr data-lactate-color="{{ row.color }}">
+              <td class="text-nowrap">{{ day|date:"d-m-Y" }}</td>
+              <td><button type="button" class="btn btn-link btn-sm p-0 fw-semibold" aria-haspopup="dialog"
+                          data-lactate-session="?view=lactate_profile&amp;athlete={{ lactate_athlete.pk }}&amp;session={{ day|date:'Y-m-d' }}&amp;slot={{ slot }}"
+                          data-session-date="{{ day|date:'d-m-Y' }}">{% if slot == 1 %}AM{% else %}PM{% endif %}</button></td>
               <td>{{ row.rep|default:"—" }}</td><td>{{ row.lactate }}</td><td>{{ row.rpe|default:"—" }}</td>
               <td>{{ row.length|default:"—" }}</td><td class="text-nowrap">{{ row.speed|default:"—" }}</td>
               <td>{{ row.hr|default:"—" }}</td><td>{{ row.end_hr|default:"—" }}</td>
@@ -310,6 +326,56 @@
           </tbody>
         </table>
       </div>
+      <dialog class="lactate-session-dialog border rounded shadow p-3" id="lactate-session-dialog" aria-labelledby="lactate-session-title">
+        <h3 id="lactate-session-title" class="h6 mb-3"></h3>
+        <div class="d-grid gap-2 mb-3" data-lactate-session-content aria-live="polite"></div>
+        <form method="dialog" class="text-end"><button class="btn btn-sm btn-outline-secondary">Close</button></form>
+      </dialog>
+      <script>
+        {% include "core/partials/progressive_pill_colors.js.html" %}
+        (() => {
+          const dialog = document.getElementById("lactate-session-dialog");
+          const content = dialog.querySelector("[data-lactate-session-content]");
+          let opening = 0;
+          document.querySelectorAll("[data-lactate-session]").forEach(button => {
+            button.addEventListener("click", async () => {
+              const requestId = ++opening;
+              dialog.querySelector("h3").textContent = button.dataset.sessionDate + " · " + button.textContent.trim();
+              content.textContent = "Loading training…";
+              dialog.showModal();
+              try {
+                const response = await fetch(button.dataset.lactateSession);
+                if (!response.ok) throw new Error("Training request failed");
+                const {segments} = await response.json();
+                if (requestId !== opening || !dialog.open) return;
+                content.textContent = segments.length ? "" : "No training found for this session.";
+                for (const {label, text, zone} of segments) {
+                  const line = document.createElement("div");
+                  const heading = document.createElement("strong");
+                  heading.className = "d-block small";
+                  heading.textContent = label;
+                  const pill = document.createElement("span");
+                  pill.className = "quick-report-zone-pill text-break";
+                  pill.style.whiteSpace = "pre-line";
+                  pill.textContent = text;
+                  const color = label === "Strength" ? "#ddd" :
+                    flexTColor(flexTKey(text)) || flexZoneColor(zone || text.match(/\bz\s*([1-6])\b/i)?.[1]);
+                  if (color) pill.style.backgroundColor = color;
+                  if (label !== "Strength") {
+                    pill.dataset.flexSegment = "";
+                    pill.dataset.flexSourceText = text;
+                  }
+                  line.append(heading, pill);
+                  content.append(line);
+                }
+                applyFlexProgressivePillColors();
+              } catch {
+                if (requestId === opening && dialog.open) content.textContent = "Training could not be loaded.";
+              }
+            });
+          });
+        })();
+      </script>
       {% else %}
       <p class="text-muted mb-0">No lactate measurements recorded.</p>
       {% endif %}

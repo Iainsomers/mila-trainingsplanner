@@ -13877,6 +13877,16 @@ def _lactate_with_watch_fields(row, reps):
     return result
 
 
+def _lactate_color(value):
+    try:
+        amount = float(value.replace(",", "."))
+    except ValueError:
+        return ""
+    if math.isfinite(amount) and amount >= 0:
+        return ("gray", "pink", "red", "green", "blue")[sum(amount >= cut for cut in (1, 2, 4, 8))]
+    return ""
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def daily_overview_other_view(request):
@@ -13941,6 +13951,22 @@ def daily_overview_other_view(request):
             if selected is None or selected.pk not in counts:
                 return HttpResponse(status=404)
             logs = EvaluationLactateLog.objects.filter(athlete_id=selected.pk).order_by("-date", "-slot_index")
+            if "session" in request.GET:
+                try:
+                    session_day = date.fromisoformat(request.GET["session"])
+                except ValueError:
+                    return HttpResponseBadRequest("Invalid session date")
+                session_slot = _parse_int(request.GET.get("slot", ""))
+                if session_slot not in (1, 2):
+                    return HttpResponseBadRequest("Invalid session")
+                entries = logs.filter(date=session_day, slot_index=session_slot).values_list("rows", flat=True).first()
+                if not any(measurements(entries)):
+                    return HttpResponse(status=404)
+                from core.injury_overview import training_for_session
+
+                return JsonResponse({"segments": training_for_session(
+                    selected, session_day, session_slot, prefer_recorded=True,
+                )})
             rows = [
                 (day, slot, row)
                 for day, slot, entries in logs.values_list("date", "slot_index", "rows").iterator()
@@ -13952,7 +13978,8 @@ def daily_overview_other_view(request):
                 "overview_mode": "lactate_detail",
                 "lactate_athlete": selected,
                 "lactate_measurements": [
-                    (day, slot, _lactate_with_watch_fields(row, watch_reps.get((day, slot), [])))
+                    (day, slot, {**_lactate_with_watch_fields(row, watch_reps.get((day, slot), [])),
+                                 "color": _lactate_color(row["lactate"])})
                     for day, slot, row in rows
                 ],
             })

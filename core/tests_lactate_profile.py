@@ -91,6 +91,29 @@ class LactateProfileTests(TestCase):
         pm, unknown_rep, matched = [row for _, _, row in response.context["lactate_measurements"]]
         self.assertNotIn("end_hr", pm)
         self.assertNotIn("end_hr", unknown_rep)
-        self.assertEqual(matched, {**stored[0], "length": "2000", "speed": "3:29", "end_hr": "161"})
+        self.assertEqual(matched, {**stored[0], "length": "2000", "speed": "3:29", "end_hr": "161", "color": "red"})
         log.refresh_from_db()
         self.assertEqual(log.rows, stored)
+
+    def test_row_colors_and_session_popup_use_the_recorded_training(self):
+        day = timezone.localdate()
+        plan = TrainingPlan.objects.create(owner=self.coach, name=f"Flex Planner {self.coach.pk}")
+        slot = TrainingSlot.objects.create(
+            plan=plan, athlete=self.athlete, date=day, slot_index=2,
+            watch_training_snapshot={"segments": [{"type": "CORE", "text": "4*400m Z3", "zone": "3", "order": 0}]},
+        )
+        slot.segments.create(type="CORE", text="Planned session")
+        self.log(self.athlete, day, 2, [
+            {"rep": rep, "lactate": value}
+            for rep, value in enumerate(("0,9", "1", "2,0", "4", "8"), 1)
+        ])
+        params = {"view": "lactate_profile", "athlete": self.athlete.pk}
+        response = self.client.get(self.url, params)
+        self.assertEqual([row["color"] for _, _, row in response.context["lactate_measurements"]],
+                         ["blue", "green", "red", "pink", "gray"])
+        self.assertContains(response, "data-lactate-session=")
+        self.assertContains(response, "lactate-session-dialog")
+        params["session"] = day.isoformat()
+        self.assertEqual(self.client.get(self.url, {**params, "slot": 2}).json(),
+                         {"segments": [{"label": "Main", "text": "4*400m Z3", "zone": "3"}]})
+        self.assertEqual(self.client.get(self.url, {**params, "slot": 1}).status_code, 404)
