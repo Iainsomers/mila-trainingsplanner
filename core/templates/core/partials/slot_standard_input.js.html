@@ -53,6 +53,7 @@ window.milaInitStandardInput = function(form) {
   if (!dialog || !button || button.dataset.ready) return;
   button.dataset.ready = 'true';
   const status = dialog.querySelector('[data-standard-status]');
+  const titleInput = dialog.querySelector('[data-standard-title]');
   const apply = dialog.querySelector('[data-standard-apply]');
   const main = form.elements.core_text;
   const firstSegment = dialog.querySelector('[data-standard-segment]');
@@ -99,7 +100,9 @@ window.milaInitStandardInput = function(form) {
           colors = (flexProgressiveTKeys(label) || [flexNormalizeTKey(endpoints[0])]).map(flexTColor);
         }
         input.style.backgroundColor = colors[0] || '';
-        input.style.backgroundImage = colors.length > 1 ? 'linear-gradient(90deg, ' + colors.join(', ') + ')' : '';
+        const stops = colors.map((color, index) =>
+          color + ' ' + (index * 100 / colors.length) + '% ' + ((index + 1) * 100 / colors.length) + '%');
+        input.style.backgroundImage = colors.length > 1 ? 'linear-gradient(30deg, ' + stops.join(', ') + ')' : '';
         input.setAttribute('aria-invalid', String(invalid));
         input.nextElementSibling.hidden = !invalid;
         invalidNumber ||= invalid;
@@ -127,8 +130,13 @@ window.milaInitStandardInput = function(form) {
         });
         if (block) blocks.push(block);
       });
-      training = blocks.join(' // ');
-      status.textContent = training;
+      const title = titleInput.value.trim();
+      if (title && /\/\/|[+()]|\b(?:race|strength|z\s*[1-6]|t\s*\d+|tm|thm)\b|\d\s*(?:km|k|m|min|sec|s)\b|\d\s*['′"″]/i.test(title)) {
+        status.textContent = 'Use a plain training title. Put distances, times and zones in the segment fields.';
+      } else {
+        training = blocks.length ? (title ? title + ' - ' : '') + blocks.join(' // ') : '';
+        status.textContent = training;
+      }
     } catch (error) {
       status.textContent = 'Segment ' + activeSegment + ' — ' + error.message;
     }
@@ -136,6 +144,7 @@ window.milaInitStandardInput = function(form) {
   }
 
   button.addEventListener('click', () => {
+    titleInput.value = '';
     segments.splice(1).forEach(segment => segment.remove());
     for (const field of firstSegment.querySelectorAll('input, textarea')) {
       field.value = '';

@@ -98,7 +98,7 @@ class SegmentOrderTests(TestCase):
                          [(main.split(" // ")[0], 6, 400), (main.split(" // ")[1], 3, 1000)])
 
     def test_standard_main_progressions_save_as_entered(self):
-        main = "4*850m z3>z4 p5 // 8*200m t3>t15 p90"
+        main = "Hills - 4*850m z3>z4 p5 // 8*200m t3>t15 p90"
         self.assertEqual(self.client.post(self.url(), {"plan": self.plan.pk, "core_text": main}).status_code, 200)
         slot = TrainingSlot.objects.get(plan=self.plan, date=self.day, slot_index=1)
         segments = slot.segments.filter(type="CORE").order_by("order")

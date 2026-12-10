@@ -21,6 +21,7 @@
   .standard-input h2 { margin: 0; font-size: 1rem; font-weight: 600; }
   .standard-input h2:focus { outline: none; }
   .standard-input-body { padding: .85rem 1rem; }
+  .standard-input-title-field { display: block; max-width: 24rem; margin-bottom: .85rem; }
   .standard-input table { margin: 0; table-layout: fixed; }
   .standard-input :is(th, td) { padding: .35rem .25rem; vertical-align: middle; }
   .standard-input thead th { color: #475569; font-size: .76rem; font-weight: 600; }
@@ -81,6 +82,10 @@
 <dialog data-standard-dialog class="standard-input" aria-labelledby="standard-input-title">
   <header><h2 id="standard-input-title" tabindex="-1" autofocus>Standard input</h2></header>
   <div class="standard-input-body">
+    <label class="standard-input-title-field">
+      <span class="form-label small">Training title (optional)</span>
+      <input class="form-control form-control-sm" type="text" data-standard-title>
+    </label>
     <table class="table table-sm">
       <colgroup>
         <col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:16%">

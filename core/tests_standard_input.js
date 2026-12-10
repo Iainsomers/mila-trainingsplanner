@@ -47,6 +47,7 @@ if (process.env.MILA_MOBILE_CHROME) {
       window.milaInitMainPace(document.querySelector('#slotModal'));
       form.querySelector('[data-standard-input]').click();
       const dialog = form.querySelector('[data-standard-dialog]');
+      const title = dialog.querySelector('[data-standard-title]');
       const first = dialog.querySelector('tbody');
       const reps = first.querySelector('[data-reps]');
       const extra = first.querySelector('[data-standard-extra]');
@@ -55,7 +56,7 @@ if (process.env.MILA_MOBILE_CHROME) {
       const fits = dialog.getBoundingClientRect().right <= innerWidth && body.scrollWidth <= body.clientWidth &&
         getComputedStyle(first.rows[0]).display === (mobile ? 'grid' : 'table-row');
       const startsBlank = dialog.querySelectorAll('tbody').length === 1 &&
-        [...first.querySelectorAll('input, textarea')].every(field => !field.value && !field.placeholder) && extra.hidden;
+        !title.value && [...first.querySelectorAll('input, textarea')].every(field => !field.value && !field.placeholder) && extra.hidden;
       reps.value = '1';
       reps.dispatchEvent(new Event('input', {bubbles:true}));
       const showsExtra = !extra.hidden;
@@ -76,8 +77,10 @@ if (process.env.MILA_MOBILE_CHROME) {
       const pink = getComputedStyle(zone).backgroundColor === 'rgb(247, 198, 208)';
       const clearsError = error.hidden && !dialog.querySelector('[data-standard-apply]').disabled;
       enter(zone, 'z3>z4');
-      const zoneRange = getComputedStyle(zone).backgroundImage.includes('rgb(240, 111, 95)') &&
-        getComputedStyle(zone).backgroundImage.includes('rgb(191, 231, 191)');
+      const zoneBackground = getComputedStyle(zone).backgroundImage;
+      const zoneRange = zoneBackground.startsWith('linear-gradient(30deg,') &&
+        zoneBackground.includes('rgb(240, 111, 95) 0%, rgb(240, 111, 95) 50%') &&
+        zoneBackground.includes('rgb(191, 231, 191) 50%, rgb(191, 231, 191) 100%');
       dialog.querySelector('[data-standard-add]').click();
       const second = dialog.querySelectorAll('tbody')[1];
       enter(second.querySelector('[data-distance]'), '150');
@@ -87,9 +90,10 @@ if (process.env.MILA_MOBILE_CHROME) {
       enter(tempo, 't3>t15');
       const tempoRange = getComputedStyle(tempo).backgroundImage.includes('rgb(191, 231, 191)') &&
         getComputedStyle(tempo).backgroundImage.includes('rgb(183, 215, 255)');
+      enter(title, 'Hills');
       dialog.querySelector('[data-standard-apply]').click();
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && rejectsNumber && clearsError && pink && blue &&
-          zoneRange && tempoRange && form.elements.core_text.value === '2*400m z3>z4 // 150m t3>t15' && !dialog.open) {
+          zoneRange && tempoRange && form.elements.core_text.value === 'Hills - 2*400m z3>z4 // 150m t3>t15' && !dialog.open) {
         document.body.dataset.layoutPassed = mobile ? 'mobile' : 'desktop';
       }
     </script>`;
