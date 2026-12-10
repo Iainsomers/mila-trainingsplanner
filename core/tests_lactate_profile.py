@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Athlete, CoachAccess, CoachSettings, EvaluationLactateLog
+from core.models import Athlete, CoachAccess, CoachSettings, EvaluationLactateLog, TrainingPlan, TrainingSlot
 from core.views.coach import _add_months
 
 
@@ -74,3 +74,23 @@ class LactateProfileTests(TestCase):
         response = self.client.get(self.url, {"view": "lactate_profile"})
         self.assertEqual(response.context["lactate_rows"], [(self.athlete, None)])
         self.assertEqual(self.client.get(self.url, {"view": "lactate_profile", "athlete": self.athlete.pk}).status_code, 404)
+
+    def test_details_fill_missing_fields_from_same_daypart_and_rep(self):
+        day = timezone.localdate()
+        plan = TrainingPlan.objects.create(owner=self.coach, name=f"Flex Planner {self.coach.pk}")
+        TrainingSlot.objects.create(
+            plan=plan, athlete=self.athlete, date=day, slot_index=1, source="watch_f",
+            watch_main_reps=[{}, {}, {}, {
+                "distance_m": 2000, "pace_seconds_per_km": 209, "average_hr": 152, "hr_tail": 161,
+            }],
+        )
+        stored = [{"rep": 4, "lactate": "3.6", "hr": "153"}, {"rep": 5, "lactate": "2.5"}]
+        log = self.log(self.athlete, day, 1, stored)
+        self.log(self.athlete, day, 2, [{"rep": 4, "lactate": "4"}])
+        response = self.client.get(self.url, {"view": "lactate_profile", "athlete": self.athlete.pk})
+        pm, unknown_rep, matched = [row for _, _, row in response.context["lactate_measurements"]]
+        self.assertNotIn("end_hr", pm)
+        self.assertNotIn("end_hr", unknown_rep)
+        self.assertEqual(matched, {**stored[0], "length": "2000", "speed": "3:29", "end_hr": "161"})
+        log.refresh_from_db()
+        self.assertEqual(log.rows, stored)

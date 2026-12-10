@@ -13833,6 +13833,50 @@ def _clean_team_vital_metrics(values):
     return list(dict.fromkeys(key for key in values if key in TEAM_VITAL_METRICS))[:4]
 
 
+def _lactate_profile_watch_reps(athlete, measurements):
+    session_keys = {(day, index) for day, index, _ in measurements}
+    slots = TrainingSlot.objects.filter(
+        athlete=athlete, plan__owner=athlete.owner,
+        date__in={day for day, _ in session_keys}, slot_index__in=(1, 2),
+    ).select_related("plan")
+    candidates = {}
+    for slot in slots:
+        key = (slot.date, slot.slot_index)
+        if key in session_keys:
+            candidates.setdefault(key, []).append(slot)
+
+    reps = {}
+    for key, matching in candidates.items():
+        flex = [slot for slot in matching if _is_flex_planner_plan(slot.plan)]
+        eligible = flex or matching
+        if len(eligible) != 1:
+            continue
+        slot = eligible[0]
+        if slot.source == "planned" and isinstance(slot.watch_training_snapshot, dict):
+            slot = _clone_slot_for_display(slot)
+        if isinstance(slot.watch_main_reps, list):
+            reps[key] = slot.watch_main_reps
+    return reps
+
+
+def _lactate_with_watch_fields(row, reps):
+    number = row.get("rep")
+    if type(number) is not int or not 1 <= number <= len(reps) or not isinstance(reps[number - 1], dict):
+        return row
+    watch = reps[number - 1]
+    result = row.copy()
+    for field, key in (
+        ("length", "distance_m"), ("speed", "pace_seconds_per_km"), ("hr", "average_hr"), ("end_hr", "hr_tail"),
+    ):
+        value = watch.get(key)
+        if result.get(field) or type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            continue
+        rounded = math.floor(value + .5)
+        if rounded:
+            result[field] = f"{rounded // 60}:{rounded % 60:02d}" if field == "speed" else str(rounded)
+    return result
+
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def daily_overview_other_view(request):
@@ -13897,14 +13941,19 @@ def daily_overview_other_view(request):
             if selected is None or selected.pk not in counts:
                 return HttpResponse(status=404)
             logs = EvaluationLactateLog.objects.filter(athlete_id=selected.pk).order_by("-date", "-slot_index")
+            rows = [
+                (day, slot, row)
+                for day, slot, entries in logs.values_list("date", "slot_index", "rows").iterator()
+                for row in sorted(measurements(entries), key=lambda row: row["rep"] if type(row.get("rep")) is int else 0,
+                                  reverse=True)
+            ]
+            watch_reps = _lactate_profile_watch_reps(selected, rows)
             return render(request, "core/daily_overview_other.html", {
                 "overview_mode": "lactate_detail",
                 "lactate_athlete": selected,
                 "lactate_measurements": [
-                    (day, slot, row)
-                    for day, slot, rows in logs.values_list("date", "slot_index", "rows").iterator()
-                    for row in sorted(measurements(rows), key=lambda row: row["rep"] if type(row.get("rep")) is int else 0,
-                                      reverse=True)
+                    (day, slot, _lactate_with_watch_fields(row, watch_reps.get((day, slot), [])))
+                    for day, slot, row in rows
                 ],
             })
         logs = EvaluationLactateLog.objects.filter(athlete_id__in=counts, date__range=(since, today))
