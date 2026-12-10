@@ -160,7 +160,10 @@
         const zoneRange = (tRange || compoundParts.length > 1)
           ? null
           : (compoundZones.length > 1 ? compoundZones : flexProgressiveZones(text));
-        const colorParts = compoundParts.length > 1
+        const altParts = el.dataset?.altColorParts;
+        const colorParts = altParts
+          ? JSON.parse(altParts).map(([zone, weight]) => ({color: flexZoneColor(zone), weight}))
+          : compoundParts.length > 1
           ? compoundParts.map((part) => ({color: flexZoneColor(part.zone), weight: part.weight}))
           : (tRange || zoneRange || []).map((value) => ({
               color: tRange ? flexTColor(value) : flexZoneColor(value),

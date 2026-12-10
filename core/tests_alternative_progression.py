@@ -5,6 +5,27 @@ from core.stats import _alt_zone_durations
 
 
 class AlternativeProgressionTests(SimpleTestCase):
+    def test_calendar_colors_mixed_elliptical_and_xt_by_work_duration(self):
+        import json
+        from django.template.loader import render_to_string
+        from core.views.calendar import _annotate_slot_segment_display_times
+
+        for text in (
+            "Elliptical 10' z2 - 2' z1 - 10' z3 - 2' z1 - 10' z3 - 2' z1 - 10' z3",
+            "XT (10' z2-120s z1-10' z3-120s z1-10' z3-120s z1-10' z3)",
+            "Elliptical (10' z2-2' z1-10' z3-2' z1-10' z3-2' z1-10' z3)",
+        ):
+            with self.subTest(text=text):
+                segment = _virtual_segment_from_text("ALT", text)
+                slot = _VirtualSlot([segment])
+                _annotate_slot_segment_display_times(slot, None)
+                self.assertEqual(json.loads(segment.alt_display_color_parts), [["2", 600], ["3", 1800]])
+                self.assertIn("data-alt-color-parts=", render_to_string(
+                    "core/partials/segment_display.html", {"seg": segment},
+                ))
+                loads = _ayc_slot_loads_for_totals(slot)
+                self.assertEqual(sum(row["seconds"] for row in loads if row["zone"] == "1"), 360)
+
     def test_diary_colors_compact_alternative_by_work_zone(self):
         from django.template.loader import render_to_string
         from core.views.calendar import _annotate_slot_segment_display_times

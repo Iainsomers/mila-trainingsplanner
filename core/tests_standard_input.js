@@ -20,8 +20,10 @@ assert.equal(format({...block, reps: '1', parts: [
 assert.throws(() => format({...block, reps: '0'}), /positive whole number/);
 assert.throws(() => format({...block, parts: [{distance: '400', zone: ''}]}), /or T-label/);
 const alt = {activity: 'XT', sets: '2', reps: '2', parts: [{distance: '15', zone: 'z2'}], pause: '90', setPause: '3', note: 'Relax'};
-assert.equal(formatAlternative(alt), "XT (15' z2-90s z1-15' z2-180s z1-15' z2-90s z1-15' z2) ; Relax");
-assert.throws(() => formatAlternative({...alt, activity: ''}), /Cycling or XT/);
+assert.equal(formatAlternative(alt), "XT (15' z2-90s z1-15' z2-3' z1-15' z2-90s z1-15' z2) ; Relax");
+assert.equal(formatAlternative({...alt, activity: 'Elliptical', sets: '', pause: "2'"}),
+             "Elliptical (15' z2-2' z1-15' z2) ; Relax");
+assert.throws(() => formatAlternative({...alt, activity: ''}), /Select Cycling, XT or Elliptical/);
 console.log('Standard Main input checks passed');
 
 if (process.env.MILA_MOBILE_CHROME) {
@@ -50,9 +52,14 @@ if (process.env.MILA_MOBILE_CHROME) {
     .table { width:100%; border-collapse:collapse }
     </style>
     <div id="modal-container"></div>
+    <span data-flex-segment data-alt-color-parts='[["2",600],["3",1800]]'>Elliptical</span>
     <script>${colors}\n${pace}
       document.querySelector('#modal-container').innerHTML = ${JSON.stringify(fragment).replaceAll('<', '\\u003c')};
       const form = document.querySelector('form');
+      applyFlexProgressivePillColors();
+      const altColor = getComputedStyle(document.querySelector('[data-alt-color-parts]')).backgroundImage;
+      const pillColored = altColor.startsWith('linear-gradient(30deg,') &&
+        altColor.includes('rgb(247, 198, 208) 25%') && altColor.includes('rgb(240, 111, 95) 25%');
       const renderedFirst = form.querySelector('[data-standard-segment] th').textContent === '1';
       window.milaInitMainPace(document.querySelector('#slotModal'));
       form.querySelector('[data-standard-input]').click();
@@ -107,7 +114,7 @@ if (process.env.MILA_MOBILE_CHROME) {
       form.querySelector('[data-standard-input="alt_text"]').click();
       const alt = form.querySelector('[data-standard-dialog="alt_text"]');
       const altFirst = alt.querySelector('tbody');
-      enter(altFirst.querySelector('[data-activity]'), 'Cycling');
+      enter(altFirst.querySelector('[data-activity]'), 'Elliptical');
       enter(altFirst.querySelector('[data-distance]'), '15');
       enter(altFirst.querySelector('[data-zone]'), 'z2');
       alt.querySelector('[data-standard-add]').click();
@@ -117,8 +124,8 @@ if (process.env.MILA_MOBILE_CHROME) {
       enter(altSecond.querySelector('[data-zone]'), 'z3>z4');
       alt.querySelector('[data-standard-apply]').click();
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && rejectsNumber && clearsError && pink && blue &&
-          zoneRange && tempoRange && mainApplied && form.elements.core_text.value === main &&
-          form.elements.alt_text.value === "Cycling (15' z2) // XT (90s z3>z4)" && !alt.open) {
+          zoneRange && tempoRange && mainApplied && pillColored && form.elements.core_text.value === main &&
+          form.elements.alt_text.value === "Elliptical (15' z2) // XT (90s z3>z4)" && !alt.open) {
         document.body.dataset.layoutPassed = mobile ? 'mobile' : 'desktop';
       }
     </script>`;

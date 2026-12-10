@@ -50,7 +50,7 @@ window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause,
 window.milaFormatStandardAlternative = function({activity, sets, reps, parts, pause, setPause, note}) {
   const active = parts.filter(part => part.distance || part.zone);
   if (!active.length && !pause && !setPause && !note && !sets && !reps && !activity) return '';
-  if (!['Cycling', 'XT'].includes(activity)) throw new Error('Select Cycling or XT.');
+  if (!['Cycling', 'XT', 'Elliptical'].includes(activity)) throw new Error('Select Cycling, XT or Elliptical.');
   sets ||= '1';
   reps ||= '1';
   if (![sets, reps].every(value => /^[1-9]\d?$/.test(value) && Number(value) <= 60)) {
@@ -66,17 +66,17 @@ window.milaFormatStandardAlternative = function({activity, sets, reps, parts, pa
     if (result <= 0 || result > 86400) throw new Error('Enter a duration between 1 second and 24 hours.');
     return result;
   }
+  const durationText = duration => duration % 60 === 0 ? duration / 60 + "'" : duration + 's';
   let expandedWork = 0;
   const work = active.map(({distance, zone}) => {
     const label = normalizeStandardZone(zone);
     if (!/^z[1-6](?:>z[1-6])?$/.test(label)) throw new Error('Enter a zone such as Z2 or Z2>Z4.');
     expandedWork += Math.abs(Number(label.at(-1)) - Number(label[1])) + 1;
-    const duration = seconds(distance);
-    return (duration % 60 === 0 ? duration / 60 + "'" : duration + 's') + ' ' + label;
+    return durationText(seconds(distance)) + ' ' + label;
   });
   if (/\/\/|[+();]/.test(note)) throw new Error('Keep training notation out of Text.');
-  const rest = pause ? seconds(pause, true) + 's z1' : '';
-  const setRest = setPause ? seconds(setPause, true) + 's z1' : '';
+  const rest = pause ? durationText(seconds(pause, true)) + ' z1' : '';
+  const setRest = setPause ? durationText(seconds(setPause, true)) + ' z1' : '';
   const workCount = work.length * Number(reps);
   const count = Number(sets) * (expandedWork * Number(reps) + (rest ? workCount - 1 : 0)) +
     (setRest ? Number(sets) - 1 : 0);

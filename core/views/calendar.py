@@ -15,7 +15,7 @@ from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 
 from core.alternative import (compact_alternative_work_zone, display_measured_alternative,
-                              split_alternative_segments, watch_alternative_blocks)
+                              split_alternative_segments, watch_alternative_blocks, zone_durations)
 from core.access import evaluation_visibility_for_request
 
 from core.models import (
@@ -2691,6 +2691,19 @@ def _annotate_slot_segment_display_times(slot, athlete):
             parts = split_alternative_segments(text)
             seg.pilates_strength = bool(parts) and all(is_pilates(part) for part in parts)
             seg.alt_display_zone = compact_alternative_work_zone(text) if len(parts) == 1 else ""
+            seg.alt_display_color_parts = ""
+            if not seg.pilates_strength and not seg.alt_display_zone:
+                weights = {}
+                for zone, seconds in zone_durations(
+                    text, getattr(seg, "zone", ""), getattr(seg, "duration_s", None) or 0, _ayc_text_duration_s,
+                ):
+                    if zone in "123456" and seconds > 0:
+                        weights[zone] = weights.get(zone, 0) + seconds
+                work = {zone: seconds for zone, seconds in weights.items() if zone != "1"}
+                colors = work or weights
+                seg.alt_display_zone = next(iter(colors), "")
+                if colors:
+                    seg.alt_display_color_parts = json.dumps(list(colors.items()), separators=(",", ":"))
             text = display_measured_alternative(text, getattr(seg, "watch_alternative_data", None) or {})
         if seg.type in {"ALT", "CORE2"}:
             text = display_long_durations(text)

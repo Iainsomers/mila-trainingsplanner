@@ -146,7 +146,7 @@ def compact_alternative_work_zone(text):
 
 def _expand_standard_alternative(text):
     work = text.split(" ; ", 1)[0].strip()
-    match = re.fullmatch(r"(?:Cycling|XT)\s+\((.+)\)", work, re.I)
+    match = re.fullmatch(r"(?:Cycling|XT|Elliptical)\s+\((.+)\)", work, re.I)
     if not match:
         return None
     totals = {}

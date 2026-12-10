@@ -8,7 +8,7 @@
 
 - Binnen een samengestelde afstandsreeks geven zowel `+` als `-` de scheiding tussen onderdelen aan. Diary, Individual Plans en Stats vermenigvuldigen iedere deelafstand met het aantal buitenste herhalingen en rekenen de afstand toe aan de zone van dat onderdeel. Een ontbrekend sluithaakje aan het einde van een verder herkenbare reeks wordt ook geaccepteerd voor de berekening en de zonekleuren.
 - Standard input scheidt ingevulde Main-segmenten met ` // `. Lege Sets en Reps tellen als één. Z/T vereist een label zoals `Z2` of `T1`. Een los getal geeft een rode melding onder het veld en blokkeert Replace Main. Bij expliciete Reps = 1 kunnen maximaal vier verschillende afstanden of tijden met eigen Z/T in één set. Bij hogere Reps herhaalt het segment alleen de eerste regel. Pauzes krijgen de bestaande `p`- en `sp`-notatie.
-- Alternative Standard input verwerkt Cycling en XT per segment als tijd. Een werkduur zonder eenheid staat voor minuten. Tussenpauzes en setpauzes worden als Z1-tijd uitgeschreven, en zoneprogressies verdelen de werkduur gelijk over de doorlopen zones. Een eventuele titel of opmerking na ` ; ` telt niet als duur.
+- Alternative Standard input verwerkt Cycling, XT en Elliptical per segment als tijd. Een werkduur zonder eenheid staat voor minuten. Tussenpauzes en setpauzes worden als Z1-tijd uitgeschreven. Hele minuten blijven als `2'` in de tekst staan. Zoneprogressies verdelen de werkduur gelijk over de doorlopen zones. Een eventuele titel of opmerking na ` ; ` telt niet als duur.
 
 - Pilates telt als Strength (Z7), ook waar het eerder als Alternative met Z1 is opgeslagen. Garmin E zet een als Pilates herkende opname bij Strength. Bij oudere Alternative-rondes gebruikt het overzicht de gemeten duur wanneer die beschikbaar is.
 
