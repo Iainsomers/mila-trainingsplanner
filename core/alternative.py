@@ -146,13 +146,23 @@ def compact_alternative_work_zone(text):
 
 def _expand_standard_alternative(text):
     work = text.split(" ; ", 1)[0].strip()
-    match = re.fullmatch(r"(?:Cycling|XT|Elliptical)\s+\((.+)\)", work, re.I)
+    match = re.fullmatch(
+        r"(?:Cycling|XT|Elliptical)\s+\((.+)\)(?:\s+sp\s*(\d+)(['s])?)?", work, re.I,
+    )
     if not match:
         return None
+    loads = expand_time_notation(match[1], allow_progression=True) or _compact_pause_loads(match[1])
+    if not loads:
+        return None
     totals = {}
-    for zone, seconds in expand_time_notation(match[1], allow_progression=True) or []:
+    for zone, seconds in loads:
         totals[zone] = totals.get(zone, 0) + seconds
-    return list(totals.items()) or None
+    if match[2]:
+        value = int(match[2])
+        pause_seconds = value * 60 if match[3] == "'" or (not match[3] and value <= 10) else value
+        if 0 < pause_seconds <= 86400:
+            totals["1"] = totals.get("1", 0) + pause_seconds
+    return list(totals.items())
 
 
 def parse_alternative_text(text):

@@ -75,11 +75,15 @@ window.milaFormatStandardAlternative = function({activity, sets, reps, parts, pa
     return durationText(seconds(distance)) + ' ' + label;
   });
   if (/\/\/|[+();]/.test(note)) throw new Error('Keep training notation out of Text.');
-  const rest = pause ? durationText(seconds(pause, true)) + ' z1' : '';
-  const setRest = setPause ? durationText(seconds(setPause, true)) + ' z1' : '';
+  const pauseSeconds = pause ? seconds(pause, true) : 0;
+  const setPauseSeconds = setPause ? seconds(setPause, true) : 0;
+  const rest = pauseSeconds ? durationText(pauseSeconds) + ' z1' : '';
+  const setRest = setPauseSeconds ? durationText(setPauseSeconds) + ' z1' : '';
+  const pauseLabel = duration => duration % 60 === 0 && duration <= 600
+    ? String(duration / 60) : durationText(duration);
   const workCount = work.length * Number(reps);
   const count = Number(sets) * (expandedWork * Number(reps) + (rest ? workCount - 1 : 0)) +
-    (setRest ? Number(sets) - 1 : 0);
+    (setRest ? Math.max(1, Number(sets) - 1) : 0);
   if (count > 200) throw new Error('Use at most 200 work and recovery parts per segment.');
   const repeat = (count, expression, recovery) => {
     if (count === 1) return expression;
@@ -87,8 +91,11 @@ window.milaFormatStandardAlternative = function({activity, sets, reps, parts, pa
     const following = recovery + '-' + expression;
     return expression + '-' + (count === 2 ? following : (count - 1) + '*(' + following + ')');
   };
-  const series = repeat(Number(reps), work.join(rest ? '-' + rest + '-' : '-'), rest);
-  return activity + ' (' + repeat(Number(sets), series, setRest) + ')' + (note ? ' ; ' + note : '');
+  const series = sets === '1' && work.length === 1 && Number(reps) > 1
+    ? reps + '*' + work[0] + (rest ? ' p' + pauseLabel(pauseSeconds) : '')
+    : repeat(Number(reps), work.join(rest ? '-' + rest + '-' : '-'), rest);
+  const finalSetPause = sets === '1' && setRest ? ' sp' + pauseLabel(setPauseSeconds) : '';
+  return activity + ' (' + repeat(Number(sets), series, setRest) + ')' + finalSetPause + (note ? ' ; ' + note : '');
 };
 
 window.milaInitStandardInput = function(form, button) {

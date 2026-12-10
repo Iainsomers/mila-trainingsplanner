@@ -5,6 +5,18 @@ from core.stats import _alt_zone_durations
 
 
 class AlternativeProgressionTests(SimpleTestCase):
+    def test_standard_alternative_compact_and_trailing_set_pauses(self):
+        from core.alternative import parse_alternative_text
+
+        for text, expected in (
+            ("Elliptical (15' z2) sp2", [("2", 900), ("1", 120)]),
+            ("Elliptical (3*10' z3 p2)", [("3", 1800), ("1", 240)]),
+        ):
+            with self.subTest(text=text):
+                parsed = parse_alternative_text(text)
+                self.assertEqual(parsed.duration_s, sum(seconds for _, seconds in expected))
+                self.assertEqual(_alt_zone_durations(_virtual_segment_from_text("ALT", text)), expected)
+
     def test_calendar_colors_mixed_elliptical_and_xt_by_work_duration(self):
         import json
         from django.template.loader import render_to_string

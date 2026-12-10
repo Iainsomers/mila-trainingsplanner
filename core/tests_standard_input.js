@@ -22,7 +22,11 @@ assert.throws(() => format({...block, parts: [{distance: '400', zone: ''}]}), /o
 const alt = {activity: 'XT', sets: '2', reps: '2', parts: [{distance: '15', zone: 'z2'}], pause: '90', setPause: '3', note: 'Relax'};
 assert.equal(formatAlternative(alt), "XT (15' z2-90s z1-15' z2-3' z1-15' z2-90s z1-15' z2) ; Relax");
 assert.equal(formatAlternative({...alt, activity: 'Elliptical', sets: '', pause: "2'"}),
-             "Elliptical (15' z2-2' z1-15' z2) ; Relax");
+             "Elliptical (2*15' z2 p2) sp3 ; Relax");
+assert.equal(formatAlternative({...alt, activity: 'Elliptical', sets: '', reps: '', pause: '', setPause: "2'", note: ''}),
+             "Elliptical (15' z2) sp2");
+assert.equal(formatAlternative({...alt, activity: 'Elliptical', sets: '', reps: '3', parts: [{distance: "10'", zone: 'z3'}],
+  pause: "2'", setPause: '', note: ''}), "Elliptical (3*10' z3 p2)");
 assert.throws(() => formatAlternative({...alt, activity: ''}), /Select Cycling, XT or Elliptical/);
 console.log('Standard Main input checks passed');
 
@@ -117,15 +121,18 @@ if (process.env.MILA_MOBILE_CHROME) {
       enter(altFirst.querySelector('[data-activity]'), 'Elliptical');
       enter(altFirst.querySelector('[data-distance]'), '15');
       enter(altFirst.querySelector('[data-zone]'), 'z2');
+      enter(altFirst.querySelector('[data-set-pause]'), "2'");
       alt.querySelector('[data-standard-add]').click();
       const altSecond = alt.querySelectorAll('tbody')[1];
       enter(altSecond.querySelector('[data-activity]'), 'XT');
       enter(altSecond.querySelector('[data-distance]'), '90s');
       enter(altSecond.querySelector('[data-zone]'), 'z3>z4');
+      enter(altSecond.querySelector('[data-reps]'), '3');
+      enter(altSecond.querySelector('[data-pause]'), "2'");
       alt.querySelector('[data-standard-apply]').click();
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && rejectsNumber && clearsError && pink && blue &&
           zoneRange && tempoRange && mainApplied && pillColored && form.elements.core_text.value === main &&
-          form.elements.alt_text.value === "Elliptical (15' z2) // XT (90s z3>z4)" && !alt.open) {
+          form.elements.alt_text.value === "Elliptical (15' z2) sp2 // XT (3*90s z3>z4 p2)" && !alt.open) {
         document.body.dataset.layoutPassed = mobile ? 'mobile' : 'desktop';
       }
     </script>`;
