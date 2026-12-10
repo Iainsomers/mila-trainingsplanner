@@ -3,7 +3,9 @@ window.milaInitMainPace = function(modal) {
   const form = modal?.querySelector('form');
   const button = form?.querySelector('[data-adjust-main-pace]');
   if (!button || button.dataset.ready) return;
-  window.milaInitStandardInput(form);
+  for (const standardButton of form.querySelectorAll('[data-standard-input]')) {
+    window.milaInitStandardInput(form, standardButton);
+  }
   button.dataset.ready = 'true';
   const dialog = button.closest('.compact-field').querySelector('dialog');
   const rows = dialog.querySelector('[data-pace-rows]');

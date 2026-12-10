@@ -22,7 +22,7 @@ def display_measured_alternative(text, measured):
     return f"{match[1]} {whole_alternative_minutes(seconds)}' {match[3]}"
 
 
-def expand_time_notation(text):
+def expand_time_notation(text, *, allow_progression=False):
     """Bounded Alternative time/zone grammar, including repeated mixed sets."""
     value = str(text or "").strip()
     start = re.search(r"\d|\(",value)
@@ -72,7 +72,14 @@ def expand_time_notation(text):
             if not zone or not 0<duration<=86400:
                 raise ValueError
             position += zone.end()
-            result = [(zone[1],duration)]
+            first = int(zone[1])
+            progression = re.match(r"\s*>\s*Z([1-6])\b", value[position:], re.I) if allow_progression else None
+            last = int(progression[1]) if progression else first
+            if progression:
+                position += progression.end()
+            step = 1 if first <= last else -1
+            zones = range(first, last + step, step)
+            result = [(str(label), duration / len(zones)) for label in zones]
         if len(result)>200:
             raise ValueError
         return result
@@ -137,10 +144,21 @@ def compact_alternative_work_zone(text):
     return work[0][0] if len(work) == 1 else ""
 
 
+def _expand_standard_alternative(text):
+    work = text.split(" ; ", 1)[0].strip()
+    match = re.fullmatch(r"(?:Cycling|XT)\s+\((.+)\)", work, re.I)
+    if not match:
+        return None
+    totals = {}
+    for zone, seconds in expand_time_notation(match[1], allow_progression=True) or []:
+        totals[zone] = totals.get(zone, 0) + seconds
+    return list(totals.items()) or None
+
+
 def parse_alternative_text(text):
     from core.parser import ParseResult, parse_segment_text
     zoned_text = text if re.search(r"\bz\s*[1-6]\b", text, re.I) else f"{text} Z1"
-    expanded = expand_time_notation(zoned_text) or _compact_pause_loads(zoned_text)
+    expanded = _expand_standard_alternative(zoned_text) or expand_time_notation(zoned_text) or _compact_pause_loads(zoned_text)
     if expanded:
         zones = {zone for zone,_ in expanded}
         return ParseResult(ok=True,duration_s=round(sum(seconds for _,seconds in expanded)),
@@ -234,10 +252,9 @@ def zone_durations(text, fallback_zone, stored_seconds, duration_for_text):
             else:
                 output.extend(zone_durations(part, fallback_zone, 0, duration_for_text))
         return output
-    expanded = expand_time_notation(text)
-    if expanded:
+    if expand_time_notation(text) and not any(_expand_standard_alternative(part) for part in parts):
         output = []
-        for part in split_alternative_segments(text):
+        for part in parts:
             grouped = []
             for zone,seconds in expand_time_notation(part) or []:
                 if grouped and grouped[-1][0]==zone:
@@ -246,9 +263,11 @@ def zone_durations(text, fallback_zone, stored_seconds, duration_for_text):
                     grouped.append((zone,seconds))
             output.extend(grouped)
         return output
-    parts = split_alternative_segments(text)
     output = []
     for part in parts or ['']:
+        if standard := _expand_standard_alternative(part):
+            output.extend(standard)
+            continue
         if compact := _compact_pause_loads(part):
             output.extend(compact)
             continue

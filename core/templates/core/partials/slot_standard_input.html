@@ -1,4 +1,4 @@
-<style>
+{% if not alternative_input %}<style>
   .standard-input {
     box-sizing: border-box;
     width: min(52rem, calc(100vw - 1.5rem));
@@ -78,40 +78,48 @@
     }
     .standard-input [data-standard-extra] td:empty { display: none; }
   }
-</style>
-<dialog data-standard-dialog class="standard-input" aria-labelledby="standard-input-title">
-  <header><h2 id="standard-input-title" tabindex="-1" autofocus>Standard input</h2></header>
+</style>{% endif %}
+<dialog data-standard-dialog="{% if alternative_input %}alt_text{% else %}core_text{% endif %}" class="standard-input" aria-labelledby="standard-input-title{% if alternative_input %}-alt{% endif %}">
+  <header><h2 id="standard-input-title{% if alternative_input %}-alt{% endif %}" tabindex="-1" autofocus>Standard input{% if alternative_input %} · Alternative{% endif %}</h2></header>
   <div class="standard-input-body">
     <label class="standard-input-title-field">
       <span class="form-label small">Training title (optional)</span>
       <input class="form-control form-control-sm" type="text" data-standard-title>
     </label>
     <table class="table table-sm">
-      <colgroup>
+      {% if alternative_input %}<colgroup>
+        <col style="width:8%"><col style="width:13%"><col style="width:7%"><col style="width:7%">
+        <col style="width:11%"><col style="width:9%"><col style="width:8%"><col style="width:10%"><col>
+      </colgroup>{% else %}<colgroup>
         <col style="width:9%"><col style="width:8%"><col style="width:8%"><col style="width:16%">
         <col style="width:10%"><col style="width:9%"><col style="width:11%"><col>
-      </colgroup>
+      </colgroup>{% endif %}
       <thead>
-        <tr><th>Segment</th><th>Sets</th><th>Reps</th><th>Distance / time</th><th>Z/T</th><th>Pause</th><th>Set pause</th><th>Text</th></tr>
+        <tr><th>Segment</th>{% if alternative_input %}<th>Activity</th>{% endif %}<th>Sets</th><th>Reps</th><th>{% if alternative_input %}Duration{% else %}Distance / time{% endif %}</th><th>{% if alternative_input %}Zone{% else %}Z/T{% endif %}</th><th>Pause</th><th>Set pause</th><th>Text</th></tr>
       </thead>
         <tbody data-standard-segment>
           <tr>
             <th scope="row">1</th>
+            {% if alternative_input %}
+              <td data-label="Activity"><select class="form-select form-select-sm" data-activity aria-label="activity">
+                <option value="">Select</option><option value="Cycling">Cycling</option><option value="XT">XT</option>
+              </select></td>
+            {% endif %}
             <td data-label="Sets"><input class="form-control form-control-sm" data-sets inputmode="numeric" aria-label="sets"></td>
             <td data-label="Reps"><input class="form-control form-control-sm" data-reps inputmode="numeric" aria-label="reps"></td>
-            <td data-label="Distance / time"><input class="form-control form-control-sm" data-distance aria-label="distance or time"></td>
-            <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="zone or T-label">
-              <span data-zone-error role="status" hidden>Use Z2 or T1.</span></td>
+            <td data-label="{% if alternative_input %}Duration{% else %}Distance / time{% endif %}"><input class="form-control form-control-sm" data-distance aria-label="{% if alternative_input %}duration{% else %}distance or time{% endif %}"></td>
+            <td data-label="{% if alternative_input %}Zone{% else %}Z/T{% endif %}"><input class="form-control form-control-sm" data-zone aria-label="{% if alternative_input %}zone{% else %}zone or T-label{% endif %}">
+              <span data-zone-error role="status" hidden>{% if alternative_input %}Use Z2.{% else %}Use Z2 or T1.{% endif %}</span></td>
             <td data-label="Pause"><input class="form-control form-control-sm" data-pause aria-label="pause"></td>
             <td data-label="Set pause"><input class="form-control form-control-sm" data-set-pause aria-label="set pause"></td>
             <td data-label="Text" class="standard-input-text"><textarea class="form-control form-control-sm" data-note rows="2" aria-label="text"></textarea></td>
           </tr>
           {% for part in "234" %}
             <tr data-standard-extra class="table-light" hidden>
-              <td colspan="3"></td>
-              <td data-label="Distance / time"><input class="form-control form-control-sm" data-distance aria-label="part {{ part }} distance or time"></td>
-              <td data-label="Z/T"><input class="form-control form-control-sm" data-zone aria-label="part {{ part }} zone or T-label">
-                <span data-zone-error role="status" hidden>Use Z2 or T1.</span></td>
+              <td colspan="{% if alternative_input %}4{% else %}3{% endif %}"></td>
+              <td data-label="{% if alternative_input %}Duration{% else %}Distance / time{% endif %}"><input class="form-control form-control-sm" data-distance aria-label="part {{ part }} duration"></td>
+              <td data-label="{% if alternative_input %}Zone{% else %}Z/T{% endif %}"><input class="form-control form-control-sm" data-zone aria-label="part {{ part }} zone">
+                <span data-zone-error role="status" hidden>{% if alternative_input %}Use Z2.{% else %}Use Z2 or T1.{% endif %}</span></td>
               <td colspan="3"></td>
             </tr>
           {% endfor %}
@@ -122,6 +130,6 @@
   </div>
   <footer>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-cancel>Cancel</button>
-    <button type="button" class="btn btn-sm btn-primary" data-standard-apply disabled>Replace Main</button>
+    <button type="button" class="btn btn-sm btn-primary" data-standard-apply disabled>Replace {% if alternative_input %}Alternative{% else %}Main{% endif %}</button>
   </footer>
 </dialog>

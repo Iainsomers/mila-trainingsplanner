@@ -3,6 +3,7 @@
 - General Plans en Individual Plans tonen pijltjes en een sleepgreep om trainingssegmenten te verplaatsen. De Diary toont de opgeslagen volgorde zonder deze bediening.
 - Standard input toont boven segment 1 een optioneel Training title-veld. Replace Main zet een ingevulde titel vóór het eerste segment met ` - ` ertussen. Progressieve Z/T-velden gebruiken scherp gescheiden schuine kleurvlakken zoals de Diary.
 - Standard input verschijnt voor trainers naast Adjust speed in General Plans en Individual Plans. Het dialoog opent met één leeg segment en heeft Add segment, een tekstpreview en Replace Main. De Z/T-velden krijgen de plannerkleuren. Extra regels verschijnen bij expliciete Reps = 1. Op smalle schermen worden segmenten blokken met twee kolommen, labels boven de invoervelden en Text over de volle breedte. De gewone Save-knop slaat de training op.
+- Alternative heeft in dezelfde planners een eigen Standard input. Elk segment heeft een Activity-keuze (Cycling of XT) en gebruikt duur en Z-zones. Replace Alternative vult het Alternative-veld.
 
 - Stats → Vitals heeft een 1-/3-daagse schakelaar en gekleurde selectievakjes voor de vier reeksen. De browser onthoudt beide voorkeuren per account.
 - Op individuele Stats-pagina’s kunnen coaches via de grote atletennaam wisselen. Het menu opent met de ingebouwde browserbediening. De gekozen Workload- of Vitals-periode blijft behouden. In Vitals toont het menu alleen toegankelijke atleten met Daily vitals ingeschakeld.

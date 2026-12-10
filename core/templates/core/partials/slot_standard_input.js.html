@@ -47,15 +47,60 @@ window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause,
   return work + formatPause(setPause, 'sp') + (note ? ' ' + note : '');
 };
 
-window.milaInitStandardInput = function(form) {
-  const dialog = form.querySelector('[data-standard-dialog]');
-  const button = form.querySelector('[data-standard-input]');
-  if (!dialog || !button || button.dataset.ready) return;
+window.milaFormatStandardAlternative = function({activity, sets, reps, parts, pause, setPause, note}) {
+  const active = parts.filter(part => part.distance || part.zone);
+  if (!active.length && !pause && !setPause && !note && !sets && !reps && !activity) return '';
+  if (!['Cycling', 'XT'].includes(activity)) throw new Error('Select Cycling or XT.');
+  sets ||= '1';
+  reps ||= '1';
+  if (![sets, reps].every(value => /^[1-9]\d?$/.test(value) && Number(value) <= 60)) {
+    throw new Error('Enter 1 to 60 sets or reps.');
+  }
+  if (!parts[0].distance) throw new Error('Enter the first duration.');
+  function seconds(value, isPause = false) {
+    const match = /^(\d+(?:[.,]\d+)?)\s*(min|'|′|sec|s|"|″)?$/i.exec(value);
+    if (!match) throw new Error('Enter a duration such as 15 min or 90s.');
+    const amount = Number(match[1].replace(',', '.'));
+    const unit = (match[2] || (isPause && amount > 10 ? 's' : 'min')).toLowerCase();
+    const result = Math.round(amount * (/^(min|'|′)$/.test(unit) ? 60 : 1));
+    if (result <= 0 || result > 86400) throw new Error('Enter a duration between 1 second and 24 hours.');
+    return result;
+  }
+  let expandedWork = 0;
+  const work = active.map(({distance, zone}) => {
+    const label = normalizeStandardZone(zone);
+    if (!/^z[1-6](?:>z[1-6])?$/.test(label)) throw new Error('Enter a zone such as Z2 or Z2>Z4.');
+    expandedWork += Math.abs(Number(label.at(-1)) - Number(label[1])) + 1;
+    const duration = seconds(distance);
+    return (duration % 60 === 0 ? duration / 60 + "'" : duration + 's') + ' ' + label;
+  });
+  if (/\/\/|[+();]/.test(note)) throw new Error('Keep training notation out of Text.');
+  const rest = pause ? seconds(pause, true) + 's z1' : '';
+  const setRest = setPause ? seconds(setPause, true) + 's z1' : '';
+  const workCount = work.length * Number(reps);
+  const count = Number(sets) * (expandedWork * Number(reps) + (rest ? workCount - 1 : 0)) +
+    (setRest ? Number(sets) - 1 : 0);
+  if (count > 200) throw new Error('Use at most 200 work and recovery parts per segment.');
+  const repeat = (count, expression, recovery) => {
+    if (count === 1) return expression;
+    if (!recovery) return count + '*(' + expression + ')';
+    const following = recovery + '-' + expression;
+    return expression + '-' + (count === 2 ? following : (count - 1) + '*(' + following + ')');
+  };
+  const series = repeat(Number(reps), work.join(rest ? '-' + rest + '-' : '-'), rest);
+  return activity + ' (' + repeat(Number(sets), series, setRest) + ')' + (note ? ' ; ' + note : '');
+};
+
+window.milaInitStandardInput = function(form, button) {
+  const field = button.dataset.standardInput;
+  const dialog = form.querySelector('[data-standard-dialog="' + field + '"]');
+  if (!dialog || button.dataset.ready) return;
+  const alternative = field === 'alt_text';
   button.dataset.ready = 'true';
   const status = dialog.querySelector('[data-standard-status]');
   const titleInput = dialog.querySelector('[data-standard-title]');
   const apply = dialog.querySelector('[data-standard-apply]');
-  const main = form.elements.core_text;
+  const target = form.elements[field];
   const firstSegment = dialog.querySelector('[data-standard-segment]');
   const blankSegment = firstSegment.cloneNode(true);
   const segments = [firstSegment];
@@ -68,7 +113,7 @@ window.milaInitStandardInput = function(form) {
     }
     segment.querySelectorAll('[data-zone]').forEach((input, index) => {
       const error = input.nextElementSibling;
-      error.id = 'standard-zone-error-' + number + '-' + index;
+      error.id = 'standard-zone-error-' + field + '-' + number + '-' + index;
       input.setAttribute('aria-describedby', error.id);
     });
   }
@@ -92,11 +137,11 @@ window.milaInitStandardInput = function(form) {
       for (const input of segment.querySelectorAll('[data-zone]')) {
         const label = normalizeStandardZone(input.value);
         const endpoints = standardZoneEndpoints(label);
-        const invalid = !input.closest('tr').hidden && /^\d+$/.test(label);
+        const invalid = !input.closest('tr').hidden && (/^\d+$/.test(label) || (alternative && label.startsWith('t')));
         let colors = [];
         if (endpoints.length && label.startsWith('z')) {
           colors = (flexProgressiveZones(label) || [label[1]]).map(flexZoneColor);
-        } else if (endpoints.length) {
+        } else if (endpoints.length && !alternative) {
           colors = (flexProgressiveTKeys(label) || [flexNormalizeTKey(endpoints[0])]).map(flexTColor);
         }
         input.style.backgroundColor = colors[0] || '';
@@ -124,7 +169,9 @@ window.milaInitStandardInput = function(form) {
           distance: row.querySelector('[data-distance]').value.trim(),
           zone: row.querySelector('[data-zone]').value.trim(),
         }));
-        const block = window.milaFormatStandardSegment({
+        const format = alternative ? window.milaFormatStandardAlternative : window.milaFormatStandardSegment;
+        const block = format({
+          activity: segment.querySelector('[data-activity]')?.value,
           sets: read('sets'), reps, parts, pause: read('pause'), setPause: read('set-pause'),
           note: read('note').replace(/\s+/g, ' '),
         });
@@ -134,7 +181,8 @@ window.milaInitStandardInput = function(form) {
       if (title && /\/\/|[+()]|\b(?:race|strength|z\s*[1-6]|t\s*\d+|tm|thm)\b|\d\s*(?:km|k|m|min|sec|s)\b|\d\s*['′"″]/i.test(title)) {
         status.textContent = 'Use a plain training title. Put distances, times and zones in the segment fields.';
       } else {
-        training = blocks.length ? (title ? title + ' - ' : '') + blocks.join(' // ') : '';
+        if (alternative && title && blocks.length) blocks[0] += ' ; ' + title;
+        training = blocks.length ? (title && !alternative ? title + ' - ' : '') + blocks.join(' // ') : '';
         status.textContent = training;
       }
     } catch (error) {
@@ -146,7 +194,7 @@ window.milaInitStandardInput = function(form) {
   button.addEventListener('click', () => {
     titleInput.value = '';
     segments.splice(1).forEach(segment => segment.remove());
-    for (const field of firstSegment.querySelectorAll('input, textarea')) {
+    for (const field of firstSegment.querySelectorAll('input, textarea, select')) {
       field.value = '';
       field.style.backgroundColor = '';
       field.style.backgroundImage = '';
@@ -166,9 +214,9 @@ window.milaInitStandardInput = function(form) {
   dialog.querySelector('[data-standard-cancel]').addEventListener('click', () => dialog.close());
   apply.addEventListener('click', () => {
     if (!training) return;
-    main.value = training;
-    main.dispatchEvent(new Event('input', {bubbles: true}));
-    main.dispatchEvent(new Event('change', {bubbles: true}));
+    target.value = training;
+    target.dispatchEvent(new Event('input', {bubbles: true}));
+    target.dispatchEvent(new Event('change', {bubbles: true}));
     dialog.close();
   });
 };

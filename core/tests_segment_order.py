@@ -83,9 +83,25 @@ class SegmentOrderTests(TestCase):
         individual = {**general, "source": "flex", "athlete": self.athlete.pk}
         self.assertNotContains(self.client.get("/settings/"), "Add standardized input")
         for query in (general, individual):
-            self.assertContains(self.client.get(self.url(), query), ">Standard input</button>")
+            response = self.client.get(self.url(), query)
+            self.assertContains(response, ">Standard input</button>", count=2)
+            self.assertContains(response, 'data-standard-input="alt_text"')
         self.assertNotContains(self.client.get(self.url(), {**individual, "source": "athlete_year"}),
                                ">Standard input</button>")
+
+    def test_standard_alternative_saves_cycling_and_xt_with_zone_minutes(self):
+        from core.alternative import segment_zone_durations
+
+        cycling = "Cycling (15' z2-90s z1-15' z2-180s z1-15' z2-90s z1-15' z2) ; Relax"
+        xt = "XT (90s z3>z4)"
+        data = {"plan": self.plan.pk, "core_text": "1000m z2", "alt_text": cycling + " // " + xt}
+        self.assertEqual(self.client.post(self.url(), data).status_code, 200)
+        slot = TrainingSlot.objects.get(plan=self.plan, date=self.day, slot_index=1)
+        self.assertEqual(slot.segments.get(type="CORE").text, "1000m z2")
+        first, second = slot.segments.filter(type="ALT").order_by("order")
+        self.assertEqual((first.text, second.text), (cycling, xt))
+        self.assertEqual((first.duration_s, second.duration_s), (3960, 90))
+        self.assertEqual(segment_zone_durations(second, lambda _: 0), [("3", 45), ("4", 45)])
 
     def test_standard_main_notation_saves_both_segments_with_distances(self):
         main = "3*(2*400m z2 p1) sp 3 // 3*(400m z2-300m z3-200m z4-100m z6 p1) sp 3"

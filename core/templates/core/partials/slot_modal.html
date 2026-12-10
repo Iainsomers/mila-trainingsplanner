@@ -231,7 +231,7 @@
                   <div class="main-field-heading">
                     <label class="form-label mb-0" for="slot-main-text"><b>Main</b></label>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-adjust-main-pace>Adjust speed</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-input>Standard input</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-input="core_text">Standard input</button>
                   </div>
                   <input type="hidden" name="main_pace_adjustments" value="{{ main_pace_adjustments_json }}">
                   {{ main_pace_ranges|json_script:"main-pace-ranges" }}
@@ -266,8 +266,16 @@
 
               <!-- ALTERNATIVE -->
               <div class="mb-2 compact-field">
-                <label class="form-label"><b>Alternative</b></label>
-                <textarea name="alt_text" class="form-control compact-tall" rows="3"
+                {% if adjust_main_pace %}
+                  <div class="main-field-heading">
+                    <label class="form-label mb-0" for="slot-alt-text"><b>Alternative</b></label>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-input="alt_text">Standard input</button>
+                  </div>
+                  {% include "core/partials/slot_standard_input.html" with alternative_input=True %}
+                {% else %}
+                  <label class="form-label" for="slot-alt-text"><b>Alternative</b></label>
+                {% endif %}
+                <textarea id="slot-alt-text" name="alt_text" class="form-control compact-tall" rows="3"
                   placeholder=""{% if is_athlete_year_calendar and not athlete_year_can_edit_training %} readonly{% endif %}>{{ alt_text }}</textarea>
 
                 {% if alt_feedback %}

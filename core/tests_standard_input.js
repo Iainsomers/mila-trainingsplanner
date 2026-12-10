@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const window = {};
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_standard_input.js.html'), 'utf8'), {window});
 const format = window.milaFormatStandardSegment;
+const formatAlternative = window.milaFormatStandardAlternative;
 const block = {sets: '3', reps: '2', parts: [{distance: '400', zone: 'z2'}], pause: '1', setPause: '3', note: ''};
 assert.equal(format(block), '3*(2*400m z2 p1) sp 3');
 assert.equal(format({...block, sets: '', reps: '', pause: '', setPause: ''}), '400m z2');
@@ -18,23 +19,32 @@ assert.equal(format({...block, reps: '1', parts: [
 ], note: 'Walk straight'}), '3*(400m z2-300m z3-200m z4-100m z6 p1) sp 3 Walk straight');
 assert.throws(() => format({...block, reps: '0'}), /positive whole number/);
 assert.throws(() => format({...block, parts: [{distance: '400', zone: ''}]}), /or T-label/);
+const alt = {activity: 'XT', sets: '2', reps: '2', parts: [{distance: '15', zone: 'z2'}], pause: '90', setPause: '3', note: 'Relax'};
+assert.equal(formatAlternative(alt), "XT (15' z2-90s z1-15' z2-180s z1-15' z2-90s z1-15' z2) ; Relax");
+assert.throws(() => formatAlternative({...alt, activity: ''}), /Cycling or XT/);
 console.log('Standard Main input checks passed');
 
 if (process.env.MILA_MOBILE_CHROME) {
   const {spawnSync} = require('node:child_process');
   const template = fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_standard_input.html'), 'utf8');
-  const dialog = template.replace(/{% for part in "234" %}([\s\S]*?){% endfor %}/, (_, extra) =>
-    [...'234'].map(part => extra.replaceAll('{{ part }}', part)).join(''));
+  const renderDialog = alternative => template
+    .replace(/{% if (not )?alternative_input %}([\s\S]*?){% endif %}/g, (_, negated, block) => {
+      const [yes, no = ''] = block.split('{% else %}');
+      return alternative !== Boolean(negated) ? yes : no;
+    })
+    .replace(/{% for part in "234" %}([\s\S]*?){% endfor %}/, (_, extra) =>
+      [...'234'].map(part => extra.replaceAll('{{ part }}', part)).join(''));
   const script = fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_standard_input.js.html'), 'utf8');
   const colors = fs.readFileSync(path.join(__dirname, 'templates/core/partials/progressive_pill_colors.js.html'), 'utf8');
   const pace = fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_main_pace.js.html'), 'utf8')
     .replace('{% include "core/partials/slot_standard_input.js.html" %}', script);
-  const fragment = `<div id="slotModal"><form><textarea name="core_text"></textarea>
+  const fragment = `<div id="slotModal"><form><textarea name="core_text"></textarea><textarea name="alt_text"></textarea>
     <div class="compact-field"><button type="button" data-adjust-main-pace>Adjust speed</button>
     <input type="hidden" name="main_pace_adjustments" value="{}"><script id="main-pace-ranges" type="application/json">{}</script>
     <dialog><table><tbody data-pace-rows></tbody></table><div data-pace-t-labels></div>
     <button data-pace-cancel></button><button data-pace-apply></button></dialog>
-    <button type="button" data-standard-input>Standard input</button>${dialog}</div></form></div>`;
+    <button type="button" data-standard-input="core_text">Standard input</button>${renderDialog(false)}</div>
+    <button type="button" data-standard-input="alt_text">Standard input</button>${renderDialog(true)}</form></div>`;
   const html = `<!doctype html><meta charset="utf-8"><style>
     .form-control { display:block; width:100%; box-sizing:border-box }
     .table { width:100%; border-collapse:collapse }
@@ -92,8 +102,23 @@ if (process.env.MILA_MOBILE_CHROME) {
         getComputedStyle(tempo).backgroundImage.includes('rgb(183, 215, 255)');
       enter(title, 'Hills');
       dialog.querySelector('[data-standard-apply]').click();
+      const main = 'Hills - 2*400m z3>z4 // 150m t3>t15';
+      const mainApplied = form.elements.core_text.value === main && !dialog.open;
+      form.querySelector('[data-standard-input="alt_text"]').click();
+      const alt = form.querySelector('[data-standard-dialog="alt_text"]');
+      const altFirst = alt.querySelector('tbody');
+      enter(altFirst.querySelector('[data-activity]'), 'Cycling');
+      enter(altFirst.querySelector('[data-distance]'), '15');
+      enter(altFirst.querySelector('[data-zone]'), 'z2');
+      alt.querySelector('[data-standard-add]').click();
+      const altSecond = alt.querySelectorAll('tbody')[1];
+      enter(altSecond.querySelector('[data-activity]'), 'XT');
+      enter(altSecond.querySelector('[data-distance]'), '90s');
+      enter(altSecond.querySelector('[data-zone]'), 'z3>z4');
+      alt.querySelector('[data-standard-apply]').click();
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && rejectsNumber && clearsError && pink && blue &&
-          zoneRange && tempoRange && form.elements.core_text.value === 'Hills - 2*400m z3>z4 // 150m t3>t15' && !dialog.open) {
+          zoneRange && tempoRange && mainApplied && form.elements.core_text.value === main &&
+          form.elements.alt_text.value === "Cycling (15' z2) // XT (90s z3>z4)" && !alt.open) {
         document.body.dataset.layoutPassed = mobile ? 'mobile' : 'desktop';
       }
     </script>`;
