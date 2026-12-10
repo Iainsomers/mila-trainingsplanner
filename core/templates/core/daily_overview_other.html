@@ -253,10 +253,34 @@
     <a class="staff-overview-tile" href="?view=quick_coach_report">
       <span class="staff-overview-tile-content"><span class="staff-overview-tile-heading"><span class="staff-overview-tile-icon" aria-hidden="true">Q</span><span class="staff-overview-tile-title">Quick Coach Report</span></span><span class="staff-overview-tile-text d-block">Recent team warnings</span></span>
     </a>
+    {% if request.user.is_staff or request.user.is_superuser %}
+    <a class="staff-overview-tile" href="?view=lactate_profile">
+      <span class="staff-overview-tile-content"><span class="staff-overview-tile-heading"><span class="staff-overview-tile-icon" aria-hidden="true">L</span><span class="staff-overview-tile-title">Lactate Profile</span></span><span class="staff-overview-tile-text d-block">Measurements per athlete over the past 12 months</span></span>
+    </a>
+    {% endif %}
   </nav>
   <div class="staff-overview-log-wrap">
     <a class="staff-overview-log-tile" href="?view=log"><span>Log</span><span aria-hidden="true">→</span></a>
   </div>
+  </section>
+  {% elif overview_mode == 'lactate_profile' %}
+  <section class="overview-block" aria-labelledby="lactate-profile-heading">
+    <div class="overview-content">
+      <h2 id="lactate-profile-heading" class="h5 mb-1">Lactate Profile</h2>
+      <p class="small text-muted mb-3">{{ lactate_since|date:"d-m-Y" }} – {{ lactate_until|date:"d-m-Y" }}</p>
+      {% if lactate_rows %}
+      <table class="table table-sm mb-0">
+        <thead><tr><th scope="col">Athlete</th><th scope="col" class="text-end">Lactate measurements</th></tr></thead>
+        <tbody>
+          {% for athlete, count in lactate_rows %}
+          <tr><th scope="row" class="fw-normal text-break">{{ athlete.name }}</th><td class="text-end">{% if count is None %}<span title="Measurements unavailable">—</span>{% else %}{{ count }}{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="text-muted mb-0">No athletes in this overview.</p>
+      {% endif %}
+    </div>
   </section>
   {% elif overview_mode == 'quick_coach_report' %}
   <section class="overview-block" aria-labelledby="quick-report-heading">

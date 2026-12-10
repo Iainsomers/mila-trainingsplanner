@@ -13858,10 +13858,12 @@ def daily_overview_other_view(request):
         2: current_time.time() >= time(21, 0),
     }
     active_coach = _active_coach_user(request)
-    athletes = list(_filter_owned(Athlete.objects.order_by("name"), request))
     requested_view = request.GET.get("view", "").strip().lower()
+    if requested_view == "lactate_profile" and not (request.user.is_staff or request.user.is_superuser):
+        return HttpResponseForbidden("Not allowed")
+    athletes = list(_filter_owned(Athlete.objects.select_related("owner").order_by("name", "pk"), request))
     # Keep links/bookmarks using the old ?vital=... URL working.
-    if requested_view not in {"vitals", "information_quality", "injury_issues", "quick_coach_report", "log"}:
+    if requested_view not in {"vitals", "information_quality", "injury_issues", "quick_coach_report", "log", "lactate_profile"}:
         requested_view = "vitals" if request.GET.get("vital") else ""
     if not requested_view:
         return render(request, "core/daily_overview_other.html", {
@@ -13875,6 +13877,28 @@ def daily_overview_other_view(request):
         for athlete in athletes
         if evaluation_visibility_for_request(request, athlete.owner)["training"]
     }
+    if requested_view == "lactate_profile":
+        from core.models import EvaluationLactateLog
+
+        since = _add_months(today, -12)
+        counts = {
+            athlete.pk: 0 for athlete in athletes
+            if athlete.pk in training_visible_athlete_ids and athlete.training_reports_enabled
+        }
+        logs = EvaluationLactateLog.objects.filter(athlete_id__in=counts, date__range=(since, today))
+        for athlete_id, rows in logs.values_list("athlete_id", "rows").iterator():
+            if isinstance(rows, list):
+                counts[athlete_id] += sum(
+                    1 for row in rows
+                    if isinstance(row, dict) and isinstance(row.get("lactate"), str) and row["lactate"].strip()
+                )
+        return render(request, "core/daily_overview_other.html", {
+            "overview_mode": requested_view,
+            "lactate_since": since,
+            "lactate_until": today,
+            "lactate_rows": [(athlete, counts.get(athlete.pk)) for athlete in athletes],
+        })
+
     visible_vital_athlete_ids = {
         athlete.id
         for athlete in athletes

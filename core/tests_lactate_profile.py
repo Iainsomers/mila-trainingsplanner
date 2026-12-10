@@ -1,0 +1,58 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Athlete, CoachAccess, CoachSettings, EvaluationLactateLog
+from core.views.coach import _add_months
+
+
+class LactateProfileTests(TestCase):
+    def setUp(self):
+        self.coach = get_user_model().objects.create_user("lactate-coach", is_staff=True)
+        self.athlete = self.create_athlete(self.coach, "Athlete Alpha")
+        self.url = reverse("daily_overview_other")
+        self.client.force_login(self.coach)
+
+    def create_athlete(self, owner, name, **settings):
+        return Athlete.objects.create(owner=owner, name=name, birth_year=2000, gender="X", **settings)
+
+    def log(self, athlete, day, slot, rows):
+        return EvaluationLactateLog.objects.create(athlete=athlete, date=day, slot_index=slot, rows=rows)
+
+    def test_counts_each_lactate_field_in_the_inclusive_12_month_window(self):
+        today = timezone.localdate()
+        since = _add_months(today, -12)
+        zero = self.create_athlete(self.coach, "Athlete Zero")
+        hidden = self.create_athlete(self.coach, "Athlete Hidden", training_reports_enabled=False)
+        outsider = self.create_athlete(get_user_model().objects.create_user("other-coach", is_staff=True), "Outside Team")
+        self.log(self.athlete, since, 1, [{"rep": 1, "lactate": "2,5"}, {"rep": 2, "lactate": "2,5"},
+                                          {"rep": 3, "rpe": "6"}, {"rep": 4, "lactate": " "}])
+        self.log(self.athlete, today, 2, [{"rep": 1, "lactate": "0"}])
+        for day in (since - timedelta(days=1), today + timedelta(days=1)):
+            self.log(self.athlete, day, 1, [{"rep": 1, "lactate": "4"}])
+        for athlete in (hidden, outsider):
+            self.log(athlete, today, 1, [{"rep": 1, "lactate": "4"}])
+
+        self.assertContains(self.client.get(self.url), "Lactate Profile")
+        response = self.client.get(self.url, {"view": "lactate_profile"})
+        self.assertEqual(response.context["lactate_rows"], [(self.athlete, 3), (hidden, None), (zero, 0)])
+        self.assertNotContains(response, outsider.name)
+
+    def test_athlete_login_is_denied(self):
+        self.client.force_login(get_user_model().objects.create_user("lactate-athlete"))
+        self.assertEqual(self.client.get(self.url, {"view": "lactate_profile"}).status_code, 403)
+
+    def test_shared_coach_without_training_report_access_cannot_see_count(self):
+        other = get_user_model().objects.create_user("lactate-shared-coach", is_staff=True)
+        CoachAccess.objects.create(owner=self.coach, grantee=other, can_edit=False)
+        CoachSettings.objects.update_or_create(user=self.coach, defaults={"evaluation_sharing_enabled": True})
+        self.log(self.athlete, timezone.localdate(), 1, [{"rep": 1, "lactate": "4"}])
+        self.client.force_login(other)
+        session = self.client.session
+        session["active_coach_owner_id"] = self.coach.pk
+        session.save()
+        response = self.client.get(self.url, {"view": "lactate_profile"})
+        self.assertEqual(response.context["lactate_rows"], [(self.athlete, None)])

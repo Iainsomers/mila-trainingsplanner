@@ -516,3 +516,4 @@ Model F gebruikt Speed of HR voor gemeten zones bij een zonebereik en bij herste
 Bewerkte Alternative-blokken in Model F worden gecontroleerd op een volledige chronologische rondetoewijzing. Voor een gedeelde laatste herstel- en cooldownronde wordt de bestaande Model E-splitscontrole hergebruikt. Gemeten seconden en HR-zones worden opnieuw uit de opname berekend.
 
 Bij één Alternative-blok met gelijke werkherhalingen zoekt Model F de rondes op werkduur. Tussenliggende rondes tellen als herstel in Z1, ongeacht hun duur. Het label vermeldt de meest voorkomende gemeten tussenpauze, terwijl de belasting de afzonderlijke gemeten tijden gebruikt.
+- Lactate Profile telt per atleet elk gevuld lactaatveld in de opgeslagen trainingsmetingen, inclusief meerdere regels per dagdeel. Het venster loopt van dezelfde datum twaalf maanden geleden tot en met vandaag, op trainingsdatum. Lege velden, LT1/LT2 en alleen RPE tellen niet mee.
