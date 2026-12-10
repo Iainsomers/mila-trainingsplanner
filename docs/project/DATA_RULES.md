@@ -509,3 +509,5 @@ Bij een duidelijk afwisselend patroon van minstens drie Main-herhalingen op deze
 Model F gebruikt Speed of HR voor gemeten zones bij een zonebereik en bij herstel. HR gebruikt de eindhartslagzone en valt bij ontbrekende HR-zone terug op tempo. Een expliciete enkelvoudige Main-zone en WU/CD in Z1 hebben voorrang. Binnen een duidelijk intervalpatroon kan een trage herstelronde meer dan drie minuten duren en blokkeert een hoge eindhartslag op zichzelf de hersteltoewijzing niet.
 
 Bewerkte Alternative-blokken in Model F worden gecontroleerd op een volledige chronologische rondetoewijzing. Voor een gedeelde laatste herstel- en cooldownronde wordt de bestaande Model E-splitscontrole hergebruikt. Gemeten seconden en HR-zones worden opnieuw uit de opname berekend.
+
+Bij één Alternative-blok met gelijke werkherhalingen zoekt Model F de rondes op werkduur. Tussenliggende rondes tellen als herstel in Z1, ongeacht hun duur. Het label vermeldt de meest voorkomende gemeten tussenpauze, terwijl de belasting de afzonderlijke gemeten tijden gebruikt.

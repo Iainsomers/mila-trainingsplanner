@@ -1,5 +1,6 @@
 """User-owned training template; the model can assign source laps only."""
 from bisect import bisect_left
+from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timezone
 from itertools import accumulate
@@ -234,6 +235,49 @@ def shortened_final_alternative_recovery(atoms, durations):
     )
 
 
+def alternative_work_only(part, facts, atoms, *, first=1, last=None):
+    """Find repeated work laps by duration, independently of recovery duration."""
+    from core.garmin_e import alternative_measured_load
+
+    if len(atoms) < 2 or any(atom != atoms[0] for atom in atoms):
+        return None
+    zone, seconds = atoms[0]
+    candidates = sorted(
+        (abs(lap["duration_s"] - seconds), lap["lap"])
+        for lap in facts[first - 1:last]
+        if abs(lap["duration_s"] - seconds) <= max(2, seconds * .06)
+    )
+    count = len(atoms)
+    if len(candidates) < count or (
+        len(candidates) > count and candidates[count - 1][0] == candidates[count][0]
+    ):
+        return None
+    work = sorted(lap for _, lap in candidates[:count])
+    prefix = part.get("alternative_label") or "Alternative"
+    pause_counts = Counter()
+    entries = []
+    for index, lap in enumerate(work):
+        if index and work[index - 1] + 1 < lap:
+            ids = list(range(work[index - 1] + 1, lap))
+            pause_counts[max(1, round(sum(facts[i - 1]["duration_s"] for i in ids)))] += 1
+            entries.append(dict(ids=ids, zone="1", role="Recovery", explicit_zone=True))
+        entries.append(dict(ids=[lap], zone=zone, role="Work", explicit_zone=True))
+    duration = f"{seconds / 60:g}'" if seconds % 60 == 0 else f"{seconds:g}s"
+    body = f"{count}*{duration} Z{zone}"
+    if pause_counts:
+        body += f" p{pause_counts.most_common(1)[0][0]}s"
+    loads = []
+    for ids, role in [(list(range(1, work[0])), "Warm-up"),
+                      (list(range(work[-1] + 1, len(facts) + 1)), "Cooldown")]:
+        if ids:
+            total = sum(facts[i - 1]["duration_s"] for i in ids)
+            loads.append(alternative_measured_load(
+                part, [dict(ids=ids, zone="1", role=role, explicit_zone=True)], f"{prefix} {total:g}s Z1"
+            ))
+    loads.insert(int(work[0] > 1), alternative_measured_load(part, entries, f"{prefix} {body}"))
+    return loads
+
+
 def checked_alternative_edit(part, edits, athlete):
     """Check user-edited Alternative blocks against the server's original laps."""
     from core.alternative import expand_time_notation
@@ -252,7 +296,7 @@ def checked_alternative_edit(part, edits, athlete):
             raise ValueError(f"Block {index}: enter one timed block.")
         start = re.search(r"\d|\(", text)
         section = text[start.start():] if start else ""
-        atoms = expand_time_notation(section)
+        atoms = expand_time_notation(re.sub(r"(?<=Z[1-6])\s+p\d+s$", "", section, flags=re.I))
         if not atoms:
             section += " Z1"
             atoms = expand_time_notation(section)
@@ -268,6 +312,25 @@ def checked_alternative_edit(part, edits, athlete):
         roles.append(role)
         assigned.append(laps)
         targets_by_block.append(atoms)
+
+    if roles in (["Work"], ["Warm-up", "Work"], ["Work", "Cooldown"], ["Warm-up", "Work", "Cooldown"]):
+        index = roles.index("Work")
+        first = assigned[0][-1] + 1 if index and assigned[0] else 1
+        last = assigned[-1][0] - 1 if roles[-1] == "Cooldown" and assigned[-1] else None
+        loads = alternative_work_only(part, facts, targets_by_block[index], first=first, last=last)
+        if loads:
+            by_role = {load["alt_laps"][0]["role"]: load for load in loads}
+            matches = []
+            for role, laps in zip(roles, assigned):
+                actual = by_role.get(role, {}).get("alt_laps", [])
+                options = [[lap["lap"] for lap in actual]]
+                if role == "Work":
+                    options.append([lap["lap"] for lap in actual if lap["role"] == "Work"])
+                    options = [option[:len(laps)] for option in options]
+                matches.append(bool(actual) and (not laps or laps in options))
+            if all(matches) and all(atoms[0][0] == "1" and len(atoms) == 1
+                                    for role, atoms in zip(roles, targets_by_block) if role != "Work"):
+                return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
     # Reuse the chronological matcher for automatic grouping and split laps.
     if len(sections) >= 3 and roles[0] == "Warm-up" and roles[-1] == "Cooldown":
@@ -368,7 +431,7 @@ def checked_planned_alternative(part, sections):
         not isinstance(text, str) or len(text) > 500 for text in sections
     ):
         raise ValueError
-    parsed = [expand_time_notation(text) for text in sections]
+    parsed = [expand_time_notation(text) or expand_time_notation(text + " Z1") for text in sections]
     if len(sections) > 1 and parsed[0] and len(parsed[0]) == 1 and parsed[0][0][0] == "1":
         sections, parsed = sections[1:], parsed[1:]
     if len(sections) > 1 and parsed[-1] and len(parsed[-1]) == 1 and parsed[-1][0][0] == "1":
@@ -379,6 +442,10 @@ def checked_planned_alternative(part, sections):
     facts = lap_facts(part)
     if not 1 <= len(atoms) <= len(facts) <= 200:
         raise ValueError
+    if len(parsed) == 1:
+        loads = alternative_work_only(part, facts, parsed[0])
+        if loads:
+            return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
     matches = []
     for offset in range(len(facts) - len(atoms) + 1):
         measured = [fact["duration_s"] for fact in facts[offset:offset+len(atoms)]]

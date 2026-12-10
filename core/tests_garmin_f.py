@@ -26,6 +26,27 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_alternative_work_reps_ignore_variation_in_recovery_lengths(self):
+        durations = [600, 180, 75, 181, 167, 180, 75, 180, 172, 180, 149]
+        part = dict(alternative_label="Elliptical", training_fields={"alt": "Elliptical"}, alternative_laps=[
+            {"seconds": seconds} for seconds in durations
+        ])
+        edits = [
+            dict(text="10' Z1", laps=[1], role="Warm-up"),
+            dict(text="5*3' Z2", laps=[2, 4], role="Work"),
+        ]
+        fields, loads = checked_alternative_edit(part, edits, None)
+        self.assertIn("5*3' Z2 p75s", fields["alt"])
+        self.assertEqual(checked_planned_alternative(part, ["5*3' Z2"]), (fields, loads))
+        main = loads[1]["alt_laps"]
+        self.assertEqual([lap["seconds"] for lap in main if lap["role"] == "Recovery"], [75, 167, 75, 172])
+        self.assertTrue(all(lap["zone"] == "1" for lap in main if lap["role"] == "Recovery"))
+        self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
+        edits[1]["text"] = "5*3' Z2 p75s"
+        self.assertEqual(checked_alternative_edit(part, edits, None), (fields, loads))
+        _, zoneless = checked_planned_alternative(part, ["5*3'"])
+        self.assertTrue(all(lap["zone"] == "1" for lap in zoneless[1]["alt_laps"]))
+
     def test_clear_intervals_allow_an_outlier_and_high_recovery_hr(self):
         part = {"watch_loads": [
             dict(meters=300, seconds=55, pace_zone="Z4"),
