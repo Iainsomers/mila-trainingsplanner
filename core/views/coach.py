@@ -10811,7 +10811,6 @@ def settings_view(request):
             coach_settings.pause_mode = pause_mode
         coach_settings.evaluations_enabled = (request.POST.get("evaluations_enabled") == "on")
         coach_settings.under_dev_enabled = (request.POST.get("under_dev_enabled") == "on")
-        coach_settings.standardized_input_enabled = (request.POST.get("standardized_input_enabled") == "on")
         coach_settings.training_evaluation_pain_enabled = (
             request.POST.get("training_evaluation_pain_enabled") == "on"
         )
@@ -10819,7 +10818,6 @@ def settings_view(request):
         coach_settings.save(update_fields=[
             "evaluations_enabled",
             "under_dev_enabled",
-            "standardized_input_enabled",
             "training_evaluation_pain_enabled",
             "evaluation_sharing_enabled",
             "detailed_camps_enabled",
@@ -10866,7 +10864,6 @@ def settings_view(request):
     return render(request, "core/settings.html", {
         "evaluations_enabled": coach_settings.evaluations_enabled,
         "under_dev_enabled": coach_settings.under_dev_enabled,
-        "standardized_input_enabled": coach_settings.standardized_input_enabled,
         "training_evaluation_pain_enabled": coach_settings.training_evaluation_pain_enabled,
         "evaluation_sharing_enabled": coach_settings.evaluation_sharing_enabled,
         "evaluation_share_rows": evaluation_share_rows,
@@ -10889,7 +10886,6 @@ def _autosave_coach_setting(request):
     toggles = {
         "detailed_camps_enabled", "focus_points_enabled", "live_sharing_training_schedules",
         "see_session_km", "evaluations_enabled", "under_dev_enabled",
-        "standardized_input_enabled",
         "training_evaluation_pain_enabled", "evaluation_sharing_enabled",
     }
     if request.user.pk != _active_coach_user(request).pk:

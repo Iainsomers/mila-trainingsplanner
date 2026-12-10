@@ -78,13 +78,10 @@ class SegmentOrderTests(TestCase):
         diary = self.client.get(self.url(), {"source": "athlete_year", "athlete": self.athlete.pk})
         self.assertNotContains(diary, "data-adjust-main-pace")
 
-    def test_standard_main_input_is_opt_in_and_planner_only(self):
+    def test_standard_main_input_is_available_by_default_in_coach_planners(self):
         general = {"plan": self.plan.pk}
         individual = {**general, "source": "flex", "athlete": self.athlete.pk}
-        self.assertNotContains(self.client.get(self.url(), general), "data-standard-input>")
-        self.assertEqual(self.client.post("/settings/", {
-            "action": "autosave", "field": "standardized_input_enabled", "value": "on",
-        }).status_code, 204)
+        self.assertNotContains(self.client.get("/settings/"), "Add standardized input")
         for query in (general, individual):
             self.assertContains(self.client.get(self.url(), query), ">Standard input</button>")
         self.assertNotContains(self.client.get(self.url(), {**individual, "source": "athlete_year"}),

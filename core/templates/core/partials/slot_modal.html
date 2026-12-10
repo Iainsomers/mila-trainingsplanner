@@ -231,9 +231,7 @@
                   <div class="main-field-heading">
                     <label class="form-label mb-0" for="slot-main-text"><b>Main</b></label>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-adjust-main-pace>Adjust speed</button>
-                    {% if standardized_input_enabled %}
-                      <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-input>Standard input</button>
-                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-input>Standard input</button>
                   </div>
                   <input type="hidden" name="main_pace_adjustments" value="{{ main_pace_adjustments_json }}">
                   {{ main_pace_ranges|json_script:"main-pace-ranges" }}
@@ -252,9 +250,7 @@
                       <button type="button" class="btn btn-sm btn-primary" data-pace-apply>Apply</button>
                     </div>
                   </dialog>
-                  {% if standardized_input_enabled %}
-                    {% include "core/partials/slot_standard_input.html" %}
-                  {% endif %}
+                  {% include "core/partials/slot_standard_input.html" %}
                 {% else %}
                   <label class="form-label" for="slot-main-text"><b>Main</b></label>
                 {% endif %}

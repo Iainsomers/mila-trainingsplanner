@@ -280,6 +280,6 @@ Model F leest bij handmatig openen ook geregistreerde hardloop- en Alternative-r
 Model F kan een doorlopende geplande Z1-afstand aan de hele opname koppelen binnen de normale afstandsmarge, inclusief een kort slotrestant. De handmatige preview kan een afzonderlijke rustige opname koppelen als de geplande sprints daarin ontbreken. Automatische opslag blijft voor dit laatste geval uitgesloten.
 ## Standard input voor Main
 
-Migratie `0184_coachsettings_standardized_input` voegt de standaard uitgeschakelde Coach Settings-schakelaar toe. Test met `manage.py test core.tests_segment_order core.tests_alternative_progression` en `node core/tests_standard_input.js`.
+Standard input is standaard beschikbaar voor trainers. Migratie `0185_remove_standardized_input_preference` verwijdert de oude Coach Settings-voorkeur. Test met `manage.py test core.tests_segment_order core.tests_alternative_progression` en `node core/tests_standard_input.js`.
 
 Segment 1 staat in het HTML-fragment van het trainingsinvoerveld. De Chrome-test voor een smal scherm laadt het fragment via `innerHTML`, initialiseert het via de plannerfunctie en controleert Add segment en Replace Main.
