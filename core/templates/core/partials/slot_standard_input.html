@@ -62,6 +62,7 @@
     }
     .standard-input tbody :is(th, td) { padding: 0; border: 0; }
     .standard-input tbody th, .standard-input .standard-input-text { grid-column: 1 / -1; }
+    .standard-input [data-standard-raw-row] { grid-column: 1 / -1; }
     .standard-input tbody th::before { content: "Segment "; }
     .standard-input td[data-label]::before {
       content: attr(data-label);
@@ -78,6 +79,7 @@
     }
     .standard-input [data-standard-extra] td:empty { display: none; }
   }
+  .standard-input tr[hidden] { display: none; }
 </style>{% endif %}
 <dialog data-standard-dialog="{% if alternative_input %}alt_text{% else %}core_text{% endif %}" class="standard-input" aria-labelledby="standard-input-title{% if alternative_input %}-alt{% endif %}">
   <header><h2 id="standard-input-title{% if alternative_input %}-alt{% endif %}" tabindex="-1" autofocus>Standard input{% if alternative_input %} · Alternative{% endif %}</h2></header>
@@ -123,6 +125,14 @@
               <td colspan="3"></td>
             </tr>
           {% endfor %}
+          <tr data-standard-raw-row hidden>
+            <th scope="row" data-standard-raw-number></th>
+            <td colspan="{% if alternative_input %}8{% else %}7{% endif %}" class="standard-input-text" data-label="Original text">
+              <label class="form-label small">Original text · free format
+                <textarea class="form-control form-control-sm" data-standard-raw rows="2"></textarea>
+              </label>
+            </td>
+          </tr>
         </tbody>
     </table>
     <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-add>Add segment</button>

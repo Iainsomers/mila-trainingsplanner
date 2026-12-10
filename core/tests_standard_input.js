@@ -43,7 +43,7 @@ if (process.env.MILA_MOBILE_CHROME) {
   const script = fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_standard_input.js.html'), 'utf8');
   const colors = fs.readFileSync(path.join(__dirname, 'templates/core/partials/progressive_pill_colors.js.html'), 'utf8');
   const pace = fs.readFileSync(path.join(__dirname, 'templates/core/partials/slot_main_pace.js.html'), 'utf8')
-    .replace('{% include "core/partials/slot_standard_input.js.html" %}', script);
+    .replace('{% include "core/partials/slot_standard_input.js.html" %}', () => script);
   const fragment = `<div id="slotModal"><form><textarea name="core_text"></textarea><textarea name="alt_text"></textarea>
     <div class="compact-field"><button type="button" data-adjust-main-pace>Adjust speed</button>
     <input type="hidden" name="main_pace_adjustments" value="{}"><script id="main-pace-ranges" type="application/json">{}</script>
@@ -57,7 +57,8 @@ if (process.env.MILA_MOBILE_CHROME) {
     </style>
     <div id="modal-container"></div>
     <span data-flex-segment data-alt-color-parts='[["2",600],["3",1800]]'>Elliptical</span>
-    <script>${colors}\n${pace}
+    <script>window.addEventListener('error', event => { document.body.dataset.testError = event.message; });
+      ${colors}\n${pace}
       document.querySelector('#modal-container').innerHTML = ${JSON.stringify(fragment).replaceAll('<', '\\u003c')};
       const form = document.querySelector('form');
       applyFlexProgressivePillColors();
@@ -115,6 +116,9 @@ if (process.env.MILA_MOBILE_CHROME) {
       dialog.querySelector('[data-standard-apply]').click();
       const main = 'Hills - 2*400m z3>z4 // 150m t3>t15';
       const mainApplied = form.elements.core_text.value === main && !dialog.open;
+      form.querySelector('[data-standard-input="core_text"]').click();
+      const mainPrefilled = title.value === 'Hills' && reps.value === '2' && zone.value === 'z3>z4';
+      dialog.querySelector('[data-standard-cancel]').click();
       form.querySelector('[data-standard-input="alt_text"]').click();
       const alt = form.querySelector('[data-standard-dialog="alt_text"]');
       const altFirst = alt.querySelector('tbody');
@@ -130,9 +134,25 @@ if (process.env.MILA_MOBILE_CHROME) {
       enter(altSecond.querySelector('[data-reps]'), '3');
       enter(altSecond.querySelector('[data-pause]'), "2'");
       alt.querySelector('[data-standard-apply]').click();
+      const altApplied = form.elements.alt_text.value === "Elliptical (15' z2) sp2 // XT (3*90s z3>z4 p2)" && !alt.open;
+      const screenshot = "Elliptical (15' z1) // Elliptical (10' z2) sp2 // Elliptical (3*10' z3 p2)";
+      form.elements.alt_text.value = screenshot + " // Free format (A // B)";
+      form.querySelector('[data-standard-input="alt_text"]').click();
+      const prefilled = alt.querySelectorAll('tbody');
+      const altPrefilled = prefilled.length === 4 &&
+        prefilled[0].querySelector('[data-activity]').value === 'Elliptical' &&
+        prefilled[0].querySelector('[data-distance]').value === "15'" &&
+        prefilled[1].querySelector('[data-set-pause]').value === '2' &&
+        prefilled[2].querySelector('[data-reps]').value === '3' &&
+        prefilled[2].querySelector('[data-pause]').value === '2' &&
+        !prefilled[3].querySelector('[data-standard-raw-row]').hidden;
+      enter(prefilled[2].querySelector('[data-reps]'), '4');
+      alt.querySelector('[data-standard-apply]').click();
+      const editPreserved = form.elements.alt_text.value === screenshot.replace("3*10'", "4*10'") + " // Free format (A // B)";
+      document.body.dataset.testChecks = [fits, startsBlank, mainApplied, mainPrefilled, altApplied, altPrefilled, editPreserved].join(',');
       if (renderedFirst && fits && startsBlank && showsExtra && hidesExtra && rejectsNumber && clearsError && pink && blue &&
           zoneRange && tempoRange && mainApplied && pillColored && form.elements.core_text.value === main &&
-          form.elements.alt_text.value === "Elliptical (15' z2) sp2 // XT (3*90s z3>z4 p2)" && !alt.open) {
+          mainPrefilled && altApplied && altPrefilled && editPreserved && !alt.open) {
         document.body.dataset.layoutPassed = mobile ? 'mobile' : 'desktop';
       }
     </script>`;
@@ -140,6 +160,7 @@ if (process.env.MILA_MOBILE_CHROME) {
   const temp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'mila-standard-input-'));
   const fixture = path.join(temp, 'planner.html');
   try {
+    new vm.Script(html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>')));
     fs.writeFileSync(fixture, html);
     for (const [width, layout] of [[390, 'mobile'], [1440, 'desktop']]) {
       const result = spawnSync(process.env.MILA_MOBILE_CHROME, [
@@ -147,7 +168,8 @@ if (process.env.MILA_MOBILE_CHROME) {
         pathToFileURL(fixture).href,
       ], {encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore']});
       assert.equal(result.status, 0, 'Headless Chrome must exit successfully');
-      assert.ok(result.stdout.includes('<body data-layout-passed="' + layout + '">'), 'The dialog must fit and apply the training on ' + layout);
+      const body = result.stdout.match(/<body[^>]*>/)?.[0];
+      assert.ok(body?.includes('data-layout-passed="' + layout + '"'), 'The dialog must fit and apply the training on ' + layout + ': ' + body);
     }
   } finally {
     if (fs.existsSync(fixture)) fs.unlinkSync(fixture);
