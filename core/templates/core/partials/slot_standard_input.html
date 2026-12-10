@@ -1,0 +1,38 @@
+<dialog data-standard-dialog class="border rounded p-3" style="width:min(54rem,95vw);max-height:90vh;overflow:auto" aria-labelledby="standard-input-title">
+  <h2 id="standard-input-title" class="h6">Standard input</h2>
+  <div class="table-responsive" tabindex="0" aria-label="Main segments">
+    <table class="table table-sm align-middle" style="min-width:42rem">
+      <thead>
+        <tr><th>Segment</th><th>Sets</th><th>Reps</th><th>Distance / time</th><th>Z/T</th><th>Pause</th><th>Set pause</th><th>Text</th></tr>
+      </thead>
+      {% for segment in "1234" %}
+        <tbody data-standard-segment>
+          <tr>
+            <th scope="row">{{ segment }}</th>
+            <td><input class="form-control form-control-sm" data-sets inputmode="numeric" value="1" aria-label="Segment {{ segment }} sets"></td>
+            <td><input class="form-control form-control-sm" data-reps inputmode="numeric" value="1" aria-label="Segment {{ segment }} reps"></td>
+            <td><input class="form-control form-control-sm" data-distance placeholder="400m" aria-label="Segment {{ segment }} distance or time"></td>
+            <td><input class="form-control form-control-sm" data-zone placeholder="Z2" aria-label="Segment {{ segment }} zone or T-label"></td>
+            <td><input class="form-control form-control-sm" data-pause placeholder="1" aria-label="Segment {{ segment }} pause"></td>
+            <td><input class="form-control form-control-sm" data-set-pause placeholder="3" aria-label="Segment {{ segment }} set pause"></td>
+            <td><input class="form-control form-control-sm" data-note aria-label="Segment {{ segment }} text"></td>
+          </tr>
+          {% for part in "234" %}
+            <tr data-standard-extra class="table-light">
+              <td colspan="3"></td>
+              <td><input class="form-control form-control-sm" data-distance aria-label="Segment {{ segment }} part {{ part }} distance or time"></td>
+              <td><input class="form-control form-control-sm" data-zone aria-label="Segment {{ segment }} part {{ part }} zone or T-label"></td>
+              <td colspan="3"></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  <p class="form-text">A distance without a unit is in metres. Pause values up to 10 are in minutes, larger values are in seconds. Use a unit to be explicit.</p>
+  <p data-standard-status class="small text-break" role="status"></p>
+  <div class="d-flex justify-content-end gap-2">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-cancel>Cancel</button>
+    <button type="button" class="btn btn-sm btn-primary" data-standard-apply>Replace Main</button>
+  </div>
+</dialog>

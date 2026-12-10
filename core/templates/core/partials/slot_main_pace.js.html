@@ -1,7 +1,9 @@
+{% include "core/partials/slot_standard_input.js.html" %}
 window.milaInitMainPace = function(modal) {
   const form = modal?.querySelector('form');
   const button = form?.querySelector('[data-adjust-main-pace]');
   if (!button || button.dataset.ready) return;
+  window.milaInitStandardInput(form);
   button.dataset.ready = 'true';
   const dialog = button.closest('.compact-field').querySelector('dialog');
   const rows = dialog.querySelector('[data-pace-rows]');

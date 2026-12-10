@@ -192,7 +192,10 @@ def _clean_set_token(token: str) -> str:
     cleaned = _PROGRESSIVE_ZONE_RE.sub("", token or "")
     cleaned = _ZONE_RE.sub("", cleaned)
     cleaned = _T_RE.sub("", cleaned)
-    return cleaned.strip()
+    return re.sub(
+        r"\s+\b(?:sp|ap|pp|p)\s*\d+(?:[.,]\d+)?\s*(?:min|sec|s|['′\"″])?(?=\s|$)",
+        "", cleaned, flags=re.IGNORECASE,
+    ).strip()
 
 
 def _duration_token_seconds(token: str) -> Optional[int]:

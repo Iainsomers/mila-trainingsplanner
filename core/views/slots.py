@@ -24,6 +24,7 @@ from core.models import (
     AthleteBasePlanningSlot,
     RaceEntry,
     CoachAccess,
+    CoachSettings,
 )
 from core.parser import parse_segment_text
 from core.training_text import normalize_watch_main_text, split_main_segments
@@ -1656,6 +1657,9 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     main_pace_context = {
         "main_pace_ranges": pace_ranges,
         "adjust_main_pace": adjust_main_pace,
+        "standardized_input_enabled": adjust_main_pace and CoachSettings.objects.filter(
+            user=_active_coach_user(request), standardized_input_enabled=True,
+        ).exists(),
         "main_pace_adjustments_json": json.dumps(pace_adjustments),
     }
 

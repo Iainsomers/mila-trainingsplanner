@@ -7,6 +7,7 @@
 - Garmin E controleert een letterlijke hardloopnotatie met een eerste Z1-afstand, gevolgd door herhalingen met vaste of gemengde afstanden, rechtstreeks tegen de chronologische bronrondes. Een reeds herkende cooldown blijft apart. Een gemengde reeks zonder passende rondevolgorde krijgt een validatiemelding.
 
 - Binnen een samengestelde afstandsreeks geven zowel `+` als `-` de scheiding tussen onderdelen aan. Diary, Individual Plans en Stats vermenigvuldigen iedere deelafstand met het aantal buitenste herhalingen en rekenen de afstand toe aan de zone van dat onderdeel. Een ontbrekend sluithaakje aan het einde van een verder herkenbare reeks wordt ook geaccepteerd voor de berekening en de zonekleuren.
+- Standard input scheidt ingevulde Main-segmenten met ` // `. Bij Reps = 1 kunnen maximaal vier verschillende afstanden of tijden met eigen Z/T in één set. Bij hogere Reps herhaalt het segment alleen de eerste regel. Pauzes krijgen de bestaande `p`- en `sp`-notatie.
 
 - Pilates telt als Strength (Z7), ook waar het eerder als Alternative met Z1 is opgeslagen. Garmin E zet een als Pilates herkende opname bij Strength. Bij oudere Alternative-rondes gebruikt het overzicht de gemeten duur wanneer die beschikbaar is.
 

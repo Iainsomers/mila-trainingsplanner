@@ -78,6 +78,25 @@ class SegmentOrderTests(TestCase):
         diary = self.client.get(self.url(), {"source": "athlete_year", "athlete": self.athlete.pk})
         self.assertNotContains(diary, "data-adjust-main-pace")
 
+    def test_standard_main_input_is_opt_in_and_planner_only(self):
+        general = {"plan": self.plan.pk}
+        individual = {**general, "source": "flex", "athlete": self.athlete.pk}
+        self.assertNotContains(self.client.get(self.url(), general), "data-standard-input>")
+        self.assertEqual(self.client.post("/settings/", {
+            "action": "autosave", "field": "standardized_input_enabled", "value": "on",
+        }).status_code, 204)
+        for query in (general, individual):
+            self.assertContains(self.client.get(self.url(), query), ">Standard input</button>")
+        self.assertNotContains(self.client.get(self.url(), {**individual, "source": "athlete_year"}),
+                               ">Standard input</button>")
+
+    def test_standard_main_notation_saves_both_segments_with_distances(self):
+        main = "3*(2*400m z2 p1) sp 3 // 3*(400m z2-300m z3-200m z4-100m z6 p1) sp 3"
+        self.assertEqual(self.client.post(self.url(), {"plan": self.plan.pk, "core_text": main}).status_code, 200)
+        slot = TrainingSlot.objects.get(plan=self.plan, date=self.day, slot_index=1)
+        self.assertEqual(list(slot.segments.filter(type="CORE").order_by("order").values_list("text", "reps", "distance_m")),
+                         [(main.split(" // ")[0], 6, 400), (main.split(" // ")[1], 3, 1000)])
+
     def test_custom_order_persists_across_all_form_sources_am_pm_and_keeps_main_parts(self):
         for source in ['', 'athlete_year','flex']:
             for index in (1,2):

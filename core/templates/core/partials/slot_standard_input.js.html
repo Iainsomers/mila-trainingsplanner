@@ -1,0 +1,89 @@
+window.milaFormatStandardSegment = function({sets, reps, parts, pause, setPause, note}) {
+  const active = parts.filter(part => part.distance || part.zone);
+  if (!active.length && sets === '1' && reps === '1' && !pause && !setPause && !note) return '';
+  if (![sets, reps].every(value => /^[1-9]\d{0,3}$/.test(value))) {
+    throw new Error('Enter a positive whole number for Sets and Reps.');
+  }
+  if (!parts[0].distance) throw new Error('Enter the first distance or time.');
+  const units = new Set();
+  const atoms = active.map(({distance, zone}) => {
+    const match = /^(\d+(?:[.,]\d+)?)\s*(km|m|min|'|′|sec|s|"|″)?$/i.exec(distance);
+    if (!match || Number(match[1].replace(',', '.')) <= 0) {
+      throw new Error('Enter a positive distance or time, such as 400m or 90s.');
+    }
+    const unit = (match[2] || 'm').toLowerCase();
+    units.add(unit === 'm' || unit === 'km' ? 'distance' : 'time');
+    zone = zone.toLowerCase().replace(/\s+/g, '');
+    if (!/^(?:z[1-6]|th?m|t(?:1|3|4|5|6|8|10|15|600|800|1000|1500|3000|5000|10000))$/.test(zone)) {
+      throw new Error('Enter a zone or T-label for each distance or time.');
+    }
+    return match[1] + unit + ' ' + zone;
+  });
+  if (units.size > 1) throw new Error('Use either distances or times within one segment.');
+  const formatPause = (value, label) => {
+    if (!value) return '';
+    if (!/^\d+(?:[.,]\d+)?\s*(?:min|'|′|sec|s|"|″)?$/i.test(value)) {
+      throw new Error('Enter a pause such as 1, 45s or 3min.');
+    }
+    return ' ' + label + (label === 'sp' ? ' ' : '') + value.toLowerCase().replace(/\s+/g, '');
+  };
+  if (note.includes('//') || note.includes('+')) throw new Error('Use separate segments for // or +.');
+  let work = (reps === '1' ? '' : reps + '*') + atoms.join('-') + formatPause(pause, 'p');
+  if (sets !== '1' || atoms.length > 1) work = sets + '*(' + work + ')';
+  return work + formatPause(setPause, 'sp') + (note ? ' ' + note : '');
+};
+
+window.milaInitStandardInput = function(form) {
+  const dialog = form.querySelector('[data-standard-dialog]');
+  const button = form.querySelector('[data-standard-input]');
+  if (!dialog || !button || button.dataset.ready) return;
+  button.dataset.ready = 'true';
+  const status = dialog.querySelector('[data-standard-status]');
+  const apply = dialog.querySelector('[data-standard-apply]');
+  const main = form.elements.core_text;
+  const segments = [...dialog.querySelectorAll('[data-standard-segment]')];
+  let training = '';
+
+  function preview() {
+    const blocks = [];
+    training = '';
+    let activeSegment = 0;
+    try {
+      segments.forEach((segment, index) => {
+        activeSegment = index + 1;
+        const read = name => segment.querySelector('[data-' + name + ']').value.trim();
+        const reps = read('reps');
+        const rows = [...segment.rows];
+        rows.slice(1).forEach(row => { row.hidden = reps !== '1'; });
+        const parts = rows.filter(row => !row.hidden).map(row => ({
+          distance: row.querySelector('[data-distance]').value.trim(),
+          zone: row.querySelector('[data-zone]').value.trim(),
+        }));
+        const block = window.milaFormatStandardSegment({
+          sets: read('sets'), reps, parts, pause: read('pause'), setPause: read('set-pause'), note: read('note'),
+        });
+        if (block) blocks.push(block);
+      });
+      training = blocks.join(' // ');
+      status.textContent = training;
+    } catch (error) {
+      status.textContent = 'Segment ' + activeSegment + ' — ' + error.message;
+    }
+    apply.disabled = !training;
+  }
+
+  button.addEventListener('click', () => { preview(); dialog.showModal(); });
+  dialog.addEventListener('input', preview);
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.matches('input')) event.preventDefault();
+    if (event.key === 'Escape') event.stopPropagation();
+  });
+  dialog.querySelector('[data-standard-cancel]').addEventListener('click', () => dialog.close());
+  apply.addEventListener('click', () => {
+    if (!training) return;
+    main.value = training;
+    main.dispatchEvent(new Event('input', {bubbles: true}));
+    main.dispatchEvent(new Event('change', {bubbles: true}));
+    dialog.close();
+  });
+};

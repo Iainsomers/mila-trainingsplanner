@@ -73,7 +73,7 @@
         #slotModal .slot-training-form > .compact-template-box { flex:0 0 auto; margin:.2rem .75rem .55rem; }
         #slotModal .strength-field-heading { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; padding-right:100px; min-height:30px; margin-bottom:.2rem; }
         #slotModal .strength-photo-upload { font-size:.75rem; padding:.1rem .4rem; }
-        #slotModal .main-field-heading { display:flex; align-items:center; gap:.4rem; padding-right:100px; min-height:26px; margin-bottom:.2rem; }
+        #slotModal .main-field-heading { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; padding-right:100px; min-height:26px; margin-bottom:.2rem; }
         #slotModal .main-field-heading .btn { font-size:.75rem; padding:.1rem .4rem; white-space:nowrap; }
         @media (max-width: 768px) {
           #slotModal .modal-content { max-height: 100dvh; }
@@ -231,6 +231,9 @@
                   <div class="main-field-heading">
                     <label class="form-label mb-0" for="slot-main-text"><b>Main</b></label>
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-adjust-main-pace>Adjust speed</button>
+                    {% if standardized_input_enabled %}
+                      <button type="button" class="btn btn-sm btn-outline-secondary" data-standard-input>Standard input</button>
+                    {% endif %}
                   </div>
                   <input type="hidden" name="main_pace_adjustments" value="{{ main_pace_adjustments_json }}">
                   {{ main_pace_ranges|json_script:"main-pace-ranges" }}
@@ -249,6 +252,9 @@
                       <button type="button" class="btn btn-sm btn-primary" data-pace-apply>Apply</button>
                     </div>
                   </dialog>
+                  {% if standardized_input_enabled %}
+                    {% include "core/partials/slot_standard_input.html" %}
+                  {% endif %}
                 {% else %}
                   <label class="form-label" for="slot-main-text"><b>Main</b></label>
                 {% endif %}
