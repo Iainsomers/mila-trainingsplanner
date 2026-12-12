@@ -283,3 +283,4 @@ Model F kan een doorlopende geplande Z1-afstand aan de hele opname koppelen binn
 Standard input is standaard beschikbaar voor trainers. Migratie `0185_remove_standardized_input_preference` verwijdert de oude Coach Settings-voorkeur. Test met `manage.py test core.tests_segment_order core.tests_alternative_progression` en `node core/tests_standard_input.js`.
 
 Segment 1 staat in het HTML-fragment van het trainingsinvoerveld. De Chrome-test voor een smal scherm laadt het fragment via `innerHTML`, initialiseert het via de plannerfunctie en controleert Add segment en Replace Main.
+Model F is voor alle atleten beschikbaar. De voormalige opt-in-kolom blijft ongebruikt in het schema voor compatibiliteit bij Render-uitrollen. Er is geen migratie nodig. Gerichte tests: `manage.py test core.tests_garmin_f core.tests_evaluation_session`.

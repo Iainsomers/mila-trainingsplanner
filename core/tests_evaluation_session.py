@@ -35,8 +35,6 @@ class EvaluationSessionTests(TestCase):
         self.assertNotContains(response, 'class="ayc-mobile-summary phase-')
 
     def test_page_contains_current_training_and_daypart_targets_on_desktop_and_mobile(self):
-        self.athlete.garmin_model_f_enabled = True
-        self.athlete.save(update_fields=["garmin_model_f_enabled"])
         TrainingSlot.objects.get(plan=self.plan, athlete=self.athlete, date=self.day, slot_index=1).segments.create(
             type="WU", text="Warmup-only label", order=0,
         )

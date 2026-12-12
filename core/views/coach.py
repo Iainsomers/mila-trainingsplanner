@@ -11923,7 +11923,6 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         "see_whole_training_in_week": athlete.see_whole_training_in_week,
         "see_desired_improvement_points": getattr(athlete, "see_desired_improvement_points", False),
         "garmin_fit_upload_enabled": getattr(athlete, "garmin_fit_upload_enabled", False),
-        "garmin_model_f_enabled": athlete.garmin_model_f_enabled,
         "garmin_model_f_auto_match": athlete.garmin_model_f_auto_match,
         "garmin_connection_enabled": getattr(athlete, "garmin_connection_enabled", False),
         "oura_connection_enabled": getattr(athlete, "oura_connection_enabled", False),
@@ -11997,7 +11996,6 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             form["garmin_fit_upload_enabled"] = getattr(athlete, "garmin_fit_upload_enabled", False)
         else:
             form["garmin_fit_upload_enabled"] = (request.POST.get("garmin_fit_upload_enabled") == "on")
-        form["garmin_model_f_enabled"] = athlete.garmin_model_f_enabled if self_view else request.POST.get("garmin_model_f_enabled") == "on"
         form["garmin_model_f_auto_match"] = request.POST.get("garmin_model_f_auto_match") == "on"
         form["garmin_connection_enabled"] = athlete.garmin_connection_enabled if self_view else request.POST.get("garmin_connection_enabled") == "on"
         if self_view:
@@ -12236,7 +12234,6 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
                     from core.views.garmin import revoke_connection
                     revoke_connection(athlete)
                     athlete.refresh_from_db(fields=["garmin_ai_withdrawn_at"])
-                athlete.garmin_model_f_enabled = form["garmin_model_f_enabled"]
                 athlete.garmin_connection_enabled = form["garmin_connection_enabled"]
                 previous_oura_enabled = bool(getattr(athlete, "oura_connection_enabled", False))
                 athlete.oura_connection_enabled = form["oura_connection_enabled"]

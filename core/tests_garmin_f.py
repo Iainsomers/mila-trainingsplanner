@@ -375,7 +375,7 @@ class GarminFEndpointTests(TestCase):
     def setUp(self):
         self.coach = get_user_model().objects.create_user(username="f-coach",is_staff=True)
         self.athlete = Athlete.objects.create(owner=self.coach,name="F Runner",birth_year=2000,gender="X",
-            garmin_model_f_enabled=True,garmin_connection_enabled=True,
+            garmin_connection_enabled=True,
             garmin_ai_consent_at=datetime.now(timezone.utc),garmin_ai_consent_version=CONSENT_VERSION)
         self.template,self.part,self.mapping,self.recovery=example()
         GarminActivitySummary.objects.create(athlete=self.athlete,activity_id="f-example",
@@ -639,17 +639,13 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(datetime.fromisoformat(starts[0]), datetime(2026, 11, 14, 10, tzinfo=timezone.utc))
         self.assertEqual([session["start"] for session in self.client.get(self.url).json()["results"]], starts)
 
-    def test_open_never_asks_ai_and_optin_enforced(self):
+    def test_model_f_opens_by_default_without_asking_ai(self):
         with patch("core.views.garmin_f.ask_model") as model:
             data=self.client.get(self.url).json()
             self.assertTrue(data["ok"])
             self.assertEqual(len(data["results"][0]["parts"][0]["watch_loads"]),7)
             self.assertEqual(data["results"][0]["parts"][0]["training_fields"],{})
             model.assert_not_called()
-        self.athlete.garmin_model_f_enabled=False;self.athlete.save()
-        self.assertEqual(self.client.get(self.url).status_code,403)
-        self.assertEqual(self.client.post(self.url,{}).status_code,403)
-        self.assertFalse(Athlete().garmin_model_f_enabled)
 
     def test_existing_coros_fit_cycling_uses_alternative_preview(self):
         self.athlete.coros_connection_enabled = True
@@ -986,8 +982,6 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual([l["seconds"] for l in _watch_segment_loads(first)],[240,230])
         totals=_ayc_slot_loads_for_totals(slot,self.athlete)
         self.assertEqual(sum(l["meters"] for l in totals if l["zone"]=="3"),500)
-        self.athlete.garmin_model_f_enabled=False;self.athlete.save()
-        self.assertEqual(self.client.post(url,payload).status_code,403)
 
     def test_other_coach_denied_and_manual_without_ai_consent(self):
         other=get_user_model().objects.create_user(username="other-f",is_staff=True)
@@ -1000,22 +994,11 @@ class GarminFEndpointTests(TestCase):
             self.assertEqual(self.assign("match").status_code,403)
             model.assert_not_called()
 
-    def test_coach_controls_optin_athlete_cannot_change_it(self):
-        self.athlete.name="Runner One";self.athlete.gender="V";self.athlete.save()
-        runner=get_user_model().objects.create_user(username="f-runner",first_name="Runner",last_name="One")
+    def test_athlete_info_hides_model_f_toggle_but_keeps_auto_match(self):
         settings_url=reverse("coach_athlete_edit",args=[self.athlete.pk])
-        self.assertContains(self.client.get(settings_url),'id="garmin_model_f_enabled"')
-        payload=dict(name="Runner One",gender="V",birth_year="2000",zone_method="manual",
-                     z1_pace="6:00",z2_pace="5:30",z3_pace="5:00",z4_pace="4:30",z5_pace="4:00")
-        self.assertEqual(self.client.post(settings_url,payload).status_code,302)
-        self.athlete.refresh_from_db();self.assertFalse(self.athlete.garmin_model_f_enabled)
-        self.client.force_login(runner)
-        self.assertNotContains(self.client.get(reverse("athlete_settings")),'id="garmin_model_f_enabled"')
-        self.client.post(reverse("athlete_settings"),dict(payload,garmin_model_f_enabled="on"))
-        self.athlete.refresh_from_db();self.assertFalse(self.athlete.garmin_model_f_enabled)
-        self.client.force_login(self.coach)
-        self.assertEqual(self.client.post(settings_url,dict(payload,garmin_model_f_enabled="on")).status_code,302)
-        self.athlete.refresh_from_db();self.assertTrue(self.athlete.garmin_model_f_enabled)
+        settings = self.client.get(settings_url)
+        self.assertNotContains(settings, 'id="garmin_model_f_enabled"')
+        self.assertContains(settings, 'id="garmin_model_f_auto_match"')
 
     def test_identical_main_fields_keep_distinct_source_times(self):
         self.template["main1"]="1000m z2"

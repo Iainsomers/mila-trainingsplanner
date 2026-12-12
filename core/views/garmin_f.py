@@ -219,7 +219,7 @@ def garmin_type_f_ayc_view(request):
         if athlete and str(athlete.pk) != athlete_id:
             athlete = None
     availability_only = request.method == "GET" and request.GET.get("availability") == "1"
-    if not athlete or (not availability_only and not athlete.garmin_model_f_enabled):
+    if not athlete:
         return JsonResponse({"ok": False, "message": "Model F is unavailable for this athlete."}, status=403)
     measured = copy(request)
     measured.method = "GET"

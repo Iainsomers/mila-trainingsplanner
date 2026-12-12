@@ -504,6 +504,7 @@ class Athlete(models.Model):
     device_time_zone = models.CharField(max_length=64, blank=True, default="")
     oura_next_check_at = models.DateTimeField(null=True, blank=True)
     oura_last_check_at = models.DateTimeField(null=True, blank=True)
+    # Legacy column retained for compatibility during deployments.
     garmin_model_f_enabled = models.BooleanField(default=False)
     garmin_model_f_auto_match = models.BooleanField(default=False)
     garmin_connection_enabled = models.BooleanField(default=False)
