@@ -389,6 +389,36 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_match_uses_preview_margin_and_finds_recovery_for_edited_nominal_distances(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        laps = [(1506.02, 377.47), (75.3, 13.69), (108.79, 32.57), (74.58, 13.02),
+                (270.25, 248.98), (1257.01, 239.13), (291.49, 120.12), (1256.79, 238.73),
+                (308.84, 296.30), (1041.38, 190.09), (113.89, 89.52), (1042.54, 191.04),
+                (177.26, 121.51), (833.21, 138.54), (327.16, 293.45), (3405.33, 1082.31)]
+        activity.analysis_data = {"laps": [dict(distance=m, elapsed_time=s) for m, s in laps]}
+        activity.distance_m = sum(m for m, _ in laps)
+        activity.duration_s = round(sum(s for _, s in laps))
+        activity.save(update_fields=["analysis_data", "distance_m", "duration_s"])
+        self.template = dict(wu="1506m", main1="2×75 m Z4>Z5 p33", main2="2×1200 m Z2 p120",
+                             main3="2×1000 m Z2 p90", main4="800 m Z3", cd="3405m")
+        self.mapping = dict(wu=[[1]], main1=[[2], [4]], cd=[[16]])
+        self.recovery = []
+        pace_zones = dict(zip((round(m, 2) for m, _ in laps), (1, 4, 1, 5, 1, 3, 1, 3, 1, 4, 1, 4, 1, 5, 1, 1)))
+        with patch("core.views.garmin_f.ask_model") as model, patch(
+            "core.views.garmin_f.lap_zone_paces",
+            side_effect=lambda meters, *_: (f"Z{pace_zones[round(meters, 2)]}", ""),
+        ):
+            data = self.assign("match").json()
+        model.assert_not_called()
+        self.assertTrue(data["ok"], data)
+        self.assertIn("validation", data)
+        self.assertEqual(data["mapping"]["main2"], [[6], [8]])
+        self.assertEqual(data["mapping"]["main3"], [[10], [12]])
+        self.assertEqual(data["mapping"]["main4"], [[14]])
+        self.assertEqual(data["recovery"], [3, 5, 7, 9, 11, 13, 15])
+        self.assertIn("2×1200 m Z2 p120", data["fields"]["main"])
+        self.assertAlmostEqual(data["watch_loads"][5]["meters"], 1257.01)
+
     def test_reviewed_1500m_intervals_with_two_deviations_can_be_used(self):
         activity = GarminActivitySummary.objects.get(athlete=self.athlete)
         laps = [(2981.57, 813), (1495.49, 338), (41.15, 59), (1497.3, 328), (39.62, 60),

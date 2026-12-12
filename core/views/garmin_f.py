@@ -463,13 +463,16 @@ def garmin_type_f_ayc_view(request):
                 load.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"} for key in ("pace_zone", "hr_zone")
             )
         expected = {key: segment_targets(key, value) for key, value in template.items()}
-        mapping = find_laps(facts, expected, mapping, set(recovery) | set(excluded), template)
+        mapping = find_laps(
+            facts, expected, mapping, set(recovery) | set(excluded), template,
+            distance_margin=preview_distance_tolerance,
+        )
         context = {
             "immutable_template": template,
             "expanded_targets": {
                 key: [
-                    {"meters": m, "min_meters": max(0, m - distance_tolerance(m)),
-                     "max_meters": m + distance_tolerance(m)} if m else {"seconds": s}
+                    {"meters": m, "min_meters": max(0, m - preview_distance_tolerance(m)),
+                     "max_meters": m + preview_distance_tolerance(m)} if m else {"seconds": s}
                     for m, s, _ in reps
                 ] for key, reps in expected.items()
             },
@@ -501,8 +504,8 @@ def garmin_type_f_ayc_view(request):
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
                                         distance_margin=paused_interval_distance_margin if paused else (
-                                            preview_distance_tolerance if prefill or action == "manual" else distance_tolerance),
-                                        excluded=excluded, allow_reviewed_deviations=action in {"suggest", "manual"})
+                                            preview_distance_tolerance if prefill or action in {"manual", "match"} else distance_tolerance),
+                                        excluded=excluded, allow_reviewed_deviations=action in {"suggest", "manual", "match"})
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]

@@ -608,7 +608,7 @@ def paused_interval_mapping(facts, expected, entered, excluded):
     return mapping, sorted(omitted)
 
 
-def find_laps(facts, expected, entered, recovery, template=None):
+def find_laps(facts, expected, entered, recovery, template=None, *, distance_margin=distance_tolerance):
     """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)
     keys = tuple(expected)
@@ -632,10 +632,10 @@ def find_laps(facts, expected, entered, recovery, template=None):
                 continue
             if fixed:
                 continue
-            forward = first_complete_match(candidates, reps, recovery)
+            forward = first_complete_match(candidates, reps, recovery, distance_margin=distance_margin)
             if not forward:
                 continue
-            backward = first_complete_match(candidates[::-1], reps[::-1], recovery)
+            backward = first_complete_match(candidates[::-1], reps[::-1], recovery, distance_margin=distance_margin)
             if backward and forward == [group[::-1] for group in reversed(backward)]:
                 mapping[key] = forward
                 filled += 1
@@ -647,7 +647,7 @@ def find_laps(facts, expected, entered, recovery, template=None):
                 len(work) == len(reps)
                 and all(not expected[field] or mapping.get(field) for field in keys[index+1:])
                 and all(zone in {"3", "4", "5", "6"}
-                        and matches_target(lap["distance_m"], lap["duration_s"], m, s)
+                        and matches_target(lap["distance_m"], lap["duration_s"], m, s, distance_margin=distance_margin)
                         for lap, (m, s, zone) in zip(work, reps))
             ):
                 mapping[key] = [[lap["lap"]] for lap in work]
