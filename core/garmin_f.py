@@ -656,7 +656,7 @@ def find_laps(facts, expected, entered, recovery, template=None):
             return mapping
 
 
-def interval_recovery_laps(raw, groups, expected, distance_margin):
+def interval_recovery_laps(raw, groups, expected, distance_margin, *, allow_reviewed_deviations=False):
     """Recognize alternating single-lap work and clearly slower recovery."""
     if len(groups) < 3 or len(groups) != len(expected):
         return set()
@@ -670,9 +670,10 @@ def interval_recovery_laps(raw, groups, expected, distance_margin):
     if any(right != left + 2 for left, right in zip(ids, ids[1:])):
         return set()
     deviations = [abs(float(raw[i-1]["meters"]) - target) for i in ids]
+    allowed_deviations = len(ids) // 2 if allow_reviewed_deviations else 1
     if max(deviations) > max(distance_margin(target), target * .10) or sum(
         deviation > distance_margin(target) for deviation in deviations
-    ) > 1:
+    ) > allowed_deviations:
         return set()
     for left, right in zip(ids, ids[1:]):
         recovery = raw[left]
@@ -684,7 +685,7 @@ def interval_recovery_laps(raw, groups, expected, distance_margin):
 
 
 def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance,
-                    excluded=None):
+                    excluded=None, allow_reviewed_deviations=False):
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
         raise ValueError("Choose Speed or HR for zone determination.")
@@ -721,7 +722,9 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             raise ValueError(f"{LABELS[key]}: Enter the source laps as groups.")
         if len(groups) != len(expected):
             raise ValueError(f"{LABELS[key]}: Expected {len(expected)} lap groups, assigned {len(groups)}. Enter one group per rep.")
-        cadence = interval_recovery_laps(raw, groups, expected, distance_margin) if key in MAIN_FIELDS else set()
+        cadence = interval_recovery_laps(
+            raw, groups, expected, distance_margin, allow_reviewed_deviations=allow_reviewed_deviations,
+        ) if key in MAIN_FIELDS else set()
         interval_recovery.update(cadence)
         for number, (ids, (meters, seconds, zone)) in enumerate(zip(groups, expected), start=1):
             label = f"{LABELS[key]}, group {number}"

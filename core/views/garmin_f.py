@@ -502,7 +502,7 @@ def garmin_type_f_ayc_view(request):
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
                                         distance_margin=paused_interval_distance_margin if paused else (
                                             preview_distance_tolerance if prefill or action == "manual" else distance_tolerance),
-                                        excluded=excluded)
+                                        excluded=excluded, allow_reviewed_deviations=action in {"suggest", "manual"})
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
