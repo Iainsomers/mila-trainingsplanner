@@ -1362,7 +1362,12 @@
       </select>
     </div>
 
-
+    {% if show_zone_adjustments %}
+    <div>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="adjust-zones-open">Adjust zones</button>
+      <div class="small text-danger" id="adjust-zones-selection-error" role="status"></div>
+    </div>
+    {% endif %}
     <div>
       <a href="{{ prev_url }}" class="btn btn-sm btn-outline-secondary">← Previous week</a>
       <a href="{{ next_url }}" class="btn btn-sm btn-outline-secondary">Next week →</a>
@@ -1393,6 +1398,7 @@
   </div>
 </form>
 {% if individual_plans_day_cards %}</details>{% endif %}
+{% if show_zone_adjustments %}{% include "core/partials/adjust_zones_dialog.html" %}{% endif %}
 
 {% if selected_athletes %}
   {% if individual_plans_day_cards %}

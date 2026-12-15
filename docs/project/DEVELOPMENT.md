@@ -284,3 +284,4 @@ Standard input is standaard beschikbaar voor trainers. Migratie `0185_remove_sta
 
 Segment 1 staat in het HTML-fragment van het trainingsinvoerveld. De Chrome-test voor een smal scherm laadt het fragment via `innerHTML`, initialiseert het via de plannerfunctie en controleert Add segment en Replace Main.
 Model F is voor alle atleten beschikbaar. De voormalige opt-in-kolom blijft ongebruikt in het schema voor compatibiliteit bij Render-uitrollen. Er is geen migratie nodig. Gerichte tests: `manage.py test core.tests_garmin_f core.tests_evaluation_session`.
+Migratie `0186_temporary_zone_adjustments` voegt de coachinstelling en de periodeconfiguratie per atleet toe. De schakelaar stuurt toegang tot de editor. Reeds opgeslagen periodes blijven gelden tot hun einddatum. De richttijdannotatie gebruikt de datum van de sessie in Individual Plans, Diary en DCO.

@@ -1,0 +1,156 @@
+<dialog id="adjust-zones-dialog" class="border rounded shadow p-3" style="width:min(36rem,calc(100% - 1rem));max-height:90dvh;overflow:auto" aria-labelledby="adjust-zones-title">
+  <h2 class="h6" id="adjust-zones-title">Adjust zones</h2>
+  <form id="adjust-zones-form">
+    {% csrf_token %}
+    <div class="table-responsive">
+      <table class="table table-sm align-middle" style="min-width:20rem">
+        <thead><tr><th>Zone</th><th>Current</th><th>Adjustment</th><th>New</th></tr></thead>
+        <tbody>
+          {% for zone in "12345" %}
+          <tr data-adjust-zone="{{ zone }}">
+            <th scope="row">Z{{ zone }}</th><td data-current class="text-nowrap"></td>
+            <td><div class="input-group input-group-sm flex-nowrap" style="min-width:7rem">
+              <button type="button" class="btn btn-outline-secondary" data-step="-5" aria-label="Make Z{{ zone }} five seconds faster">▼</button>
+              <input class="form-control text-center" aria-label="Z{{ zone }} adjustment in minutes and seconds" autocomplete="off">
+              <button type="button" class="btn btn-outline-secondary" data-step="5" aria-label="Make Z{{ zone }} five seconds slower">▲</button>
+            </div></td><td data-new class="text-nowrap"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="form-text mt-0">Paces in min/km. Use + for slower or − for faster.</p>
+    <div class="d-flex flex-wrap gap-3 align-items-end mb-3">
+      <label class="small">Start date<input type="date" name="start" class="form-control form-control-sm" required></label>
+      <label class="small">End date<input type="date" name="end" class="form-control form-control-sm" required></label>
+      <label class="form-check form-switch mb-1">
+        <input type="checkbox" class="form-check-input" name="taper" role="switch"> Gradually return to baseline
+      </label>
+    </div>
+    <p class="small text-danger mb-2" data-zone-error role="status"></p>
+    <div class="d-flex justify-content-end gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-cancel>Cancel</button>
+      <button type="submit" class="btn btn-sm btn-primary" data-save>Save</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(() => {
+  const open = document.getElementById('adjust-zones-open');
+  const selectionError = document.getElementById('adjust-zones-selection-error');
+  const dialog = document.getElementById('adjust-zones-dialog');
+  const form = document.getElementById('adjust-zones-form');
+  const rows = [...form.querySelectorAll('[data-adjust-zone]')];
+  const error = form.querySelector('[data-zone-error]');
+  const save = form.querySelector('[data-save]');
+  const start = form.elements.start;
+  const end = form.elements.end;
+  let endpoint, baseline, customEnd;
+  const format = seconds => Math.floor(Math.abs(seconds) / 60) + ':' + String(Math.abs(seconds) % 60).padStart(2, '0');
+  const signed = seconds => (seconds < 0 ? '−' : seconds ? '+' : '') + format(seconds);
+  const parse = value => {
+    const match = /^([+−-]?)(\d+):([0-5]\d)$/.exec(value.trim());
+    if (!match) return NaN;
+    return (match[1] === '-' || match[1] === '−' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]));
+  };
+  function preview() {
+    const offsets = {};
+    for (const row of rows) {
+      const zone = row.dataset.adjustZone;
+      const input = row.querySelector('input');
+      const value = input.disabled ? 0 : parse(input.value);
+      const valid = Number.isSafeInteger(value) && (!value || baseline[zone] + value > 0);
+      input.setCustomValidity(valid ? '' : 'Enter a signed pace adjustment such as +0:20 or −0:07.');
+      row.querySelector('[data-new]').textContent = valid && baseline[zone] != null ? format(baseline[zone] + value) : '—';
+      offsets[zone] = value;
+    }
+    return offsets;
+  }
+  async function request(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Zone adjustments could not be loaded.');
+    return data;
+  }
+  open.addEventListener('click', async () => {
+    selectionError.textContent = '';
+    const selected = open.form.querySelectorAll('[data-flex-athlete-checkbox]:checked');
+    if (selected.length !== 1) {
+      selectionError.textContent = 'Select exactly one athlete to adjust zones.';
+      return;
+    }
+    open.disabled = true;
+    endpoint = '{% url "flex_planner" %}?zone_adjustment=' + encodeURIComponent(selected[0].value);
+    try {
+      const data = await request(endpoint);
+      const settings = data.settings;
+      baseline = data.baseline;
+      customEnd = Boolean(settings.end);
+      dialog.querySelector('h2').textContent = 'Adjust zones · ' + data.athlete;
+      start.value = settings.start || data.today;
+      start.min = data.today;
+      end.value = settings.end || data.default_end;
+      end.min = start.value;
+      form.elements.taper.checked = Boolean(settings.taper);
+      for (const row of rows) {
+        const zone = row.dataset.adjustZone;
+        row.style.setProperty('--bs-table-bg', flexZoneColor(zone));
+        row.querySelector('[data-current]').textContent = baseline[zone] == null ? '—' : format(baseline[zone]);
+        row.querySelector('input').value = signed(settings.offsets?.[zone] || 0);
+        row.querySelectorAll('input, button').forEach(control => { control.disabled = baseline[zone] == null; });
+      }
+      error.textContent = '';
+      preview();
+      dialog.showModal();
+    } catch (issue) {
+      selectionError.textContent = issue.message;
+    } finally {
+      open.disabled = false;
+    }
+  });
+  function step(input, seconds) {
+    const current = parse(input.value);
+    input.value = signed((Number.isFinite(current) ? current : 0) + seconds);
+    preview();
+  }
+  form.addEventListener('click', event => {
+    const button = event.target.closest('[data-step]');
+    if (button) step(button.parentNode.querySelector('input'), Number(button.dataset.step));
+  });
+  form.addEventListener('keydown', event => {
+    if (!event.target.matches('[data-adjust-zone] input') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    step(event.target, event.key === 'ArrowUp' ? 5 : -5);
+  });
+  form.addEventListener('input', preview);
+  end.addEventListener('change', () => { customEnd = true; });
+  start.addEventListener('change', () => {
+    end.min = start.value;
+    if (!customEnd && start.value) {
+      const date = new Date(start.value + 'T00:00:00Z');
+      date.setUTCDate(date.getUTCDate() + 56);
+      end.value = date.toISOString().slice(0, 10);
+    }
+  });
+  form.querySelector('[data-cancel]').addEventListener('click', () => dialog.close());
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const offsets = preview();
+    if (!form.reportValidity()) return;
+    save.disabled = true;
+    error.textContent = '';
+    try {
+      await request(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
+        body: JSON.stringify({start: start.value, end: end.value, taper: form.elements.taper.checked, offsets}),
+      });
+      window.location.reload();
+    } catch (issue) {
+      error.textContent = issue.message;
+    } finally {
+      save.disabled = false;
+    }
+  });
+})();
+</script>

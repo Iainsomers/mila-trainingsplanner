@@ -14,6 +14,10 @@
     {% csrf_token %}
     <div class="card-body">
       <h2 class="h5 mb-3">Planning</h2>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="zone-adjustments-enabled" name="zone_adjustments_enabled" {% if zone_adjustments_enabled %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
+        <label class="form-check-label" for="zone-adjustments-enabled">Temporary zone adjustments</label>
+      </div>
       <div class="form-check form-switch">
         <input class="form-check-input" type="checkbox" role="switch" id="detailed-camps-enabled" name="detailed_camps_enabled" {% if detailed_camps_enabled %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
         <label class="form-check-label" for="detailed-camps-enabled">Planning Camps</label>

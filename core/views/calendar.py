@@ -49,6 +49,7 @@ from core.stats import active_pause_distance_m, base_week_stats, athlete_week_st
 from core.parser import implicit_timed_set_seconds, parse_segment_text
 from core.training_text import display_long_durations, display_pause_times, split_main_segments
 from core.wucd import apply_auto_wucd_texts
+from core.zone_adjustments import ZONES, offsets_for_day
 from .common import (
     _calendar_display_mode,
     _get_selected_plan,
@@ -1165,11 +1166,59 @@ def _get_athlete_year_flex_plan(user, athlete, start, end):
     )
 
 
+def _flex_zone_adjustment(request, is_trainer):
+    owner = _active_coach_user(request)
+    if not is_trainer or not _can_edit_coach_owner(request, owner.pk) or not CoachSettings.objects.filter(
+        user=owner, zone_adjustments_enabled=True,
+    ).exists():
+        return JsonResponse({"error": "Zone adjustments are unavailable."}, status=403)
+    raw_pk = request.GET.get("zone_adjustment", "")
+    pk = int(raw_pk) if re.fullmatch(r"[0-9]{1,18}", raw_pk) else None
+    athlete = _filter_accessible(Athlete.objects.all(), request).filter(pk=pk).first()
+    if not athlete:
+        return JsonResponse({"error": "Athlete not found."}, status=404)
+    today = timezone.localdate()
+    baseline = {}
+    for zone in ZONES:
+        speed = _zone_speed_mps(athlete, "Z" + zone)
+        baseline[zone] = round(1000 / speed) if speed > 0 else None
+    if request.method == "GET":
+        return JsonResponse({
+            "athlete": athlete.name, "baseline": baseline, "settings": athlete.temporary_zone_adjustment,
+            "today": today.isoformat(), "default_end": (today + timedelta(weeks=8)).isoformat(),
+        })
+    if request.method != "POST":
+        return JsonResponse({"error": "Unsupported method."}, status=405)
+    try:
+        data = json.loads(request.body)
+        start, end = date.fromisoformat(data["start"]), date.fromisoformat(data["end"])
+        taper, offsets = data["taper"], data["offsets"]
+        if start < today:
+            return JsonResponse({"error": "Start date cannot be in the past."}, status=400)
+        if end < start or (taper and end == start):
+            return JsonResponse({"error": "Choose a valid end date for this period."}, status=400)
+        if type(taper) is not bool or not isinstance(offsets, dict) or set(offsets) != set(ZONES) or any(
+            type(seconds) is not int or abs(seconds) > 2**53 - 1
+            or (seconds and (baseline[zone] is None or baseline[zone] + seconds <= 0))
+            for zone, seconds in offsets.items()
+        ):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": "Enter valid pace adjustments and dates."}, status=400)
+    athlete.temporary_zone_adjustment = {
+        "start": start.isoformat(), "end": end.isoformat(), "taper": taper, "offsets": offsets,
+    }
+    athlete.save(update_fields=["temporary_zone_adjustment"])
+    return JsonResponse({"ok": True})
+
+
 @login_required
 def flex_planner_view(request):
     """Show Individual Plans and save the trainer's week preference."""
     week_options = (1, 2, 3, 4, 5, 12, 26, 100)
     is_trainer = request.user.is_staff or request.user.is_superuser
+    if "zone_adjustment" in request.GET:
+        return _flex_zone_adjustment(request, is_trainer)
     if request.method == "POST":
         if not is_trainer:
             return HttpResponse("Not allowed", status=403)
@@ -1603,7 +1652,7 @@ def flex_planner_view(request):
                                 no_plan = False
 
                     slot = _clone_slot_for_display(slot)
-                    _annotate_slot_segment_display_times(slot, athlete)
+                    _annotate_slot_segment_display_times(slot, athlete, day=day)
 
                     target_cells.append({
                         "day": day,
@@ -1745,6 +1794,7 @@ def flex_planner_view(request):
             "max_weeks": max(week_options),
             "show_session_km": coach_settings.see_session_km,
             "pause_mode": coach_settings.pause_mode,
+            "show_zone_adjustments": is_trainer and coach_settings.zone_adjustments_enabled and _active_coach_can_edit(request),
             "individual_plans_day_cards": (coach_settings.individual_plans_day_cards
                 if coach_settings.user_id == request.user.id else CoachSettings.objects.filter(
                     user=request.user, individual_plans_day_cards=True,
@@ -2635,7 +2685,7 @@ def _single_watch_rep_display(seg, actual_loads):
     return f"{distance}m - {duration} - {pace}/km" if duration and pace else ""
 
 
-def _annotate_slot_segment_display_times(slot, athlete):
+def _annotate_slot_segment_display_times(slot, athlete, *, day=None):
     from core.strength import is_pilates
     if not slot:
         return slot
@@ -2646,6 +2696,9 @@ def _annotate_slot_segment_display_times(slot, athlete):
         return slot
 
     source = str(getattr(slot, "source", ""))
+    adjustments = dict(getattr(slot, "main_pace_adjustments", {}) or {})
+    for zone, seconds in offsets_for_day(getattr(athlete, "temporary_zone_adjustment", None), day).items():
+        adjustments[zone] = adjustments.get(zone, 0) + seconds
     ordered_rep_loads = {}
     if source in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}:
         from core.watch_processing import processed_main_reps
@@ -2724,9 +2777,8 @@ def _annotate_slot_segment_display_times(slot, athlete):
                      f"{_format_min_km_range([seconds * 1000 / meters])}")
         else:
             label = (_watch_actual_time_label(actual_loads, seg) if is_watch_segment else
-                     _segment_rep_time_label(athlete, seg, getattr(slot, "main_pace_adjustments", None)))
+                     _segment_rep_time_label(athlete, seg, adjustments))
             if athlete and label and not is_watch_segment and seg.type == "CORE" and _segment_rep_distances_m(seg):
-                adjustments = getattr(slot, "main_pace_adjustments", {})
                 if any(zone in adjustments for zone in _segment_zone_labels(seg)):
                     speeds = [_main_zone_speed(athlete, zone, adjustments) for zone in _segment_zone_labels(seg)]
                     pace_label = _format_min_km_range([1000 / speed for speed in speeds if speed])
@@ -4534,8 +4586,8 @@ def athlete_year_calendar_view(request):
 
             slot1 = _clone_slot_for_display(slot1)
             slot2 = _clone_slot_for_display(slot2)
-            _annotate_slot_segment_display_times(slot1, selected_athlete)
-            _annotate_slot_segment_display_times(slot2, selected_athlete)
+            _annotate_slot_segment_display_times(slot1, selected_athlete, day=day)
+            _annotate_slot_segment_display_times(slot2, selected_athlete, day=day)
 
             cells1.append({
                 "day": day,

@@ -38,6 +38,7 @@ class CoachSettings(models.Model):
     """
     Persistente coach-voorkeuren (per ingelogde User).
     """
+    zone_adjustments_enabled = models.BooleanField(default=False)
     PAUSE_MODE_ALWAYS_STATIC = "always_static"
     PAUSE_MODE_ACTIVE_UNLESS_PP = "active_unless_pp"
     PAUSE_MODE_CHOICES = [
@@ -548,6 +549,7 @@ class Athlete(models.Model):
         default=dict,
         blank=True,
     )
+    temporary_zone_adjustment = models.JSONField(default=dict, blank=True)
     lactate_lt1 = models.CharField(max_length=80, blank=True, default="")
     lactate_lt2 = models.CharField(max_length=80, blank=True, default="")
 
