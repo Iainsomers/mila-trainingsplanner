@@ -980,6 +980,9 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(data["recovery"], [3, 5])
 
     def test_manual_save_clock_diary_and_tamper(self):
+        GarminActivitySummary.objects.filter(athlete=self.athlete).update(device_name="fēnix 8")
+        session = self.client.get(self.url).json()["results"][0]
+        self.assertEqual(session["garmin_attributions"], ["Garmin fēnix 8"])
         self.template.update(wu="1000m", cd="1000m")
         data=self.assign().json()
         self.assertTrue(data["ok"],data)
@@ -1000,6 +1003,16 @@ class GarminFEndpointTests(TestCase):
         slot.refresh_from_db()
         self.assertEqual(slot.source,"watch_f")
         self.assertEqual(slot.core_text(),fields["main"])
+        self.assertEqual(slot.watch_loads[0]["garmin_attributions"], ["Garmin fēnix 8"])
+        diary_url = reverse("athlete_year_calendar") + "?" + urlencode({
+            "athlete": self.athlete.pk, "start": "2026-11-09",
+        })
+        self.assertContains(self.client.get(diary_url), 'data-garmin-source>Garmin fēnix 8<')
+        # Older Model F saves can look up the exact recording by start time.
+        for load in slot.watch_loads:
+            load.pop("garmin_attributions")
+        slot.save(update_fields=["watch_loads"])
+        self.assertContains(self.client.get(diary_url), 'data-garmin-source>Garmin fēnix 8<')
         from core.views.calendar import _annotate_slot_segment_display_times
         display_slot=TrainingSlot.objects.prefetch_related("segments").get(pk=slot.pk)
         _annotate_slot_segment_display_times(display_slot,self.athlete)

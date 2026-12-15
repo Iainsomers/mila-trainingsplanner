@@ -53,6 +53,19 @@ class GarminPushTests(TestCase):
         self.assertEqual(GarminActivitySummary.objects.count(), 1)
         self.assertEqual(GarminActivitySummary.objects.get().distance_m, 15000)
 
+    def test_device_name_survives_summary_and_details_redelivery_without_model(self):
+        item = {**self.item, "deviceName": " Forerunner 965 "}
+        self.assertEqual(self.push([item]).status_code, 200)
+        self.assertEqual(self.push().status_code, 200)
+        details = self.client.post(self.url, json.dumps({"activityDetails": [
+            {"summary": {**self.item, "durationInSeconds": 3600}, "samples": []}
+        ]}), content_type="application/json")
+        self.assertEqual(details.status_code, 200)
+        self.assertEqual(GarminActivitySummary.objects.get().device_name, "Forerunner 965")
+        self.client.force_login(self.coach)
+        page = self.client.get(reverse("garmin_athlete_activities", args=[self.athlete.pk]))
+        self.assertContains(page, "Garmin Forerunner 965")
+
     def test_activity_diagnostics_distinguish_summary_details_and_fit_upload(self):
         from core.models import GarminActivity
         self.push()

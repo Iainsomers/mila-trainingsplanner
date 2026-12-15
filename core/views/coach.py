@@ -37,6 +37,7 @@ from core.focus_point_import import (
 )
 from core.fit_reader import fit_bytes_from_upload, json_safe_fit_data, parse_fit
 from core.models import GarminActivity
+from core.garmin_attribution import fit_garmin_label, garmin_label
 from core.models import TrainingPlan, Athlete, AthleteActivityEvent, AthleteDailyVital, Group, PlanMembership, CoachAccess, CoachSettings, CoachEvaluationSharing, MatchOverview, MatchAthleteRecord, EvaluationQuestionnaire, EvaluationQuestion, EvaluationResponse, FocusPointComment, AthleteFocusPoint, NewFeature, PlannedChange, PlanLike, TrainingSlot, PlanWeekPhase, UserWish, WishLike, YearPlannerEntry, YearPlannerWhereabout, SavedTrainingTemplate, StandardStrengthProgram, StandardStrengthExercise, RaceEvent, RaceEventDistance, RaceEntry, RaceAttendance, AthleteBasePlanningBlock, AthleteBasePlanningSlot, PolarConnection
 from core.parser import parse_segment_text
 from core.stats import STATS_VERSION_KEY
@@ -677,8 +678,12 @@ def garmin_uploads_view(request):
             "id", "activity_start", "original_filename", "parsed_data", "uploaded_at"
         )[:100]
     ) if selected_athlete else []
+    for activity in saved_activities:
+        parsed = activity.parsed_data or {}
+        activity.garmin_attribution = fit_garmin_label(parsed.get("file_id"), parsed.get("coros_mcp_label"))
     from core.views.garmin import fit_ai_allowed
     return render(request, "core/garmin_uploads.html", {
+        "preview_attribution": fit_garmin_label(preview.get("file_id")) if preview else "",
         "can_change_fit_ai": is_athlete_user,
         "fit_ai_allowed": fit_ai_allowed(selected_athlete),
         "athletes": athletes,
@@ -5838,6 +5843,7 @@ def garmin_type_c_ayc_view(request, model="C"):
                 alt_part['alternative_laps'] = []
             summary_results.append({
                 'name': f'Garmin activity {received.activity_id}',
+                'garmin_attributions': [garmin_label(received.device_name)],
                 'activity_metrics': parsed.get('activity_metrics', {}),
                 'start': timezone.localtime(received.activity_start).isoformat(),
                 'distance': f'{received.distance_m:g}' if received.distance_m is not None else 'NA',
@@ -5859,7 +5865,8 @@ def garmin_type_c_ayc_view(request, model="C"):
                         parsed['laps'] = [dict(original,timer_time=received.duration_s,
                             paused_time=wall-received.duration_s)]
             saved_activities.append(SimpleNamespace(activity_start=received.activity_start,
-                original_filename=f"Garmin activity {received.activity_id}", parsed_data=parsed, raw_file=b""))
+                original_filename=f"Garmin activity {received.activity_id}", parsed_data=parsed, raw_file=b"",
+                garmin_attribution=garmin_label(received.device_name)))
         else:
             if parsed:
                 detail_message = "Activity Details have been received, but usable lap data is missing."
@@ -5878,6 +5885,7 @@ def garmin_type_c_ayc_view(request, model="C"):
                 detail_message = "Only the activity summary is stored for this recording. No Activity Details have been stored yet, including after any resend request."
                 detail_status = "summary_only"
             summary_results.append({"name": f"Garmin activity {received.activity_id}",
+                "garmin_attributions": [garmin_label(received.device_name)],
                 "detail_status": detail_status,
                 "activity_metrics": parsed.get("activity_metrics",{}),
                 "start": timezone.localtime(received.activity_start).isoformat(),
@@ -5993,6 +6001,10 @@ def garmin_type_c_ayc_view(request, model="C"):
         activity_start = saved.activity_start
         if activity_start:
             activity_start = timezone.localtime(activity_start).isoformat()
+        garmin_attribution = getattr(saved, "garmin_attribution", "") or fit_garmin_label(
+            parsed.get("file_id"), parsed.get("coros_mcp_label"),
+        )
+        garmin_attributions = [garmin_attribution] if garmin_attribution else []
         if is_fit_cycling:
             from .polar_raw import lap_rows, number
             metrics = {"sport": "CYCLING", "average_hr": session_data.get("avg_heart_rate")}
@@ -6003,6 +6015,7 @@ def garmin_type_c_ayc_view(request, model="C"):
             ]
             summary_results.append({
                 "is_fit_upload": isinstance(saved, GarminActivity),
+                "garmin_attributions": garmin_attributions,
                 "name": saved.original_filename or "FIT activity",
                 "start": activity_start or human.get("activity_start", ""),
                 "distance": f"{float(distance_m):g}",
@@ -6013,6 +6026,7 @@ def garmin_type_c_ayc_view(request, model="C"):
             continue
         session = {
             "is_fit_upload": isinstance(saved, GarminActivity),
+            "garmin_attributions": garmin_attributions,
             "name": saved.original_filename or "Garmin activity",
             "startTime": activity_start or human.get("activity_start", ""),
             "distanceMeters": distance_m,
@@ -6115,6 +6129,7 @@ def garmin_type_c_ayc_view(request, model="C"):
     matched_sessions = [s for s in session_exercises if not guided or s.get('startTime', '') == request.GET.get('suggestion_session')]
     for session, result in zip(matched_sessions, results):
         result["is_fit_upload"] = bool(session.get("is_fit_upload"))
+        result["garmin_attributions"] = session["garmin_attributions"]
         for part in result.get("parts") or []:
             watch_loads = type_a_watch_loads(session, athlete)
             facts = [{'lap':index, 'distance_m':load['meters'], 'duration_s':load['seconds'],
@@ -6295,6 +6310,11 @@ def garmin_type_c_ayc_view(request, model="C"):
                 part.pop('ai_structure_warning', None)
                 part.pop('analysis_note', None)
     results.extend(summary_results)
+    for result in results:
+        if result.get("garmin_attributions"):
+            for part in result.get("parts", []):
+                for load in part.get("watch_loads") or []:
+                    load["garmin_attributions"] = result["garmin_attributions"]
     results.sort(key=lambda result: str(result.get("start") or ""))
     return JsonResponse({
         "ok": True,

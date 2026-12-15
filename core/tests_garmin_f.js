@@ -51,8 +51,8 @@ async function main(){
     useWatchTraining(...args){saved.push(args);},
     fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
       Promise.resolve({json:()=>Promise.resolve({ok:true,results:[
-        {start:'2026-11-14T10:00:41+01:00',f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative&&!twoRuns,watch_loads:[{meters:1000,seconds:241}]}]},
-        ...(alternative?[{start:'16:00',f_ai_allowed:true,parts:[
+        {start:'2026-11-14T10:00:41+01:00',garmin_attributions:['Garmin Forerunner 965'],f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative&&!twoRuns,watch_loads:[{meters:1000,seconds:241}]}]},
+        ...(alternative?[{start:'16:00',garmin_attributions:['Garmin'],f_ai_allowed:true,parts:[
           {f_is_alternative:true,f_auto_suggest:true,alternative_label:'Elliptical',alternative_laps:[{seconds:300,end_hr:126}]}
         ]}]:[]),
         ...(twoRuns?[{start:'16:00',f_ai_allowed:true,parts:[{watch_loads:[{meters:400,seconds:100}]}]}]:[]),
@@ -65,6 +65,7 @@ async function main(){
   function all(node){return [node,...node.children.flatMap(all)];}
   const dom=all(nodes.suggestInputPlaceholderBody),texts=dom.filter(n=>n.tag==='textarea'), buttons=dom.filter(n=>n.tag==='button');
   assert.equal(texts.length,5,'Five fixed preview fields');
+  assert(dom.some(n=>n.tag==='caption' && n.textContent==='Garmin Forerunner 965'));
   assert(dom.some(n=>n.tag==='table'),'Laps visible before AI');assert.equal(calls.length,1);
   assert(dom.some(n=>n.textContent==='Session 1 · 14-11-2026 · 10:00'));
   assert(!dom.some(n=>String(n.textContent).includes('Review the Model E suggestion')));
@@ -155,6 +156,7 @@ async function main(){
   context.showGarminF();await tick();
   const altBox=nodes.suggestInputPlaceholderBody.children.find(n=>n.children[0]?.textContent==='Session 2 · 16:00');
   const altDom=all(altBox);
+  assert(altDom.some(n=>n.tag==='caption' && n.textContent==='Garmin'));
   assert.equal(altDom.filter(n=>n.tag==='textarea').length,5);
   assert(altDom.some(n=>n.tag==='td' && n.textContent==='5:00.00'));
   assert(altDom.some(n=>n.tag==='td' && n.textContent==='126'));

@@ -24,6 +24,8 @@ def record_match_sources(loads, session):
     starts = session.get("f_combined_starts") or [session["start"]]
     for load in loads:
         load["f_recording_starts"] = starts
+        if session.get("garmin_attributions"):
+            load["garmin_attributions"] = session["garmin_attributions"]
 
 
 def has_recorded_laps(session):

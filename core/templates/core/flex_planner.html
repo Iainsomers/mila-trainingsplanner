@@ -1762,6 +1762,12 @@
     document.getElementById("flexWatchRepsTitle").textContent = (hasSplits ? "Recorded splits — " : "Measured Main reps — ") + model;
     var body = document.getElementById("flexWatchRepsBody");
     body.replaceChildren();
+    if (button.dataset.garminSource) {
+      const source = document.createElement("div");
+      source.className = "small text-muted mb-2";
+      source.textContent = button.dataset.garminSource;
+      body.appendChild(source);
+    }
     const hasAlternative = renderWatchAlternativeLaps(button, body);
     if (hasAlternative && (!Array.isArray(reps) || !reps.length)) {
       document.getElementById("flexWatchRepsTitle").textContent = "Alternative laps — " + model;

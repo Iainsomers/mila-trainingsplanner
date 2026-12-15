@@ -30,7 +30,7 @@ FIELD_NAMES = {
     5: {"file_id": "number", "record": "distance", "session": "sport"},
     6: {"record": "speed", "session": "sub_sport"},
     7: {"session": "total_elapsed_time", "lap": "elapsed_time", "record": "power"},
-    8: {"session": "total_timer_time", "lap": "timer_time", "record": "compressed_speed_distance"},
+    8: {"file_id": "product_name", "session": "total_timer_time", "lap": "timer_time", "record": "compressed_speed_distance"},
     9: {"session": "total_distance", "lap": "distance", "record": "grade"},
     10: {"session": "total_cycles", "lap": "total_cycles"},
     11: {"session": "total_calories", "lap": "total_calories"},

@@ -80,6 +80,9 @@ def combine_sessions(results, selection):
     return {
         "start": sessions[0]["start"], "parts": [part],
         "f_combined_starts": [session["start"] for session in sessions],
+        "garmin_attributions": list(dict.fromkeys(
+            label for session in sessions for label in session.get("garmin_attributions", [])
+        )),
         "f_is_polar": any(session.get("f_is_polar") for session in sessions),
         "e_requires_fit": any(session.get("is_fit_upload") for session in sessions),
         "e_requires_push": any(not session.get("is_fit_upload") for session in sessions),

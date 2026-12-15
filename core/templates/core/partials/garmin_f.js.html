@@ -358,6 +358,8 @@
           var lapScroll=element("div",box);lapScroll.className="table-responsive";
           var lapTable=element("table",lapScroll);
           lapTable.className="table table-sm mb-0";
+          if(session.garmin_attributions?.length)
+            element("caption",lapTable,session.garmin_attributions.join(" · ")).className="caption-top small py-1";
           var header=element("tr",element("thead",lapTable));
           ["Lap","Time","Avg HR","HR last 10%","Segment"].forEach(function(label){element("th",header,label);});
           var lapBody=element("tbody",lapTable);
@@ -555,6 +557,8 @@
         });
         var scroll=element("div",box);scroll.style.overflowX="auto";
         var table=element("table",scroll);table.className="table table-sm";table.style.width="100%";
+        if(session.garmin_attributions?.length)
+          element("caption",table,session.garmin_attributions.join(" · ")).className="caption-top small py-1";
         var head=element("tr",element("thead",table));["Lap","Distance (m)","Time","Pace / km","Pace Zx","Avg HR","HR last 10%","HR Zx","Segment"].forEach(function(v,index){
           frameLapColumn(element("th",head,v),index,"top");
         });

@@ -1690,6 +1690,7 @@ class GarminActivitySummary(models.Model):
     distance_m = models.FloatField(null=True, blank=True)
     duration_s = models.FloatField(null=True, blank=True)
     analysis_data = models.JSONField(default=dict, blank=True)
+    device_name = models.CharField(max_length=128, blank=True, default="")
     received_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -651,6 +651,9 @@ def garmin_type_e_ayc_view(request, *, model_f_session=None):
             if part.get("description"):
                 part["description"] = display_pause_times(part["description"])
             if part.get("e_usable"):
+                if session.get("garmin_attributions"):
+                    for load in part["watch_loads"]:
+                        load["garmin_attributions"] = session["garmin_attributions"]
                 part["e_validation"] = signing.dumps(
                     [request.user.pk,athlete.pk,request.GET.get("date"),
                      preview_digest(part["training_fields"],part["watch_loads"])],salt="garmin-e-save")

@@ -589,3 +589,6 @@ De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar oo
 - In Athlete Diary staat een kleine witte L op een blauwe achtergrond bij de sessiekop naast het klokje zodra het dagdeel een lactaatmeting bevat. De markering volgt de zichtbaarheid van de trainingsevaluatie en verandert direct na opslaan.
 - Lactate Profile toont naast de atletennaam de vijf lactaatzones met de LT1- en LT2-grenzen uit Athlete Info, of 2.0 en 4.0 als standaardwaarden. De rijlabels blijven op vaste grenzen: grijs onder 1, roze van 1 t/m 2, rood boven 2 t/m 4, groen boven 4 tot 8 en blauw vanaf 8 mmol/L. De meetwaarden staan rechts uitgelijnd. Een klik op AM of PM opent de training met de Diary-zonekleuren en geeft waar beschikbaar de opgeslagen Watch-versie voorrang.
 - Temporary zone adjustments in Coach Settings toont Adjust zones naast Group in Individual Plans. De trainer selecteert precies één atleet en kan Z1–Z5 in stappen van vijf seconden of handmatig aanpassen. De standaard einddatum is acht weken na aanvang. Opnieuw openen toont de opgeslagen waarden.
+
+
+Toon bij Garmin-metingen een compacte leesbare bronregel met Garmin en, indien bekend, de toestelnaam. In Model F staat die direct boven de rondetabel. De bronregel mag afbreken op mobiel.

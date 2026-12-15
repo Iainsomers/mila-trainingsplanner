@@ -32,6 +32,7 @@
           <tr>
             <td>
               {{ activity.date|date:"d-m-Y"|default:"—" }} <span class="text-muted">{{ activity.activity_start|date:"H:i" }}</span>
+              {% if activity.attribution %}<div class="small">{{ activity.attribution }}</div>{% endif %}
               <div class="small text-muted">
                 {% if activity.is_fit_upload %}
                   <div>FIT upload: {{ activity.received_at|date:"d-m-Y H:i:s" }}</div>

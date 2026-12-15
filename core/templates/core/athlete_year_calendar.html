@@ -3097,6 +3097,12 @@
       }
       var title = document.createElement("div"); title.className = "fw-bold";
       title.textContent = (session.name || "Training session") + (session.start ? " — " + session.start : ""); box.appendChild(title);
+      if (session.garmin_attributions?.length) {
+        const source = document.createElement("div");
+        source.className = "small text-muted";
+        source.textContent = session.garmin_attributions.join(" · ");
+        box.appendChild(source);
+      }
       var meta = document.createElement("div"); meta.className = "text-muted mb-2";
       meta.textContent = "Distance: " + session.distance + " m · Duration: " + session.duration; box.appendChild(meta);
       if (session.activity_metrics && Object.keys(session.activity_metrics).length) {
@@ -4317,7 +4323,10 @@
     body.replaceChildren();
     var reps = [];
     try { reps = JSON.parse(button.getAttribute("data-main-reps") || "[]"); } catch (_) {}
-    const measurements = JSON.parse(button.closest(".slotbox")?.dataset.lactateValues || "{}");
+    const slotBox = button.closest(".slotbox");
+    const attribution = slotBox?.querySelector("[data-garmin-source]");
+    if (attribution) body.appendChild(attribution.cloneNode(true));
+    const measurements = JSON.parse(slotBox?.dataset.lactateValues || "{}");
     if (!Array.isArray(reps)) reps = [];
     reps = reps.map((rep, index) => ({...rep, measurements: measurements[rep.rep || index + 1]}));
     var useEndHr = /^(Garmin [CD]|Model [EF])$/.test(button.getAttribute("data-watch-model") || "");

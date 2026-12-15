@@ -18,6 +18,7 @@ from core.alternative import (compact_alternative_work_zone, display_measured_al
                               split_alternative_segments, watch_alternative_blocks, zone_durations)
 from core.access import evaluation_visibility_for_request
 
+from core.garmin_attribution import fit_garmin_label, garmin_label
 from core.models import (
     AthleteDayCheck,
     EvaluationReaction,
@@ -984,6 +985,10 @@ def _clone_slot_for_display(slot):
     clone.watch_automatched = any(
         isinstance(load, dict) and load.get("f_auto_slot") for load in (watch_loads or [])
     )
+    clone.garmin_attributions = list(dict.fromkeys(
+        label for load in (watch_loads or []) if isinstance(load, dict)
+        for label in load.get("garmin_attributions", []) if isinstance(label, str) and label
+    ))
     clone.matched_watch_starts = {
         start for load in (watch_loads or []) if isinstance(load, dict)
         for start in load.get("f_recording_starts", []) if isinstance(start, str)
@@ -4141,17 +4146,34 @@ def athlete_year_calendar_view(request):
     weeks = 53
     end = start + timedelta(days=(weeks * 7) - 1)
     recorded_dayparts = {}
+    garmin_attributions_by_start = {}
     if selected_athlete:
         from core.garmin_f import recording_daypart
         for model in (GarminActivity, GarminActivitySummary):
-            starts = model.objects.filter(
+            recordings = model.objects.filter(
                 athlete=selected_athlete, activity_start__date__range=(start, min(end, today)),
-            ).values_list("activity_start", flat=True).order_by()
-            for recorded in starts:
+            ).order_by()
+            if model is GarminActivitySummary:
+                rows = ((recorded, garmin_label(device)) for recorded, device in
+                        recordings.values_list("activity_start", "device_name").iterator())
+            else:
+                rows = ((recorded, fit_garmin_label(file_id, coros)) for recorded, file_id, coros in
+                        recordings.values_list("activity_start", "parsed_data__file_id",
+                                               "parsed_data__coros_mcp_label").iterator())
+            for recorded, attribution in rows:
                 local_start = timezone.localtime(recorded)
                 timestamp = local_start.isoformat()
                 key = (local_start.date(), recording_daypart(timestamp))
                 recorded_dayparts.setdefault(key, set()).add(timestamp)
+                if attribution:
+                    garmin_attributions_by_start[timestamp] = attribution
+
+    def add_saved_recording_attributions(slot):
+        if slot and not slot.garmin_attributions:
+            slot.garmin_attributions = sorted({
+                garmin_attributions_by_start[start]
+                for start in slot.matched_watch_starts if start in garmin_attributions_by_start
+            })
 
     def pending_watch(day, daypart, slot):
         recordings = recorded_dayparts.get((day, daypart), set())
@@ -4586,6 +4608,8 @@ def athlete_year_calendar_view(request):
 
             slot1 = _clone_slot_for_display(slot1)
             slot2 = _clone_slot_for_display(slot2)
+            add_saved_recording_attributions(slot1)
+            add_saved_recording_attributions(slot2)
             _annotate_slot_segment_display_times(slot1, selected_athlete, day=day)
             _annotate_slot_segment_display_times(slot2, selected_athlete, day=day)
 

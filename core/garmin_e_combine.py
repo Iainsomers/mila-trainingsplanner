@@ -126,6 +126,9 @@ def combine_recordings(results, selection):
     session = dict(name="Combined training",start=chosen[0][0]["start"],e_session_id=identity,
         e_requires_fit=any(source.get("is_fit_upload") for _,source in chosen),
         e_requires_push=any(not source.get("is_fit_upload") for _,source in chosen),
+        garmin_attributions=list(dict.fromkeys(
+            label for _, source in chosen for label in source.get("garmin_attributions", [])
+        )),
         distance=sum(float(load["meters"]) for load in loads),
         duration=f"{hours:02d}:{minutes:02d}:{seconds%60:06.3f}",
         parts=[dict(description=description(fields),training_fields=fields,watch_loads=loads,

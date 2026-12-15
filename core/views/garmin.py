@@ -22,6 +22,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
 
+from core.garmin_attribution import device_name, fit_garmin_label, garmin_label
 from core.models import Athlete, GarminAuthorizationAttempt, GarminConnection, GarminActivitySummary
 from core.views.oura import _athlete_user, apply_oura_vitals_suggestions
 
@@ -231,6 +232,9 @@ def _push_activity(item, *, details=False):
         fields["distance_m"] = distance
     if duration is not None:
         fields["duration_s"] = duration
+    model = device_name(item.get("deviceName")) or device_name(source.get("deviceName"))
+    if model:
+        fields["device_name"] = model
     if details:
         from core.garmin_details import lap_data
         fields["analysis_data"] = lap_data(source)
@@ -538,7 +542,9 @@ def garmin_athlete_activities_view(request, athlete_id):
     last_received_at = GarminActivitySummary.objects.filter(athlete=athlete).order_by("-received_at").values_list("received_at", flat=True).first()
     activities = []
     for activity in GarminActivity.objects.filter(athlete=athlete).only("activity_start", "parsed_data", "uploaded_at"):
+        parsed = activity.parsed_data or {}
         activities.append({"activity_start": activity.activity_start,
+                           "attribution": fit_garmin_label(parsed.get("file_id"), parsed.get("coros_mcp_label")),
                            "date": timezone.localtime(activity.activity_start).date() if activity.activity_start else None,
                            "distance": (activity.parsed_data.get("human") or {}).get("distance") or "—",
                            "is_fit_upload": True, "received_at": activity.uploaded_at,
@@ -551,6 +557,7 @@ def garmin_athlete_activities_view(request, athlete_id):
         except (ValueError, TypeError):
             details_received_at = None
         activities.append({"activity_start": activity.activity_start, "date": activity.activity_date,
+                           "attribution": garmin_label(activity.device_name),
                            "distance": f"{activity.distance_m / 1000:.2f} km" if activity.distance_m is not None else "—",
                            "received_at": activity.received_at,
                            "details_received": bool(details_timestamp),

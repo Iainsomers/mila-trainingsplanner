@@ -523,3 +523,6 @@ Bij één Alternative-blok met gelijke werkherhalingen zoekt Model F de rondes o
 - Lactate Profile vult lege afstands-, tempo- en hartslagvelden bij het tonen aan uit de Main-horlogerep van dezelfde atleet, trainingsdatum en hetzelfde dagdeel. Persoonlijke Flex-slots hebben voorrang. Bij een onduidelijk bronslot of ontbrekende rep blijven de waarden leeg. Handmatig opgeslagen velden behouden voorrang.
 Model F gebruikt bij Match laps with AI dezelfde preview-afstandsmarge als Check assigned laps, zowel bij lokaal zoeken als bij AI-doelgrenzen en de eindcontrole. Bij een volledige geldige toewijzing worden de overgebleven herstelrondes automatisch ingevuld.
 - Tijdelijke zoneaanpassingen zijn ondertekende seconden per kilometer, per atleet voor Z1–Z5. Start- en einddatum tellen mee. Bij geleidelijk afbouwen is de correctie op de startdatum volledig, halverwege half en op de einddatum nul. De correctie telt op bij een eventuele Main-aanpassing per trainingsslot. De berekening verandert alleen geplande richttijden.
+
+
+Garmin Push gebruikt de meegegeven toestelnaam; bevestigde Garmin-FIT-bestanden gebruiken de productnaam uit de bestandsmetadata. Zonder modelnaam wordt Garmin getoond. Alleen gegevens met bekende Garmin-herkomst krijgen dat label.
