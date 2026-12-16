@@ -591,7 +591,7 @@ De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar oo
 - Temporary zone adjustments in Coach Settings toont Adjust zones naast Group in Individual Plans. De trainer selecteert precies één atleet en kan Z1–Z5 in stappen van vijf seconden of handmatig aanpassen. De standaard einddatum is acht weken na aanvang. Opnieuw openen toont de opgeslagen waarden.
 
 
-Toon bij Garmin-metingen een compacte leesbare bronregel met Garmin en, indien bekend, de toestelnaam. In Model F staat die direct boven de rondetabel. De bronregel mag afbreken op mobiel.
+Toon bij Garmin-metingen een compacte leesbare bronregel met Garmin en, indien bekend, de toestelnaam. In de Diary staat die alleen in de popup achter het klokje. In Model F staat die direct boven de rondetabel. De bronregel mag afbreken op mobiel.
 
 
 Model F toont ook bij Alternative het veld Excluded laps. Uitgesloten rondes houden hun oorspronkelijke nummer en krijgen de aanduiding Excluded in de rondetabel.

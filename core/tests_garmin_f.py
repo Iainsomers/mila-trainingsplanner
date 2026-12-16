@@ -1030,12 +1030,16 @@ class GarminFEndpointTests(TestCase):
         diary_url = reverse("athlete_year_calendar") + "?" + urlencode({
             "athlete": self.athlete.pk, "start": "2026-11-09",
         })
-        self.assertContains(self.client.get(diary_url), 'data-garmin-source>Garmin fēnix 8<')
+        diary = self.client.get(diary_url)
+        self.assertContains(diary, 'data-garmin-source="Garmin fēnix 8"')
+        self.assertNotContains(diary, '>Garmin fēnix 8<')
         # Older Model F saves can look up the exact recording by start time.
         for load in slot.watch_loads:
             load.pop("garmin_attributions")
         slot.save(update_fields=["watch_loads"])
-        self.assertContains(self.client.get(diary_url), 'data-garmin-source>Garmin fēnix 8<')
+        diary = self.client.get(diary_url)
+        self.assertContains(diary, 'data-garmin-source="Garmin fēnix 8"')
+        self.assertNotContains(diary, '>Garmin fēnix 8<')
         from core.views.calendar import _annotate_slot_segment_display_times
         display_slot=TrainingSlot.objects.prefetch_related("segments").get(pk=slot.pk)
         _annotate_slot_segment_display_times(display_slot,self.athlete)

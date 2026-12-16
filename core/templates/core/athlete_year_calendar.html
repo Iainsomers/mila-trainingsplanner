@@ -4324,8 +4324,13 @@
     var reps = [];
     try { reps = JSON.parse(button.getAttribute("data-main-reps") || "[]"); } catch (_) {}
     const slotBox = button.closest(".slotbox");
-    const attribution = slotBox?.querySelector("[data-garmin-source]");
-    if (attribution) body.appendChild(attribution.cloneNode(true));
+    const attribution = button.getAttribute("data-garmin-source");
+    if (attribution) {
+      const source = document.createElement("div");
+      source.className = "small text-muted text-break";
+      source.textContent = attribution;
+      body.appendChild(source);
+    }
     const measurements = JSON.parse(slotBox?.dataset.lactateValues || "{}");
     if (!Array.isArray(reps)) reps = [];
     reps = reps.map((rep, index) => ({...rep, measurements: measurements[rep.rep || index + 1]}));
