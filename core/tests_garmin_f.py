@@ -176,6 +176,29 @@ class GarminFMappingTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             checked_alternative_edit(part, [{"text": text, "laps": [], "role": "Work"}], None)
 
+    def test_alternative_complete_intervals_ignore_stop_fragment_and_allow_exclusions(self):
+        durations = [600, 46, 14] + [45, 15] * 49 + [1]
+        part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",
+                "alternative_laps": [{"seconds": seconds, "end_hr": 123} for seconds in durations]}
+        text = '50*(45"z2-15"z1)'
+        edits = [{"text": "10'", "laps": [1], "role": "Warm-up"},
+                 {"text": text, "laps": [], "role": "Work"}]
+        for result in (checked_alternative_edit(part, edits, None),
+                       checked_planned_alternative(part, [text])):
+            fields, loads = result
+            self.assertIn(text, fields["alt"])
+            self.assertEqual([load["seconds"] for load in loads], [600, 3000])
+            self.assertEqual([lap["lap"] for lap in loads[1]["alt_laps"]], list(range(2, 102)))
+
+        part["alternative_laps"][1]["seconds"] = 80
+        part["alternative_laps"].insert(4, {"seconds": 20})
+        _, loads = checked_alternative_edit(part, edits, None, excluded=[5, 103])
+        self.assertEqual(loads[1]["seconds"], 3034)
+        self.assertEqual(loads[1]["alt_laps"][0]["end_hr"], 123)
+        self.assertEqual(loads[1]["alt_laps"][3]["lap"], 6)
+        with self.assertRaisesRegex(ValueError, "also excluded"):
+            checked_alternative_edit(part, edits, None, excluded=[1])
+
     def test_combined_alternative_completes_main_from_first_lap(self):
         durations = [600, 59, 31] + [60, 30] * 38 + [60, 2]
         part = {"training_fields": {"alt": "Indoor Cycling"}, "alternative_label": "Indoor Cycling",

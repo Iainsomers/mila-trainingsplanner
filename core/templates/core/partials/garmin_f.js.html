@@ -278,6 +278,13 @@
             });
           }
           showAlternativeInputs();
+          var excludedLabel=element("label",box,"Excluded laps");
+          excludedLabel.className="d-block mb-2";
+          var alternativeExcluded=element("input",excludedLabel);
+          alternativeExcluded.type="text";
+          alternativeExcluded.className="form-control form-control-sm";
+          alternativeExcluded.style.maxWidth="14rem";
+          alternativeExcluded.addEventListener("input",invalidateAlternative);
           function showCheckedAlternativeLaps(loads){
             var labelsByLap=alternativeLapCells.map(()=>[]);
             var filledBlocks=alternativeEdits.filter(edit=>edit.text.value.trim());
@@ -293,7 +300,10 @@
               });
               edit.source.value=ranges.map(([start,end])=>start===end?String(start):start+"-"+end).join(", ");
             });
-            alternativeLapCells.forEach((cell,index)=>{cell.textContent=labelsByLap[index].join(" / ");});
+            var excluded=groups(alternativeExcluded.value).flat();
+            alternativeLapCells.forEach((cell,index)=>{
+              cell.textContent=labelsByLap[index].join(" / ") || (excluded.includes(index+1) ? "Excluded" : "");
+            });
           }
           function getAlternative(action){
             if(alternativeBusy) return;
@@ -302,6 +312,7 @@
             if(action==="match_plan") payload.append("template",plannedTemplate);
             if(checking){
               try{
+                payload.append("excluded",JSON.stringify(groups(alternativeExcluded.value).flat()));
                 payload.append("blocks",JSON.stringify(alternativeEdits.filter(edit=>edit.text.value.trim()).map(function(edit){
                   return {text:edit.text.value,laps:groups(edit.source.value).flat(),role:edit.role};
                 })));
@@ -329,8 +340,13 @@
                         showAlternativeInputs();
                       }
                       fillAlternativeInputs(result.watch_loads);
-                      if(action==="match_plan") showCheckedAlternativeLaps(result.watch_loads);
-                    }else showCheckedAlternativeLaps(result.watch_loads);
+                    }
+                    if(checking || action==="match_plan"){
+                      var used=new Set(result.watch_loads.flatMap(load=>(load.alt_laps||[]).map(lap=>lap.lap)));
+                      alternativeExcluded.value=alternativeLapCells.map((_,index)=>index+1)
+                        .filter(lap=>!used.has(lap)).join(", ");
+                      showCheckedAlternativeLaps(result.watch_loads);
+                    }
                     notice.textContent=checking || action==="match_plan"?
                       "Laps matched. Choose Use AM/PM or Add AM/PM to save.":"Checked Alternative preview";
                   }

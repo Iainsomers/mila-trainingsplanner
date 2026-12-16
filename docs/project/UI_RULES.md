@@ -592,3 +592,6 @@ De horlogepop-up sluit bij een klik op de achtergrond alleen als de klik daar oo
 
 
 Toon bij Garmin-metingen een compacte leesbare bronregel met Garmin en, indien bekend, de toestelnaam. In Model F staat die direct boven de rondetabel. De bronregel mag afbreken op mobiel.
+
+
+Model F toont ook bij Alternative het veld Excluded laps. Uitgesloten rondes houden hun oorspronkelijke nummer en krijgen de aanduiding Excluded in de rondetabel.

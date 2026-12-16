@@ -405,7 +405,8 @@ def garmin_type_f_ayc_view(request):
     elif action == "check_alternative" and is_alternative:
         try:
             edits = json.loads(request.POST.get("blocks", "[]"))
-            fields, loads = checked_alternative_edit(part, edits, athlete)
+            excluded = json.loads(request.POST.get("excluded", "[]"))
+            fields, loads = checked_alternative_edit(part, edits, athlete, excluded=excluded)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)}, status=400)
         mark_alternative_hr_differences(athlete, part, loads)

@@ -526,3 +526,6 @@ Model F gebruikt bij Match laps with AI dezelfde preview-afstandsmarge als Check
 
 
 Garmin Push gebruikt de meegegeven toestelnaam; bevestigde Garmin-FIT-bestanden gebruiken de productnaam uit de bestandsmetadata. Zonder modelnaam wordt Garmin getoond. Alleen gegevens met bekende Garmin-herkomst krijgen dat label.
+
+
+Model F gebruikt bij een eenduidige handmatige Alternative-toewijzing de ingevoerde duur en zones voor het trainingslabel en de gemeten tijden voor de rondes en belasting. Een herkenbaar volledig intervalblok mag eindigen met een losse stopronde van maximaal twee seconden die buiten de training blijft.

@@ -222,8 +222,12 @@ async function main(){
   finish({ok:true,fields:{wu:'1000m',main:'400m Z2'},mapping:combinedMapping,recovery:[],validation:'rechecked'});
   await tick();
   assert.equal(combinedUse.disabled,false);
+  const excludedAlternative=altPreview.find(n=>n.tag==='label' && n.textContent==='Excluded laps').children[0];
+  excludedAlternative.value='4-5';
+  excludedAlternative.listeners.input();
   altPreview.find(n=>n.textContent==='Check assigned laps').onclick();
   assert.equal(calls.at(-1).body.data.action,'check_alternative');
+  assert.deepEqual(JSON.parse(calls.at(-1).body.data.excluded),[4,5]);
   const edits=JSON.parse(calls.at(-1).body.data.blocks);
   assert.deepEqual(edits[1],{text:"Elliptical 8'01\" Z3",laps:[2],role:'Work'});
   finish({ok:false,message:'Check the edited duration'});await tick();

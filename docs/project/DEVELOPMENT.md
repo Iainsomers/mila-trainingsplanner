@@ -288,3 +288,6 @@ Migratie `0186_temporary_zone_adjustments` voegt de coachinstelling en de period
 
 
 Migratie 0187 bewaart de aangeleverde Garmin-toestelnaam apart van de lapdetails, zodat herleveringen zonder toestelnaam de bekende naam behouden. Model F bewaart bronlabels in de ondertekende metingen. De Diary kan oudere F-metingen aan de hand van de opgeslagen starttijd aan hun opname koppelen. Gerichte tests: core.tests_garmin_push, core.tests_garmin_f en node core/tests_garmin_f.js.
+
+
+Model F Alternative controleert Excluded laps op de server en bewaart de overige originele ronde-ID’s. Regressies staan in core.tests_garmin_f en core/tests_garmin_f.js. Geen migratie nodig.

@@ -281,7 +281,7 @@ def alternative_work_only(part, facts, atoms, *, first=1, last=None):
     return loads
 
 
-def checked_alternative_edit(part, edits, athlete):
+def checked_alternative_edit(part, edits, athlete, *, excluded=None):
     """Check user-edited Alternative blocks against the server's original laps."""
     from core.alternative import expand_time_notation
     from core.garmin_e import alternative_measured_load, checked_alternative_sections, lap_facts
@@ -289,6 +289,12 @@ def checked_alternative_edit(part, edits, athlete):
     facts = lap_facts(part)
     if not isinstance(edits, list) or not 1 <= len(edits) <= 200 or not 1 <= len(facts) <= 200:
         raise ValueError("Enter at least one Alternative block with recorded laps.")
+    excluded = [] if excluded is None else excluded
+    if (not isinstance(excluded, list)
+            or any(type(lap) is not int or not 1 <= lap <= len(facts) for lap in excluded)
+            or len(excluded) != len(set(excluded))):
+        raise ValueError("Enter valid excluded laps.")
+    available = [lap for lap in range(1, len(facts) + 1) if lap not in excluded]
     sections, roles, assigned, targets_by_block = [], [], [], []
     prefix = part.get("alternative_label") or "Alternative"
     for index, edit in enumerate(edits, 1):
@@ -308,6 +314,8 @@ def checked_alternative_edit(part, edits, athlete):
         laps = edit["laps"]
         if any(type(lap) is not int or not 1 <= lap <= len(facts) for lap in laps) or laps != sorted(set(laps)):
             raise ValueError(f"Block {index}: enter valid source laps in ascending order.")
+        if set(laps).intersection(excluded):
+            raise ValueError(f"Block {index}: a source lap is also excluded.")
         role = edit.get("role")
         if role not in ("Warm-up", "Work", "Recovery", "Cooldown"):
             raise ValueError(f"Block {index}: invalid role.")
@@ -316,7 +324,7 @@ def checked_alternative_edit(part, edits, athlete):
         assigned.append(laps)
         targets_by_block.append(atoms)
 
-    if roles in (["Work"], ["Warm-up", "Work"], ["Work", "Cooldown"], ["Warm-up", "Work", "Cooldown"]):
+    if not excluded and roles in (["Work"], ["Warm-up", "Work"], ["Work", "Cooldown"], ["Warm-up", "Work", "Cooldown"]):
         index = roles.index("Work")
         first = assigned[0][-1] + 1 if index and assigned[0] else 1
         last = assigned[-1][0] - 1 if roles[-1] == "Cooldown" and assigned[-1] else None
@@ -336,7 +344,7 @@ def checked_alternative_edit(part, edits, athlete):
                 return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
     # Reuse the chronological matcher for automatic grouping and split laps.
-    if len(sections) >= 3 and roles[0] == "Warm-up" and roles[-1] == "Cooldown":
+    if not excluded and len(sections) >= 3 and roles[0] == "Warm-up" and roles[-1] == "Cooldown":
         variants = [sections]
         recovery_zone, recovery_seconds = targets_by_block[-2][-1]
         if len(targets_by_block[-1]) == 1 and len(targets_by_block[-2]) > 1:
@@ -363,7 +371,7 @@ def checked_alternative_edit(part, edits, athlete):
                         lap.update(zone=zone, zone_source="user", role=role)
                 return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
-    if (roles[0] == "Warm-up" and roles[-1] == "Cooldown"
+    if (not excluded and roles[0] == "Warm-up" and roles[-1] == "Cooldown"
             and all(role == "Work" for role in roles[1:-1])
             and len(roles) >= 3 and targets_by_block[0][0][0] == targets_by_block[-1][0][0] == "1"
             and len(targets_by_block[0]) == len(targets_by_block[-1]) == 1):
@@ -380,17 +388,18 @@ def checked_alternative_edit(part, edits, athlete):
             ):
                 return fields, loads
 
+    explicit = [bool(laps) and len(laps) == len(atoms) for laps, atoms in zip(assigned, targets_by_block)]
     if assigned.count([]) == 1:
         missing = assigned.index([])
         claimed = {lap for group in assigned for lap in group}
-        assigned[missing] = [lap for lap in range(1, len(facts)+1) if lap not in claimed]
+        assigned[missing] = [lap for lap in available if lap not in claimed]
     elif all(assigned):
         for index, (role, laps, atoms) in enumerate(zip(roles, assigned, targets_by_block)):
             if role != "Work" or len(laps) >= len(atoms):
                 continue
             start = assigned[index-1][-1] + 1 if index else 1
             end = assigned[index+1][0] if index+1 < len(assigned) else len(facts)+1
-            candidate = list(range(start, end))
+            candidate = [lap for lap in available if start <= lap < end]
             if len(candidate) != len(atoms) or candidate[:len(laps)] != laps:
                 continue
             durations = [facts[lap-1]["duration_s"] for lap in candidate]
@@ -399,7 +408,17 @@ def checked_alternative_edit(part, edits, athlete):
                 end == len(facts)+1 and shortened_final_alternative_recovery(atoms, durations)
             ):
                 assigned[index] = candidate
-    if any(not laps for laps in assigned) or [lap for block in assigned for lap in block] != list(range(1, len(facts)+1)):
+    # A tiny stop fragment after a complete final interval block is not a rep.
+    # Require the preceding laps to match the interval rhythm before dropping it.
+    last_laps, last_atoms = assigned[-1], targets_by_block[-1]
+    if (not excluded and not explicit[-1] and len(last_atoms) > 1
+            and len(last_laps) == len(last_atoms) + 1 and last_laps[-1] == len(facts)
+            and facts[-1]["duration_s"] <= 2
+            and all(abs(facts[lap - 1]["duration_s"] - target) <= max(2, target * .06)
+                    for lap, (_, target) in zip(last_laps, last_atoms))):
+        available.pop()
+        last_laps.pop()
+    if any(not laps for laps in assigned) or [lap for block in assigned for lap in block] != available:
         raise ValueError("Assign each recorded lap exactly once in order, or check the lap shared by recovery and cooldown.")
     loads = []
     for index, (section, role, laps, atoms) in enumerate(zip(sections, roles, assigned, targets_by_block), 1):
@@ -408,7 +427,12 @@ def checked_alternative_edit(part, edits, athlete):
         target = sum(seconds for _, seconds in atoms)
         if len(atoms) == 1:
             groups = [laps]
-            valid = matches_target(0, measured, 0, target)
+            valid = True
+        elif len(laps) == len(atoms) and (explicit[index - 1] or all(
+            fact["duration_s"] > 2 for fact in block[:-1]
+        ) or len(available) < len(facts)):
+            groups = [[lap] for lap in laps]
+            valid = True
         elif role == "Work" and laps[-1] == len(facts) and shortened_final_alternative_recovery(
             atoms, [fact["duration_s"] for fact in block],
         ):
@@ -496,7 +520,9 @@ def checked_planned_alternative(part, sections):
         lap.update(seconds=lap["seconds"]-split, average_hr=None, end_hr=None)
         loads[-1]["seconds"] -= split
         edge(list(range(offset, len(facts)+1)), "Cooldown", atoms[-1][1])
-    elif offset < len(facts):
+    elif offset < len(facts) and not (
+        len(atoms) > 1 and offset + 1 == len(facts) and facts[-1]["duration_s"] <= 2
+    ):
         edge(list(range(offset+1, len(facts)+1)), "Cooldown")
     return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
