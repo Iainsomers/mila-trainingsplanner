@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import CoachAccess, CoachEvaluationSharing, CoachSettings
+from core.models import Athlete, CoachAccess, CoachEvaluationSharing, CoachSettings
 
 
 class CoachSettingsAutosaveTests(TestCase):
@@ -30,3 +30,22 @@ class CoachSettingsAutosaveTests(TestCase):
         share = CoachEvaluationSharing.objects.get(owner=coach, grantee=colleague)
         self.assertTrue(share.training)
         self.assertFalse(share.week)
+
+    def test_first_names_only_in_individual_plans_preserves_duplicate_names(self):
+        coach = get_user_model().objects.create_user(username="first-names-coach", is_staff=True)
+        for name in ("Sara Janssen", "sara de Vries", "Lynn van den Berg"):
+            athlete = Athlete.objects.create(owner=coach, name=name, birth_year=2000, gender="X")
+        self.client.force_login(coach)
+        settings_url = reverse("settings")
+        self.assertContains(self.client.get(settings_url), "First names only")
+        self.assertFalse(CoachSettings.objects.get(user=coach).individual_plans_first_names_only)
+        url = reverse("flex_planner") + f"?weeks=1&athletes={athlete.pk}"
+        self.assertContains(self.client.get(url), "Lynn van den Berg")
+        self.assertEqual(self.client.post(settings_url, {
+            "action": "autosave", "field": "individual_plans_first_names_only", "value": "on",
+        }).status_code, 204)
+        page = self.client.get(url)
+        self.assertContains(page, "<span>Lynn</span>", html=True)
+        self.assertContains(page, "Sara Janssen")
+        self.assertContains(page, "sara de Vries")
+        self.assertEqual(page.context["selected_athletes"][0].name, "Lynn van den Berg")

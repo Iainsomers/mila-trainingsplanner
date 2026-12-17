@@ -733,3 +733,6 @@ De aparte AYC-knop is standaard zichtbaar voor alle atleten en hun bevoegde coac
 
 
 Garmin-bronvermelding verschijnt voor herleidbare opnames in de lapdetails achter het Diary-klokje, in Individual Plans, de Garmin-analyse en Activities. Model F toont de bron boven de hardloop- en Alternative-laps. Gecombineerde opnames tonen de bekende Garmin-bronnen.
+
+
+First names only in Coach Settings staat standaard uit en toont in Individual Plans de voornaam in de atletenkeuze en weekrij. Bij gelijke voornamen in de getoonde groep blijven alle betreffende volledige namen zichtbaar.

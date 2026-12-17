@@ -1390,7 +1390,7 @@
           onchange="submitFlexPlannerForm(this.form, {{ max_athletes }});"
           {% if athlete.id in selected_athlete_ids %}checked{% endif %}
         >
-        {{ athlete.name }}
+        {{ athlete.individual_plans_name }}
       </label>
     {% empty %}
       <div class="text-muted small">No athletes found.</div>
@@ -1449,7 +1449,7 @@
               <tr class="flex-athlete-row-start" data-flex-week-loads="{{ row.week_loads_json|escape }}" data-flex-zone-speeds="{{ row.zone_speeds_json|escape }}" data-flex-pause-mode="{{ row.pause_mode }}">
                 <td class="flex-athlete-col {% if row.week_phase %}phase-{{ row.week_phase }}{% endif %}" rowspan="2" {% if row.week_phase_style %}style="{{ row.week_phase_style }}"{% endif %}>
                   <div class="flex-athlete-name-row">
-                    <span>{{ row.athlete.name }}</span>
+                    <span>{{ row.athlete.individual_plans_name }}</span>
                     <span class="flex-week-actions">
                       <button type="button" class="flex-week-btn flex-week-copy-btn" data-flex-week-copy-btn data-flex-week-copy-url="{% url 'flex_week_copy' %}?athlete={{ row.athlete.id }}&source=flex" data-flex-week-source-start="{{ week.week_start|date:'Y-m-d' }}" data-flex-week-payload="{{ row.flex_week_payload|escape }}" title="Copy week">c</button>
                       <button type="button" class="flex-week-btn flex-week-paste-btn" data-flex-week-paste-btn data-flex-week-paste-url="{% url 'flex_week_paste' %}?athlete={{ row.athlete.id }}&source=flex" data-flex-week-target-start="{{ week.week_start|date:'Y-m-d' }}" title="Paste week">p</button>

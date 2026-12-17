@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 import json
@@ -1298,6 +1299,16 @@ def flex_planner_view(request):
         selected_group_value = "all"
         visible_athletes = accessible_athletes
         visible_athlete_ids = {a.id for a in visible_athletes}
+
+    for athlete in visible_athletes:
+        athlete.individual_plans_name = athlete.name
+    if coach_settings.individual_plans_first_names_only:
+        first_names = {athlete.id: athlete.name.strip().partition(" ")[0] for athlete in visible_athletes}
+        counts = Counter(name.casefold() for name in first_names.values())
+        for athlete in visible_athletes:
+            first_name = first_names[athlete.id]
+            if counts[first_name.casefold()] == 1:
+                athlete.individual_plans_name = first_name
 
     selected_athlete_ids_raw = request.GET.getlist("athletes")
     selected_athlete_ids = []

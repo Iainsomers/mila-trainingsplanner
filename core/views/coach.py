@@ -10824,6 +10824,7 @@ def settings_view(request):
             return HttpResponse("Only the coach can change these settings.", status=403)
         coach_settings.detailed_camps_enabled = (request.POST.get("detailed_camps_enabled") == "on")
         coach_settings.zone_adjustments_enabled = request.POST.get("zone_adjustments_enabled") == "on"
+        coach_settings.individual_plans_first_names_only = request.POST.get("individual_plans_first_names_only") == "on"
         coach_settings.focus_points_enabled = (request.POST.get("focus_points_enabled") == "on")
         coach_settings.live_sharing_training_schedules = (request.POST.get("live_sharing_training_schedules") == "on")
         coach_settings.see_session_km = (request.POST.get("see_session_km") == "on")
@@ -10843,6 +10844,7 @@ def settings_view(request):
             "evaluation_sharing_enabled",
             "detailed_camps_enabled",
             "zone_adjustments_enabled",
+            "individual_plans_first_names_only",
             "focus_points_enabled",
             "live_sharing_training_schedules",
             "see_session_km",
@@ -10891,6 +10893,7 @@ def settings_view(request):
         "evaluation_share_rows": evaluation_share_rows,
         "detailed_camps_enabled": coach_settings.detailed_camps_enabled,
         "zone_adjustments_enabled": coach_settings.zone_adjustments_enabled,
+        "individual_plans_first_names_only": coach_settings.individual_plans_first_names_only,
         "focus_points_enabled": coach_settings.focus_points_enabled,
         "live_sharing_training_schedules": coach_settings.live_sharing_training_schedules,
         "see_session_km": coach_settings.see_session_km,
@@ -10908,7 +10911,7 @@ def _autosave_coach_setting(request):
     value = request.POST.get("value", "").strip()
     toggles = {
         "detailed_camps_enabled", "focus_points_enabled", "live_sharing_training_schedules",
-        "zone_adjustments_enabled",
+        "zone_adjustments_enabled", "individual_plans_first_names_only",
         "see_session_km", "evaluations_enabled", "under_dev_enabled",
         "training_evaluation_pain_enabled", "evaluation_sharing_enabled",
     }

@@ -291,3 +291,6 @@ Migratie 0187 bewaart de aangeleverde Garmin-toestelnaam apart van de lapdetails
 
 
 Model F Alternative controleert Excluded laps op de server en bewaart de overige originele ronde-ID’s. Regressies staan in core.tests_garmin_f en core/tests_garmin_f.js. Geen migratie nodig.
+
+
+De Coach Settings-schakelaar First names only gebruikt de bestaande autosave en vereist de migratie voor individual_plans_first_names_only. Gerichte controle: core.tests_coach_settings_autosave.
