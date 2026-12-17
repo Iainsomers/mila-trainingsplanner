@@ -166,3 +166,6 @@ Model F is beschikbaar voor alle atleten en hun bevoegde coaches. De F-reader, k
 
 De afzonderlijke instelling Automatically match planned training staat standaard uit. De bevoegde coach en de atleet zelf kunnen die wijzigen. De automatische koppeling gebruikt lokale rondematching.
 - Lactate Profile in Staff Team Overview is alleen voor coaches. Het toont de atleten van de actieve eigen of gedeelde coachweergave en verbergt aantallen als trainingsevaluaties niet zichtbaar of voor de atleet uitgeschakeld zijn.
+
+
+Alleen bevoegde coaches stellen Reorder training segments in Diary in. De instelling breidt de bestaande dagdeel- en datumrechten niet uit. De Diary-opslag gebruikt bij een uitgeschakelde atleetinstelling de bestaande volgorde.

@@ -1,6 +1,6 @@
 # UI- en taalafspraken
 
-- General Plans en Individual Plans tonen pijltjes en een sleepgreep om trainingssegmenten te verplaatsen. De Diary toont de opgeslagen volgorde zonder deze bediening.
+- General Plans en Individual Plans tonen pijltjes en een sleepgreep om trainingssegmenten te verplaatsen. De Diary toont atleten dezelfde bediening bij bewerkbare trainingen wanneer hun coach Reorder training segments in Diary heeft aangezet.
 - Standard input toont boven segment 1 een optioneel Training title-veld. Replace Main zet een ingevulde titel vóór het eerste segment met ` - ` ertussen. Progressieve Z/T-velden gebruiken scherp gescheiden schuine kleurvlakken zoals de Diary.
 - Standard input verschijnt voor trainers naast Adjust speed in General Plans en Individual Plans. Het dialoog opent met de herkenbare segmenten uit het actuele Main- of Alternative-veld. Een leeg veld opent met één leeg segment. Vrije notatie blijft beschikbaar als Original text. Het dialoog heeft Add segment, een tekstpreview en Replace Main of Replace Alternative. De Z/T-velden krijgen de plannerkleuren. Extra regels verschijnen bij expliciete Reps = 1. Op smalle schermen worden segmenten blokken met twee kolommen. De gewone Save-knop slaat de training op.
 - Alternative heeft in dezelfde planners een eigen Standard input. Elk segment heeft een Activity-keuze (Cycling, XT of Elliptical) en gebruikt duur en Z-zones. Replace Alternative vult het Alternative-veld. Gemengde Alternative-blokken kleuren naar de werkduur per zone, zonder Z1 in de kleurverdeling zodra er hogere zones zijn.

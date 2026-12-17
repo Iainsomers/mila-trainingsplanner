@@ -736,3 +736,6 @@ Garmin-bronvermelding verschijnt voor herleidbare opnames in de lapdetails achte
 
 
 First names only in Coach Settings staat standaard uit en toont in Individual Plans de voornaam in de atletenkeuze en weekrij. Bij gelijke voornamen in de getoonde groep blijven alle betreffende volledige namen zichtbaar.
+
+
+Athlete Info → Planner permissions → Editing bevat Reorder training segments in Diary, standaard uit. Een coach kan dit per atleet inschakelen voor sessies die de atleet al mag bewerken.

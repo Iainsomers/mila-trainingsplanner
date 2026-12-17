@@ -294,3 +294,6 @@ Model F Alternative controleert Excluded laps op de server en bewaart de overige
 
 
 De Coach Settings-schakelaar First names only gebruikt de bestaande autosave en vereist de migratie voor individual_plans_first_names_only. Gerichte controle: core.tests_coach_settings_autosave.
+
+
+Migratie 0189 voegt de uitgeschakelde Diary-voorkeur voor segmentvolgorde per atleet toe. Diary-modal en beide opslagroutes controleren de permissie. Test: core.tests_segment_order.

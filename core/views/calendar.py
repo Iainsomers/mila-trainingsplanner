@@ -3429,7 +3429,10 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
         override_slot.save(update_fields=["source", "watch_loads", "updated_at"])
 
     from core.segment_order import normalize_segment_order, apply_segment_order
-    segment_order = normalize_segment_order(request.POST.get("segment_order") or getattr(source_slot, "segment_order", None))
+    submitted_segment_order = None
+    if _is_ayc_coach_user(request.user) or athlete.diary_segment_reordering_enabled:
+        submitted_segment_order = request.POST.get("segment_order")
+    segment_order = normalize_segment_order(submitted_segment_order or getattr(source_slot, "segment_order", None))
 
     override_slot.segments.all().delete()
     for prepared in prepared_photos:

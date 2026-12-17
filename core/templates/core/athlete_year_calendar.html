@@ -4174,6 +4174,8 @@
     });
   }
 
+  {% include "core/partials/slot_segment_order.js.html" %}
+
   function openSlotModal(el) {
     var date = el.getAttribute("data-date");
     var slotIndex = el.getAttribute("data-slot-index");
@@ -4210,6 +4212,9 @@
 
         var modalEl = document.getElementById("slotModal");
         if (!modalEl) return;
+        if (modalEl.querySelector("[data-ayc-segment-reordering]")) {
+          window.milaInitSegmentOrder(modalEl);
+        }
 
         if (window.bootstrap) {
           bootstrap.Modal.getOrCreateInstance(modalEl).show();

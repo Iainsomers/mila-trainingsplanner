@@ -692,6 +692,10 @@
                   <div class="permission-subgroup-title">Editing</div>
                   <div class="form-check"><input class="form-check-input" type="checkbox" id="extended_edit_rights" name="extended_edit_rights" {% if form.extended_edit_rights %}checked{% endif %}><label class="form-check-label" for="extended_edit_rights">Extended edit rights</label></div>
                   <div class="form-text setting-help">Edit future training and add training to an empty AM or PM slot.</div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="diary_segment_reordering_enabled" name="diary_segment_reordering_enabled" {% if form.diary_segment_reordering_enabled %}checked{% endif %}>
+                    <label class="form-check-label" for="diary_segment_reordering_enabled">Reorder training segments in Diary</label>
+                  </div>
                   <div class="form-check"><input class="form-check-input" type="checkbox" id="can_change_base_planning" name="can_change_base_planning" {% if form.can_change_base_planning %}checked{% endif %}><label class="form-check-label" for="can_change_base_planning">Can change base planning</label></div>
                 </div>
                 {% if mode == "edit" and athlete %}

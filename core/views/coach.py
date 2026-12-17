@@ -11586,6 +11586,7 @@ def coach_athlete_create_view(request):
         "daily_vitals_enabled": False,
         "year_planner_training_enabled": False,
         "year_planner_whereabouts_enabled": False,
+        "diary_segment_reordering_enabled": False,
         "extended_edit_rights": False,
         "can_change_base_planning": False,
         "auto_wucd_enabled": False,
@@ -11637,6 +11638,7 @@ def coach_athlete_create_view(request):
         form["daily_vitals_enabled"] = (request.POST.get("daily_vitals_enabled") == "on")
         form["year_planner_training_enabled"] = (request.POST.get("year_planner_training_enabled") == "on")
         form["year_planner_whereabouts_enabled"] = (request.POST.get("year_planner_whereabouts_enabled") == "on")
+        form["diary_segment_reordering_enabled"] = request.POST.get("diary_segment_reordering_enabled") == "on"
         form["extended_edit_rights"] = (request.POST.get("extended_edit_rights") == "on")
         form["can_change_base_planning"] = (request.POST.get("can_change_base_planning") == "on")
         form["auto_wucd_enabled"] = (request.POST.get("auto_wucd_enabled") == "on")
@@ -11834,6 +11836,7 @@ def coach_athlete_create_view(request):
                 daily_vitals_enabled=form["daily_vitals_enabled"],
                 year_planner_training_enabled=form["year_planner_training_enabled"],
                 year_planner_whereabouts_enabled=form["year_planner_whereabouts_enabled"],
+                diary_segment_reordering_enabled=form["diary_segment_reordering_enabled"],
                 extended_edit_rights=form["extended_edit_rights"],
                 can_change_base_planning=form["can_change_base_planning"],
                 auto_wucd_enabled=form["auto_wucd_enabled"],
@@ -11965,6 +11968,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         "daily_vitals_enabled": getattr(athlete, "daily_vitals_enabled", False),
         "year_planner_training_enabled": getattr(athlete, "year_planner_training_enabled", False),
         "year_planner_whereabouts_enabled": getattr(athlete, "year_planner_whereabouts_enabled", False),
+        "diary_segment_reordering_enabled": athlete.diary_segment_reordering_enabled,
         "extended_edit_rights": getattr(athlete, "extended_edit_rights", False),
         "can_change_base_planning": getattr(athlete, "can_change_base_planning", False),
         "auto_wucd_enabled": getattr(athlete, "auto_wucd_enabled", False),
@@ -12047,6 +12051,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             form["daily_vitals_enabled"] = getattr(athlete, "daily_vitals_enabled", False)
             form["year_planner_training_enabled"] = getattr(athlete, "year_planner_training_enabled", False)
             form["year_planner_whereabouts_enabled"] = getattr(athlete, "year_planner_whereabouts_enabled", False)
+            form["diary_segment_reordering_enabled"] = athlete.diary_segment_reordering_enabled
             form["extended_edit_rights"] = getattr(athlete, "extended_edit_rights", False)
             form["can_change_base_planning"] = getattr(athlete, "can_change_base_planning", False)
         else:
@@ -12056,6 +12061,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             form["daily_vitals_enabled"] = (request.POST.get("daily_vitals_enabled") == "on")
             form["year_planner_training_enabled"] = (request.POST.get("year_planner_training_enabled") == "on")
             form["year_planner_whereabouts_enabled"] = (request.POST.get("year_planner_whereabouts_enabled") == "on")
+            form["diary_segment_reordering_enabled"] = request.POST.get("diary_segment_reordering_enabled") == "on"
             form["extended_edit_rights"] = (request.POST.get("extended_edit_rights") == "on")
             form["can_change_base_planning"] = (request.POST.get("can_change_base_planning") == "on")
         form["auto_wucd_enabled"] = (request.POST.get("auto_wucd_enabled") == "on")
@@ -12284,6 +12290,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             athlete.daily_vitals_enabled = form["daily_vitals_enabled"]
             athlete.year_planner_training_enabled = form["year_planner_training_enabled"]
             athlete.year_planner_whereabouts_enabled = form["year_planner_whereabouts_enabled"]
+            athlete.diary_segment_reordering_enabled = form["diary_segment_reordering_enabled"]
             athlete.extended_edit_rights = form["extended_edit_rights"]
             athlete.can_change_base_planning = form["can_change_base_planning"]
             athlete.auto_wucd_enabled = form["auto_wucd_enabled"]

@@ -1607,6 +1607,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         prefill_slot = _virtual_slot_from_modal_prefill(request) if request.method == "GET" else None
         if prefill_slot:
             visible_slot = prefill_slot
+            fallback_slot = _fallback_slot_after_flex_reset(athlete, d, slot_index)
+            visible_slot.segment_order = getattr(fallback_slot, "segment_order", [])
             has_fix = False
         else:
             visible_slot = _fallback_slot_after_flex_reset(athlete, d, slot_index)
@@ -1627,8 +1629,16 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         return HttpResponse("Only existing training can be edited.", status=403)
 
     from core.segment_order import normalize_segment_order, apply_segment_order
+    athlete_can_reorder = bool(
+        is_athlete_year_calendar and not is_coach_user and athlete_year_can_edit_training
+        and athlete and athlete.diary_segment_reordering_enabled
+    )
+    existing_segment_order = getattr(visible_slot, "segment_order", None)
+    submitted_segment_order = None
+    if not preserve_watch_fields and (is_coach_user or athlete_can_reorder):
+        submitted_segment_order = request.POST.get("segment_order")
     try:
-        form_segment_order = normalize_segment_order(getattr(visible_slot,"segment_order",None) if preserve_watch_fields else (request.POST.get("segment_order") or getattr(visible_slot, "segment_order", None)))
+        form_segment_order = normalize_segment_order(submitted_segment_order or existing_segment_order)
     except ValueError as error:
         return HttpResponse(str(error), status=400)
     segment_order_value = ','.join(form_segment_order)
@@ -1723,6 +1733,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 ),
                 "is_athlete_year_calendar": is_athlete_year_calendar,
                 "athlete_year_can_edit_training": athlete_year_can_edit_training,
+                "athlete_can_reorder": athlete_can_reorder,
                 "saved_templates": _saved_templates_for_user(request),
                 "selected_template_id": "",
                 "template_name": "",

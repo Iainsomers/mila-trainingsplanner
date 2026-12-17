@@ -107,6 +107,7 @@
               hx-target="#modal-container"
               hx-swap="innerHTML"
               data-watch-slot="{{ is_watch_slot|yesno:'1,0' }}"
+              {% if athlete_can_reorder %}data-ayc-segment-reordering{% endif %}
             >
       <div class="modal-body py-2">
               {% csrf_token %}

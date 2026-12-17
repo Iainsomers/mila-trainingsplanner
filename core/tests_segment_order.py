@@ -144,6 +144,29 @@ class SegmentOrderTests(TestCase):
         diary = self.client.get(self.url(), {'source': 'athlete_year', 'athlete': self.athlete.pk})
         self.assertNotContains(diary, 'window.milaInitSegmentOrder')
 
+    def test_athlete_can_reorder_existing_diary_training_only_when_enabled(self):
+        params = {"source": "athlete_year", "athlete": self.athlete.pk}
+        self.assertEqual(self.client.post(self.url(), {**self.data, **params}).status_code, 200)
+        slot = TrainingSlot.objects.get(athlete=self.athlete, date=self.day, slot_index=1)
+        athlete_user = get_user_model().objects.create_user(username="order.athlete")
+        self.client.force_login(athlete_user)
+        self.assertNotContains(self.client.get("/athlete/settings/"), "Reorder training segments in Diary")
+        self.assertNotContains(self.client.get(self.url(), params), "data-ayc-segment-reordering")
+        payload = {**self.data, **params, "plan": slot.plan_id, "segment_order": ",".join(self.custom)}
+        diary_payload = {**payload, "date": self.day.isoformat(), "slot_index": 1, "slot_text": ""}
+        self.assertEqual(self.client.post(self.url(), payload).status_code, 200)
+        self.assertEqual(self.client.post("/athlete/year/", diary_payload).status_code, 200)
+        slot.refresh_from_db()
+        self.assertEqual(slot.segment_order, DEFAULT_SEGMENT_ORDER)
+
+        self.athlete.diary_segment_reordering_enabled = True
+        self.athlete.save(update_fields=["diary_segment_reordering_enabled"])
+        self.assertContains(self.client.get(self.url(), params), "data-ayc-segment-reordering")
+        self.assertEqual(self.client.post("/athlete/year/", diary_payload).status_code, 200)
+        slot.refresh_from_db()
+        self.assertEqual(slot.segment_order, self.custom)
+        self.assertEqual(self.client.get(self.url(), params).context["segment_order_value"], ",".join(self.custom))
+
     def test_ayc_direct_save_and_virtual_clone_keep_custom_order(self):
         from core.views.calendar import _clone_slot_for_display
         data={**self.data,'athlete':self.athlete.id,'date':self.day.isoformat(),'slot_index':2,'slot_text':'','segment_order':','.join(self.custom)}
