@@ -136,13 +136,14 @@ class SegmentOrderTests(TestCase):
                 reopened=self.client.get(self.url(index),params)
                 self.assertEqual(reopened.context['segment_order_value'],','.join(self.custom))
 
-    def test_individual_plans_initializes_controls_and_diary_hides_them(self):
+    def test_individual_plans_and_editable_coach_diary_enable_controls(self):
         page = self.client.get('/flex-planner/', {'athletes': self.athlete.pk, 'start': self.day.isoformat()})
         self.assertContains(page, 'window.milaInitSegmentOrder(el);', count=2)
         individual = self.client.get(self.url(), {'source': 'flex', 'athlete': self.athlete.pk})
         self.assertContains(individual, 'data-order-move="up"')
         diary = self.client.get(self.url(), {'source': 'athlete_year', 'athlete': self.athlete.pk})
-        self.assertNotContains(diary, 'window.milaInitSegmentOrder')
+        self.assertContains(diary, "data-ayc-segment-reordering")
+        self.assertFalse(self.athlete.diary_segment_reordering_enabled)
 
     def test_athlete_can_reorder_existing_diary_training_only_when_enabled(self):
         params = {"source": "athlete_year", "athlete": self.athlete.pk}

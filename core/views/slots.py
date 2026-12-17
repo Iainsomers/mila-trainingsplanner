@@ -1733,7 +1733,9 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 ),
                 "is_athlete_year_calendar": is_athlete_year_calendar,
                 "athlete_year_can_edit_training": athlete_year_can_edit_training,
-                "athlete_can_reorder": athlete_can_reorder,
+                "ayc_can_reorder_segments": is_athlete_year_calendar and (
+                    athlete_can_reorder or (is_coach_user and athlete_year_can_edit_training)
+                ),
                 "saved_templates": _saved_templates_for_user(request),
                 "selected_template_id": "",
                 "template_name": "",
