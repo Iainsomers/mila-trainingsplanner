@@ -3741,14 +3741,6 @@
   document.querySelectorAll("[data-pending-watch]").forEach(function(button) {
     if (pendingObserver) pendingObserver.observe(button.parentElement);
     else checkPendingRecording(button);
-    button.addEventListener("click", function(event) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      activeDate = button.dataset.date;
-      activeEvaluationSlot = button.dataset.slot;
-      if (document.getElementById("suggestInputBtnF")) showGarminF();
-      else if (document.getElementById("suggestInputBtnE")) showWatchModel("E");
-    });
   });
   {% if auto_match_garmin_f %}
   async function matchPlannedWatchTrainings() {
@@ -4253,7 +4245,8 @@
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      showStoredWatchMainReps(watchRepButton);
+      if (watchRepButton.hasAttribute("data-pending-watch")) showPendingWatchLaps(watchRepButton);
+      else showStoredWatchMainReps(watchRepButton);
       return;
     }
 
@@ -4320,6 +4313,80 @@
   });
 
   {% include "core/partials/watch_alternative_laps.js.html" %}
+  async function showPendingWatchLaps(button) {
+    const popup = document.getElementById("watchMainRepsPopup");
+    const body = document.getElementById("watchMainRepsBody");
+    document.getElementById("watchMainRepsTitle").textContent = "Recorded laps";
+    const status = document.createElement("div");
+    status.className = "text-muted";
+    status.textContent = "Loading recorded laps...";
+    body.replaceChildren(status);
+    popup.style.display = "flex";
+    document.getElementById("watchMainRepsClose").focus();
+    const starts = new Set(button.dataset.recordedStarts.split("|"));
+    try {
+      const response = await fetch("/integrations/garmin/type-f-ayc/?raw_laps=1&athlete=" +
+        encodeURIComponent(activeAthlete) + "&date=" + encodeURIComponent(button.dataset.date),
+        {credentials: "same-origin"});
+      if (!response.ok) throw new Error("Recording unavailable");
+      const data = await response.json();
+      if (!data.ok) throw new Error("Recording unavailable");
+      if (!body.contains(status) || popup.style.display === "none") return;
+      const sessions = (data.results || []).filter(session => starts.has(session.start));
+      const hr = value => Number(value) > 0 ? Math.round(Number(value)) : "—";
+      sessions.forEach(session => {
+        const heading = document.createElement("div");
+        heading.className = "fw-semibold mt-2";
+        heading.textContent = session.start.slice(11, 16);
+        body.appendChild(heading);
+        if (session.garmin_attributions?.length) {
+          const source = document.createElement("div");
+          source.className = "text-muted text-break";
+          source.textContent = session.garmin_attributions.join(" · ");
+          body.appendChild(source);
+        }
+        session.parts.forEach(part => {
+          const alternative = part.alternative_laps?.length > 0;
+          const laps = alternative ? part.alternative_laps : part.watch_loads;
+          if (!laps?.length) return;
+          const table = document.createElement("table");
+          table.className = "table table-sm table-striped mb-3";
+          if (alternative && part.alternative_label) {
+            const caption = table.createCaption();
+            caption.className = "caption-top";
+            caption.textContent = part.alternative_label;
+          }
+          const headers = alternative ? ["Lap", "Time", "Avg HR", "End HR"] :
+            ["Lap", "Distance (m)", "Time", "min/km", "Avg HR", "End HR"];
+          const header = table.createTHead().insertRow();
+          headers.forEach(label => {
+            const th = document.createElement("th");
+            th.scope = "col";
+            th.textContent = label;
+            header.appendChild(th);
+          });
+          const rows = table.createTBody();
+          laps.forEach((lap, index) => {
+            const meters = Number(lap.meters);
+            const seconds = Number(lap.seconds);
+            const values = [index + 1];
+            if (!alternative) values.push(Number.isFinite(meters) ? meters.toFixed(2) : "—");
+            values.push(formatWatchDuration(seconds));
+            if (!alternative) values.push(formatWatchPace(meters > 0 ? seconds * 1000 / meters : NaN));
+            values.push(hr(lap.average_hr), hr(alternative ? lap.end_hr : lap.hr_tail));
+            const row = rows.insertRow();
+            values.forEach(value => { row.insertCell().textContent = value; });
+          });
+          body.appendChild(table);
+        });
+      });
+      if (body.querySelector("table")) status.remove();
+      else status.textContent = "No recorded laps are available.";
+    } catch (error) {
+      if (body.contains(status)) status.textContent = "Could not load recorded laps.";
+    }
+  }
+
   function showStoredWatchMainReps(button) {
     var popup = document.getElementById("watchMainRepsPopup");
     var title = document.getElementById("watchMainRepsTitle");

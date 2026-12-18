@@ -239,6 +239,22 @@ def garmin_type_f_ayc_view(request):
             session["start"] for session in data.get("results", [])
             if session.get("start") and recording_daypart(session["start"]) is not None and has_recorded_laps(session)
         ]})
+    if request.method == "GET" and request.GET.get("raw_laps") == "1":
+        return JsonResponse({"ok": data["ok"], "results": [
+            {
+                "start": session["start"],
+                "garmin_attributions": session.get("garmin_attributions", []),
+                "parts": [
+                    {
+                        "alternative_label": part.get("alternative_label", ""),
+                        "alternative_laps": part.get("alternative_laps", []),
+                        "watch_loads": part.get("watch_loads", []),
+                    }
+                    for part in session.get("parts", [])
+                ],
+            }
+            for session in data.get("results", []) if session.get("start") and has_recorded_laps(session)
+        ]})
     action = request.POST.get("action")
     if action != "auto_match":
         polar, polar_message = polar_recordings(request, athlete)

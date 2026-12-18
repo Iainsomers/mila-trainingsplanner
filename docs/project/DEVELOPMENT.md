@@ -297,3 +297,6 @@ De Coach Settings-schakelaar First names only gebruikt de bestaande autosave en 
 
 
 Migratie 0189 voegt de uitgeschakelde Diary-voorkeur voor segmentvolgorde per atleet toe. Diary-modal en beide opslagroutes controleren de permissie. Test: core.tests_segment_order.
+
+
+De read-only raw_laps=1-optie van het Model F-endpoint hergebruikt de geautoriseerde gemeten C-reader. De Diary filtert op de starttijden van het rode klokje. Gerichte controle: core.tests_garmin_f.

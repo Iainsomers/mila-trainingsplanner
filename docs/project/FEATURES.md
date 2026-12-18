@@ -739,3 +739,6 @@ First names only in Coach Settings staat standaard uit en toont in Individual Pl
 
 
 Athlete Info → Planner permissions → Editing bevat Reorder training segments in Diary, standaard uit. Een coach kan dit per atleet inschakelen voor sessies die de atleet al mag bewerken.
+
+
+Het rode Diary-klokje opent de onbewerkte lapdetails van de nog niet gekoppelde opnames. De meetpreview vraagt geen AI-voorstel op en verandert de training niet.

@@ -692,6 +692,15 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(datetime.fromisoformat(starts[0]), datetime(2026, 11, 14, 10, tzinfo=timezone.utc))
         self.assertEqual([session["start"] for session in self.client.get(self.url).json()["results"]], starts)
 
+    def test_raw_laps_endpoint_returns_measured_laps_without_polar_or_ai(self):
+        with patch("core.views.garmin_f.polar_recordings") as polar, patch("core.views.garmin_f.ask_model") as model:
+            data = self.client.get(self.url + "&raw_laps=1").json()
+            self.assertTrue(data["ok"])
+            self.assertEqual(len(data["results"][0]["parts"][0]["watch_loads"]), 7)
+            self.assertEqual(data["results"][0]["garmin_attributions"], ["Garmin"])
+            polar.assert_not_called()
+            model.assert_not_called()
+
     def test_model_f_opens_by_default_without_asking_ai(self):
         with patch("core.views.garmin_f.ask_model") as model:
             data=self.client.get(self.url).json()
