@@ -326,3 +326,29 @@ async function main(){
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function testPendingClockUsesDiaryAthlete() {
+  const template = fs.readFileSync('core/templates/core/athlete_year_calendar.html', 'utf8');
+  const source = template.slice(template.indexOf('  async function showPendingWatchLaps('),
+    template.indexOf('  function showStoredWatchMainReps(')).replace('{{ selected_athlete_id }}', '69');
+  const nodes = {};
+  const body = nodes.watchMainRepsBody = new Element();
+  body.contains = node => body.children.includes(node);
+  body.querySelector = () => null;
+  let requested;
+  const context = {
+    document: {
+      getElementById: id => nodes[id] ||= new Element(),
+      createElement: tag => new Element(tag),
+    },
+    fetch: async url => {
+      requested = url;
+      return {ok:true, json:async () => ({ok:true, results:[]})};
+    },
+  };
+  vm.runInNewContext(source, context);
+  await context.showPendingWatchLaps({dataset:{date:'2026-12-18',recordedStarts:'2026-12-18T10:00:00+01:00'}});
+  assert.equal(requested, '/integrations/garmin/type-f-ayc/?raw_laps=1&athlete=69&date=2026-12-18');
+  assert.equal(body.children[0].textContent, 'No recorded laps are available.');
+}
+testPendingClockUsesDiaryAthlete().catch(error => {console.error(error);process.exitCode=1;});

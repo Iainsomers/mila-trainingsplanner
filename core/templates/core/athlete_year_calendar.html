@@ -4326,7 +4326,7 @@
     const starts = new Set(button.dataset.recordedStarts.split("|"));
     try {
       const response = await fetch("/integrations/garmin/type-f-ayc/?raw_laps=1&athlete=" +
-        encodeURIComponent(activeAthlete) + "&date=" + encodeURIComponent(button.dataset.date),
+        encodeURIComponent("{{ selected_athlete_id }}") + "&date=" + encodeURIComponent(button.dataset.date),
         {credentials: "same-origin"});
       if (!response.ok) throw new Error("Recording unavailable");
       const data = await response.json();
