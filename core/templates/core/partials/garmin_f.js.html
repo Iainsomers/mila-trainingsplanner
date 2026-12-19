@@ -504,18 +504,26 @@
           (recovery||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Recovery";});
           (excluded||[]).forEach(function(n){if(rows[n-1]) rows[n-1].lastChild.textContent="Excluded";});
         }
-        function submit(action, planFailure) {
+        function submit(action, planFailure, ignoreDistanceDeviation=false) {
           if(busy)return;
           var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery,excluded=[];
           try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(sources[k].value);});
             recovery=[].concat.apply([],groups(action==="match"?enteredRecovery:recoveryInput.value));
+            if(ignoreDistanceDeviation){
+              const assigned=new Set(Object.values(mapping).flat(2));
+              recovery=recovery.filter(lap=>!assigned.has(lap));
+              excludedInput.value=groups(excludedInput.value).flat().filter(lap=>!assigned.has(lap)).join(",");
+              recoveryInput.value=recovery.join(",");
+              enteredRecovery=recoveryInput.value;
+              payload.append("ignore_distance_deviation","1");
+            }
             payload.append("recovery",JSON.stringify(recovery));
             if(action==="manual" || action==="match"){
               excluded=groups(excludedInput.value).flat();
               payload.append("excluded",JSON.stringify(excluded));
             }
           } catch(e) {status.textContent=e.message;return;}
-          invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;runningProposalSource.busy(true);
+          invalidate();var version=generation;busy=true;match.disabled=true;manual.disabled=true;ignoreDistance.disabled=true;runningProposalSource.busy(true);
           payload.append("template",action==="match_plan"?plannedTemplate:JSON.stringify(template));
           payload.append("mapping",JSON.stringify(mapping));
           payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
@@ -561,11 +569,15 @@
             }
             return result;
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";return false;})
-          .finally(function(){busy=false;runningProposalSource.busy(false);match.disabled=!session.f_ai_allowed;manual.disabled=false;});
+          .finally(function(){busy=false;runningProposalSource.busy(false);match.disabled=!session.f_ai_allowed;manual.disabled=false;ignoreDistance.disabled=false;});
         }
         var runningProposalSource=proposalButtons(controls,!!plannedTemplate&&!alternativePlan,part.f_auto_suggest,submit);
         var match=element("button",controls,"Match laps with AI");match.type="button";match.className="btn btn-sm btn-outline-primary";match.disabled=!session.f_ai_allowed;match.onclick=function(){submit("match");};
         var manual=element("button",controls,"Check assigned laps");manual.type="button";manual.className="btn btn-sm btn-outline-primary";manual.onclick=function(){submit("manual");};
+        var ignoreDistance=element("button",controls,"Ignore distance deviation");
+        ignoreDistance.type="button";ignoreDistance.className="btn btn-sm btn-outline-secondary";
+        ignoreDistance.title="Accept manually assigned lap distances and find recovery laps";
+        ignoreDistance.onclick=function(){submit("manual",null,true);};
         buttons=daypartButtons(controls,function(slotIndex,add,button){
             var proposal=validated;
             if(proposal && current(box)) saveProposal(proposal,(proposal.watch_loads||[]).some(lap=>lap.f_zone_overwritten),

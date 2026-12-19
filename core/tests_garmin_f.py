@@ -412,6 +412,26 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_ignore_distance_deviation_accepts_assigned_rep_and_recovers_remaining_laps(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        laps = [(1004.97, 193.14), (1134.04, 253.98), (45.27, 97.10), (1000, 192)]
+        activity.analysis_data = {"laps": [dict(distance=m, elapsed_time=s) for m, s in laps]}
+        activity.distance_m = sum(m for m, _ in laps)
+        activity.duration_s = sum(s for _, s in laps)
+        activity.save(update_fields=["analysis_data", "distance_m", "duration_s"])
+        session = self.client.get(self.url).json()["results"][0]
+        payload = dict(action="manual", start=session["start"], part="0",
+                       template=json.dumps({"wu": "", "main1": "3*1000m Z3 p60", "main2": "", "main3": "", "cd": ""}),
+                       mapping=json.dumps({"main1": [[1], [2], [4]]}), recovery="[]")
+        self.assertFalse(self.client.post(self.url, payload).json()["ok"])
+        result = self.client.post(self.url, {**payload, "ignore_distance_deviation": "1"}).json()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["recovery"], [3])
+        self.assertEqual(result["watch_loads"][1]["ai_nominal_m"], 1000)
+        self.assertAlmostEqual(result["watch_loads"][1]["meters"], 1134.04)
+        self.assertAlmostEqual(result["watch_loads"][1]["seconds"], 253.98)
+        self.assertTrue(result["validation"])
+
     def test_match_uses_preview_margin_and_finds_recovery_for_edited_nominal_distances(self):
         activity = GarminActivitySummary.objects.get(athlete=self.athlete)
         laps = [(1506.02, 377.47), (75.3, 13.69), (108.79, 32.57), (74.58, 13.02),

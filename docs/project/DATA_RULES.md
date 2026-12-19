@@ -529,3 +529,6 @@ Garmin Push gebruikt de meegegeven toestelnaam; bevestigde Garmin-FIT-bestanden 
 
 
 Model F gebruikt bij een eenduidige handmatige Alternative-toewijzing de ingevoerde duur en zones voor het trainingslabel en de gemeten tijden voor de rondes en belasting. Een herkenbaar volledig intervalblok mag eindigen met een losse stopronde van maximaal twee seconden die buiten de training blijft.
+
+
+Ignore distance deviation in Model F accepteert expliciet toegewezen afstandsreps ondanks meetafwijkingen. De nominale afstand en gemeten meters en tijd blijven afzonderlijk behouden. Herstel wordt opnieuw bepaald; snelle niet-toegewezen laps vragen om een segment.

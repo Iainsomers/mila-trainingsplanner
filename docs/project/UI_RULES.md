@@ -595,3 +595,6 @@ Toon bij Garmin-metingen een compacte leesbare bronregel met Garmin en, indien b
 
 
 Model F toont ook bij Alternative het veld Excluded laps. Uitgesloten rondes houden hun oorspronkelijke nummer en krijgen de aanduiding Excluded in de rondetabel.
+
+
+Ignore distance deviation controleert de handmatig toegewezen Model F-laps, verwijdert overlappende oude herstel-/uitsluitingsnummers en vult de resterende herstelrondes in.

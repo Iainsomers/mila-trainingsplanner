@@ -452,8 +452,9 @@ def garmin_type_f_ayc_view(request):
                     mapping[key] = [ids]
     if action == "match" and not session_ai_allowed(athlete, session):
         return JsonResponse({"ok": False, "message": "AI permission is required. You can assign laps manually."}, status=403)
+    ignore_distance_deviation = action == "manual" and request.POST.get("ignore_distance_deviation") == "1"
     paused = None
-    if action in {"manual", "match"} and not recovery and isinstance(mapping, dict) and not set(mapping) - set(template):
+    if not ignore_distance_deviation and action in {"manual", "match"} and not recovery and isinstance(mapping, dict) and not set(mapping) - set(template):
         try:
             facts = lap_facts(part)
         except (ValueError, KeyError, TypeError):
@@ -524,7 +525,8 @@ def garmin_type_f_ayc_view(request):
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
                                         distance_margin=paused_interval_distance_margin if paused else (
                                             preview_distance_tolerance if prefill or action in {"manual", "match"} else distance_tolerance),
-                                        excluded=excluded, allow_reviewed_deviations=action in {"suggest", "manual", "match"})
+                                        excluded=excluded, allow_reviewed_deviations=action in {"suggest", "manual", "match"},
+                                        ignore_distance_deviation=ignore_distance_deviation)
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
