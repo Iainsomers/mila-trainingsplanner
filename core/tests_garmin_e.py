@@ -844,6 +844,25 @@ class GarminEValidationTests(SimpleTestCase):
         self.assertEqual(body["reasoning_effort"], "medium")
 
 
+    @patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}, clear=False)
+    @patch("core.garmin_e.urlopen")
+    def test_model_f_accepts_mapping_without_reply_and_reports_invalid_response(self, urlopen):
+        from core.garmin_e import ModelFResponseError
+        from urllib.error import HTTPError
+
+        response = MagicMock()
+        urlopen.return_value = response
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "choices": [{"message": {"content": json.dumps({"mapping": {"main1": [[1]]}})}}],
+        }).encode()
+        self.assertEqual(ask_model([], [], model_f=True)["mapping"], {"main1": [[1]]})
+        response.__enter__.return_value.read.return_value = b'{"choices": []}'
+        with self.assertRaisesRegex(ModelFResponseError, "no usable JSON completion"):
+            ask_model([], [], model_f=True)
+        urlopen.side_effect = HTTPError("https://api.openai.com", 404, "private provider detail", {}, None)
+        with self.assertRaisesRegex(ModelFResponseError, "HTTP 404"):
+            ask_model([], [], model_f=True)
+
     @patch("core.garmin_e.ask_model", return_value={"reply": "La proposition a été mise à jour."})
     def test_fixed_notice_uses_latest_message_and_english_for_training_notation(self, model):
         from core.garmin_e import localize_garmin_e_notice

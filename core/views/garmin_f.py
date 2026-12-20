@@ -2,6 +2,7 @@
 from copy import copy
 from datetime import date
 import json
+import logging
 import re
 
 from django.contrib.auth.decorators import login_required
@@ -12,12 +13,15 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_f import paused_interval_distance_margin, paused_interval_mapping
+from core.garmin_f import alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
-from core.garmin_e import alternative_measured_load, ask_model, lap_facts
+from core.garmin_e import ModelFResponseError, alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
 from core.views.garmin_e import garmin_type_e_ayc_view, preview_digest
 from core.views.polar_raw import lap_zone_paces, polar_alternative_laps, polar_sport_id, type_a_watch_loads
+
+
+logger = logging.getLogger(__name__)
 
 
 def record_match_sources(loads, session):
@@ -63,6 +67,20 @@ def checked_planned_match(part, raw_template, *, preview=False, zone_basis="spee
     if (part.get("training_fields") or {}).get("alt"):
         raise ValueError
     plan = json.loads(raw_template)
+    if preview and plan.get("wu") and plan.get("cd"):
+        try:
+            full_template = template_fields(plan)
+            full_expected = {key: segment_targets(key, text) for key, text in full_template.items()}
+            facts = lap_facts({"watch_loads": part.get("watch_loads")})
+            alternating = alternating_distance_mapping(facts, full_expected, {}, set())
+            if alternating:
+                mapping, recovery = alternating
+                fields, loads = checked_mapping(part, full_template, mapping, recovery, zone_basis=zone_basis,
+                                                distance_margin=preview_distance_tolerance, trust_recovery=True)
+                mark_overwritten_zones(loads, zone_basis)
+                return full_template, mapping, recovery, fields, loads
+        except ValueError:
+            pass
     candidate = {**plan, "wu": "", "cd": ""}
     for key in MAIN_FIELDS:
         if isinstance(candidate.get(key), str) and re.fullmatch(r"\s*\d+(?:[.,]\d+)?\s*(?:km|m)\s*", candidate[key], re.I):
@@ -488,10 +506,15 @@ def garmin_type_f_ayc_view(request):
         for key, groups in mapping.items():
             if any(fixed_recovery.intersection(group) for group in groups):
                 mapping[key] = []
-        mapping = find_laps(
-            facts, expected, mapping, set(recovery) | set(excluded), template,
-            distance_margin=preview_distance_tolerance,
-        )
+        alternating = alternating_distance_mapping(facts, expected, mapping, set(recovery) | set(excluded))
+        if alternating:
+            mapping, inferred_recovery = alternating
+            recovery = sorted(set(recovery) | set(inferred_recovery))
+        else:
+            mapping = find_laps(
+                facts, expected, mapping, set(recovery) | set(excluded), template,
+                distance_margin=preview_distance_tolerance,
+            )
         context = {
             "immutable_template": template,
             "expanded_targets": {
@@ -509,12 +532,17 @@ def garmin_type_f_ayc_view(request):
             partial = {"ok": False, "mapping": mapping, "recovery": recovery}
             try:
                 answer = ask_model(facts, [], context, system_prompt=SYSTEM, model_f=True)
+            except ModelFResponseError as exc:
+                logger.warning("Model F API issue: %s", exc)
+                return JsonResponse({**partial, "message": str(exc) + " You can assign source laps manually."}, status=502)
             except TimeoutError:
+                logger.warning("Model F AI matching timed out")
                 return JsonResponse({**partial, "message": "AI matching timed out. Check the suggested source laps or try again."}, status=504)
             except OSError:
                 return JsonResponse({**partial, "message": "The AI service is unavailable or rejected the request. You can assign the source laps manually."}, status=502)
-            except (ValueError, TypeError, KeyError, IndexError):
-                return JsonResponse({**partial, "message": "Model F could not get a usable AI response. You can assign the source laps manually."}, status=502)
+            except (ValueError, TypeError, KeyError, IndexError) as exc:
+                logger.warning("Model F AI response validation failed: %s", type(exc).__name__)
+                return JsonResponse({**partial, "message": "Model F returned an invalid AI result. You can assign the source laps manually."}, status=502)
             suggested = answer.get("mapping")
             if isinstance(suggested, dict):
                 for key in template:

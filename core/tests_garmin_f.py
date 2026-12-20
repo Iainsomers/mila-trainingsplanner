@@ -414,6 +414,34 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_mixed_sprint_and_descending_intervals_match_locally_including_recovery(self):
+        laps = [(587.48, 343), (3556.50, 1070), (227.31, 304), (84.74, 20),
+                (146.87, 134), (83.83, 18), (142.70, 131), (84.58, 19), (139.24, 118),
+                (73.61, 19), (38.58, 381), (1511, 352), (305.72, 149), (1305.70, 337),
+                (330.75, 160), (767.98, 189), (25.32, 186), (1294.37, 315),
+                (69.77, 128), (1078.41, 262), (322.50, 217), (775.28, 177),
+                (81.95, 243), (1741.29, 576)]
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        activity.analysis_data = {"laps": [dict(distance=m, elapsed_time=s) for m, s in laps]}
+        activity.distance_m = sum(m for m, _ in laps)
+        activity.duration_s = sum(s for _, s in laps)
+        activity.save(update_fields=["analysis_data", "distance_m", "duration_s"])
+        template = dict(wu="4100m", sprint="4*80m", main1="(1500m-1300m-800m) z2",
+                        main2="(1300m-1100m-800m) z2", main3="", cd="1700m")
+        session = self.client.get(self.url).json()["results"][0]
+        for action in ("match", "match_plan"):
+            with self.subTest(action=action), patch("core.views.garmin_f.ask_model") as model:
+                result = self.client.post(self.url, dict(action=action, start=session["start"], part="0",
+                    template=json.dumps(template), mapping="{}", recovery="[]")).json()
+                self.assertTrue(result["ok"], result)
+                self.assertEqual(result["mapping"]["wu"], [[1, 2]])
+                self.assertEqual(result["mapping"]["sprint"], [[4], [6], [8], [10]])
+                self.assertEqual(result["mapping"]["main1"], [[12], [14], [16]])
+                self.assertEqual(result["mapping"]["main2"], [[18], [20], [22]])
+                self.assertEqual(result["mapping"]["cd"], [[24]])
+                self.assertEqual(result["recovery"], list(range(3, 24, 2)))
+                model.assert_not_called()
+
     def test_explicit_recovery_overrides_work_assignment_and_finds_other_recovery(self):
         session = self.client.get(self.url).json()["results"][0]
         mapping = {**self.mapping, "main1": [[2], [3]]}

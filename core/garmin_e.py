@@ -6,6 +6,7 @@ import os
 import re
 from statistics import median
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 
 from core.watch_ai_structure import description, representative_zones
 
@@ -145,9 +146,15 @@ A compact spoken summary alone changes neither the preview nor measured HR-deriv
 """
 
 
+class ModelFResponseError(ValueError):
+    """A safe, actionable explanation of an unusable Model F provider response."""
+
+
 def ask_model(facts, history, current=None, validation_error=None, *, timeout=20, system_prompt=SYSTEM, model_f=False):
     key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not key:
+        if model_f:
+            raise ModelFResponseError("The OpenAI API key is missing.")
         raise ValueError("Garmin E is not configured yet.")
     context = {"laps":facts, "current_checked_training":current, "validation_feedback":validation_error}
     body = {"model": "gpt-6.2-sol" if model_f else os.environ.get("GARMIN_E_MODEL", "gpt-5.4-mini"),
@@ -159,10 +166,33 @@ def ask_model(facts, history, current=None, validation_error=None, *, timeout=20
                             if not m.get("automatic")]}
     request = Request("https://api.openai.com/v1/chat/completions", data=json.dumps(body).encode(),
                       headers={"Authorization":"Bearer "+key, "Content-Type":"application/json"})
-    with urlopen(request, timeout=timeout) as response:
-        result = json.loads(response.read(200000))
-    answer = json.loads(result["choices"][0]["message"]["content"])
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            result = json.loads(response.read(200000))
+    except HTTPError as exc:
+        if model_f:
+            reasons = {400: "The API rejected the model request", 401: "API authentication failed",
+                       403: "The API project has no access to the requested model",
+                       404: "The requested model or endpoint is unavailable",
+                       429: "The API rate or usage limit was reached"}
+            raise ModelFResponseError(f"{reasons.get(exc.code, 'OpenAI returned an HTTP error')} (HTTP {exc.code}).") from None
+        raise
+    except (ValueError, UnicodeError) as exc:
+        if model_f:
+            raise ModelFResponseError("OpenAI returned invalid response JSON.") from None
+        raise
+    try:
+        choice = result["choices"][0]
+        answer = json.loads(choice["message"]["content"])
+    except (ValueError, TypeError, KeyError, IndexError) as exc:
+        if model_f:
+            raise ModelFResponseError("OpenAI returned no usable JSON completion.") from None
+        raise
+    if model_f and isinstance(answer, dict) and isinstance(answer.get("mapping"), dict) and not answer.get("reply"):
+        answer["reply"] = "Source laps returned."
     if not isinstance(answer,dict) or not isinstance(answer.get("reply"),str) or not answer["reply"].strip():
+        if model_f:
+            raise ModelFResponseError("OpenAI returned JSON without the required reply or lap mapping.")
         raise ValueError("Garmin E returned an incomplete answer. Please try again.")
     answer["reply"] = answer["reply"].strip()[:6000]
     return answer

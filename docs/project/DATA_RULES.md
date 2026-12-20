@@ -538,3 +538,6 @@ Model F leest een gemengde reeks tussen haakjes zonder herhalingsfactor als éé
 
 
 Bij handmatige Model F-controle en Match laps with AI hebben expliciet opgegeven herstelrondes voorrang op zoneclassificatie en eerder voorgestelde werktoewijzingen. Bij een volledige werktoewijzing worden overige rondes tussen de toegewezen werkblokken als herstel toegevoegd, ook bij verhoogde tempo- of eind-HR-zone.
+
+
+Model F herkent een volledige unieke afwisselende reeks van sprint- en gemengde afstandsreps tussen passende gemeten WU/CD-grenzen. De tussenliggende langzamere laps en de korte of langere overgangspauzes vallen onder herstel.

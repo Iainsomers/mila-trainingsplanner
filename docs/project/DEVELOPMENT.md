@@ -306,3 +306,6 @@ De Model F-afstandsoverride geldt alleen voor een expliciete handmatige controle
 
 
 Model F gebruikt voor zowel directe lapmatching als voorstellen via de E-reader GPT-6.2 Sol (medium). Model E zelf blijft de bestaande GARMIN_E_MODEL-configuratie gebruiken. Regressies controleren API-modelkeuze en recovery. Geen migratie nodig.
+
+
+De Model F-matching probeert een unieke chronologische sprint-/gemengde reeks lokaal vóór de AI. De GPT-6.2 Sol-client accepteert een geldige mapping zonder reply en geeft veilige, specifieke fouten terug voor ontbrekende configuratie, API-status en onbruikbare JSON. Geen migratie nodig.

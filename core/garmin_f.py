@@ -638,6 +638,60 @@ def paused_interval_mapping(facts, expected, entered, excluded):
     return mapping, sorted(omitted)
 
 
+def alternating_distance_mapping(facts, expected, entered, blocked, *, distance_margin=preview_distance_tolerance):
+    """Match a unique complete alternating sequence, including mixed work distances."""
+    work = [(key, rep) for key, reps in expected.items() if key not in {"wu", "cd"} for rep in reps]
+    if len(work) < 3 or any(not rep[0] for _, rep in work):
+        return None
+    if not expected.get("sprint") and len({rep[0] for _, rep in work}) < 3:
+        return None
+    if not expected.get("wu") or not expected.get("cd"):
+        return None
+    if len(expected["wu"]) != 1 or len(expected["cd"]) != 1:
+        return None
+    width = 2 * len(work) - 1
+    matches = []
+    for offset in range(1, len(facts) - width):
+        last = offset + width
+        rows = facts[offset:last:2]
+        rests = facts[offset+1:last:2]
+        if len(rows) != len(work) or any(row["lap"] in blocked for row in rows):
+            continue
+        if any(not matches_target(row["distance_m"], row["duration_s"], *rep[:2], distance_margin=distance_margin)
+               for row, (_, rep) in zip(rows, work)):
+            continue
+        if any(rest["distance_m"] / rest["duration_s"] >= .75 * min(
+            left["distance_m"] / left["duration_s"], right["distance_m"] / right["duration_s"]
+        ) for left, rest, right in zip(rows, rests, rows[1:])):
+            continue
+        # Boundary recordings may include a pause just before/after the intervals.
+        for wu_end in (offset, offset - 1):
+            for cd_start in (last, last + 1):
+                if wu_end < 1 or cd_start >= len(facts):
+                    continue
+                warmup, cooldown = facts[:wu_end], facts[cd_start:]
+                if any(row["lap"] in blocked for row in warmup + cooldown):
+                    continue
+                if not all(matches_target(
+                    sum(row["distance_m"] for row in edge), sum(row["duration_s"] for row in edge),
+                    *expected[key][0][:2], distance_margin=distance_margin
+                ) for key, edge in (("wu", warmup), ("cd", cooldown))):
+                    continue
+                mapping = {key: [] for key in expected}
+                mapping["wu"] = [[row["lap"] for row in warmup]]
+                mapping["cd"] = [[row["lap"] for row in cooldown]]
+                for row, (key, _) in zip(rows, work):
+                    mapping[key].append([row["lap"]])
+                if any(groups and groups != mapping.get(key, [])[:len(groups)] for key, groups in entered.items()):
+                    continue
+                recovery = [row["lap"] for row in facts[wu_end:cd_start]
+                            if row not in rows and row["lap"] not in blocked]
+                matches.append((mapping, recovery))
+                if len(matches) > 1:
+                    return None
+    return matches[0] if matches else None
+
+
 def find_laps(facts, expected, entered, recovery, template=None, *, distance_margin=distance_tolerance):
     """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)
