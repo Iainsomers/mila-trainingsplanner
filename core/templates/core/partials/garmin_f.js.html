@@ -508,18 +508,16 @@
           if(busy)return;
           var payload=recordingPayload(action,session,partIndex),template={},mapping={},recovery,excluded=[];
           try { keys.forEach(function(k){template[k]=texts[k].value;mapping[k]=groups(sources[k].value);});
-            recovery=[].concat.apply([],groups(action==="match"?enteredRecovery:recoveryInput.value));
+            recovery=groups(enteredRecovery).flat();
             if(ignoreDistanceDeviation){
               const assigned=new Set(Object.values(mapping).flat(2));
-              recovery=recovery.filter(lap=>!assigned.has(lap));
               excludedInput.value=groups(excludedInput.value).flat().filter(lap=>!assigned.has(lap)).join(",");
-              recoveryInput.value=recovery.join(",");
-              enteredRecovery=recoveryInput.value;
               payload.append("ignore_distance_deviation","1");
             }
             payload.append("recovery",JSON.stringify(recovery));
             if(action==="manual" || action==="match"){
-              excluded=groups(excludedInput.value).flat();
+              excluded=groups(excludedInput.value).flat().filter(lap=>!recovery.includes(lap));
+              excludedInput.value=excluded.join(",");
               payload.append("excluded",JSON.stringify(excluded));
             }
           } catch(e) {status.textContent=e.message;return;}
@@ -544,10 +542,10 @@
                 });
               }
               if(action==="match" || action==="manual"){
-                keys.forEach(function(k){if(Array.isArray(result.mapping[k]) && result.mapping[k].length !== mapping[k].length) sources[k].value=(result.mapping[k]||[]).map(function(g){return g.join(",");}).join("; ");});
+                keys.forEach(function(k){if(Array.isArray(result.mapping[k]) && JSON.stringify(result.mapping[k]) !== JSON.stringify(mapping[k])) sources[k].value=result.mapping[k].map(function(g){return g.join(",");}).join("; ");});
               }
               var additions=(result.recovery||[]).filter(function(n){return !recovery.includes(n);});
-              var currentRecovery=action==="match"?enteredRecovery:recoveryInput.value;
+              var currentRecovery=enteredRecovery;
               recoveryInput.value=[currentRecovery.trim(),additions.join(",")].filter(Boolean).join(",");
               if(Array.isArray(result.excluded)) {
                 excluded=result.excluded;

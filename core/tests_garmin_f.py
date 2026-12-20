@@ -414,6 +414,23 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_explicit_recovery_overrides_work_assignment_and_finds_other_recovery(self):
+        session = self.client.get(self.url).json()["results"][0]
+        mapping = {**self.mapping, "main1": [[2], [3]]}
+        for action in ("manual", "match"):
+            with self.subTest(action=action), patch(
+                "core.views.garmin_f.lap_zone_paces",
+                side_effect=lambda meters, *_: ("Z3" if meters == 100 else "Z1", ""),
+            ), patch("core.views.garmin_f.hr_zone", return_value=3), patch("core.views.garmin_f.ask_model") as model:
+                result = self.client.post(self.url, dict(action=action, start=session["start"], part="0",
+                    template=json.dumps(self.template), mapping=json.dumps(mapping), recovery="[3]")).json()
+                self.assertTrue(result["ok"], result)
+                self.assertEqual(result["mapping"]["main1"], [[2], [4]])
+                self.assertEqual(result["recovery"], [3, 5])
+                self.assertEqual(result["watch_loads"][2]["work_rep"], False)
+                self.assertEqual(result["watch_loads"][2]["seconds"], 60)
+                model.assert_not_called()
+
     def test_ignore_distance_deviation_accepts_assigned_rep_and_recovers_remaining_laps(self):
         activity = GarminActivitySummary.objects.get(athlete=self.athlete)
         laps = [(1004.97, 193.14), (1134.04, 253.98), (45.27, 97.10), (1000, 192)]
@@ -779,6 +796,7 @@ class GarminFEndpointTests(TestCase):
         with patch("core.views.garmin_e.ask_model", return_value=answer) as model:
             suggestion = self.client.post(self.url, {**request, "action":"suggest"}).json()
             self.assertEqual(len(model.call_args.args[0]), 8)
+            self.assertTrue(model.call_args.kwargs["model_f"])
         self.assertTrue(suggestion["ok"], suggestion)
         self.assertEqual(suggestion["mapping"]["cd"], [[7, 8]])
         checked = self.client.post(self.url, {**request, "action":"manual",
@@ -1011,6 +1029,7 @@ class GarminFEndpointTests(TestCase):
 
     def test_reports_expected_and_measured_distance_for_rejected_rep(self):
         self.mapping["main1"][1] = [3]
+        self.recovery = [5]
         data = self.assign().json()
         self.assertIn("Main 1, group 2 (laps 3): expected 1000 m, measured 100.0 m", data["message"])
         self.assertNotIn("validation", data)

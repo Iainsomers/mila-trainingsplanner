@@ -838,6 +838,11 @@ class GarminEValidationTests(SimpleTestCase):
         self.assertFalse(body["store"])
         self.assertEqual(body["reasoning_effort"], "low")
         self.assertEqual(body["response_format"],{"type":"json_object"})
+        ask_model(lap_facts(part), history, {"zone_basis":"pace"}, model_f=True)
+        body = json.loads(urlopen.call_args.args[0].data)
+        self.assertEqual(body["model"], "gpt-6.2-sol")
+        self.assertEqual(body["reasoning_effort"], "medium")
+
 
     @patch("core.garmin_e.ask_model", return_value={"reply": "La proposition a été mise à jour."})
     def test_fixed_notice_uses_latest_message_and_english_for_training_notation(self, model):

@@ -1,5 +1,6 @@
 """Opt-in Garmin E: free conversation over measured, server-owned recordings."""
 from copy import copy, deepcopy
+from functools import partial
 import hashlib
 import json
 import re
@@ -64,6 +65,8 @@ def visible_history(history):
 @require_http_methods(["GET","POST"])
 def garmin_type_e_ayc_view(request, *, model_f_session=None):
     from core.views.coach import _filter_owned, _athlete_for_user, garmin_type_c_ayc_view
+    model_f_consumer = request.GET.get("consumer") == "model_f"
+    request_model = partial(ask_model, model_f=True) if model_f_consumer else ask_model
     athlete_id = request.GET.get("athlete","")
     if request.user.is_staff or request.user.is_superuser:
         athlete = _filter_owned(Athlete.objects.all(),request).filter(pk=athlete_id).first() if athlete_id.isdigit() else None
@@ -430,16 +433,16 @@ def garmin_type_e_ayc_view(request, *, model_f_session=None):
                     } if explicit_distance else {
                         "reply": "The requested set structure could not be applied. The distances do not identify one valid sequence of work reps.",
                         "intent": "discuss", "zone_basis": state["basis"], "proposal": None,
-                    } if set_request and not explanation_only else ask_model(
+                    } if set_request and not explanation_only else request_model(
                         facts, history, current,
                         "Answer the user's question directly from the current preview and lap facts. Do not propose changes.",
                         timeout=16,
-                    ) if explanation_only else ask_model(facts, history, current, timeout=16))
+                    ) if explanation_only else request_model(facts, history, current, timeout=16))
                 except OSError:
                     remaining = deadline-monotonic()
                     if remaining < 3:
                         raise
-                    answer = ask_model(
+                    answer = request_model(
                         facts, history, current,
                         "The previous service request timed out. Answer concisely now; return a complete proposal "
                         "when supported and do not repeat the conversation.",
@@ -516,7 +519,7 @@ def garmin_type_e_ayc_view(request, *, model_f_session=None):
                 if (proposal is None and wants_update) or (compact_requested and isinstance(proposal,dict) and proposal.get("format")!="compact"):
                     remaining = deadline-monotonic()
                     if remaining >= 3:
-                        answer = ask_model(facts,history,current,
+                        answer = request_model(facts,history,current,
                             ("Initial analysis must immediately provide a usable complete proposal when the measured pattern is clear. Do not ask the user whether to create it. "
                              if initial_analysis else
                              "The user wants the agreed correction in the usable preview, but no proposal was returned. ") +
@@ -544,7 +547,7 @@ def garmin_type_e_ayc_view(request, *, model_f_session=None):
                         # One repair, with the original facts and concrete measurement feedback.
                         remaining = deadline-monotonic()
                         if remaining >= 3 and not repair_used and not explicit_compact:
-                            answer = ask_model(facts,history,current,error,timeout=min(20,remaining))
+                            answer = request_model(facts,history,current,error,timeout=min(20,remaining))
                             proposal = answer.get("proposal")
                             basis = answer.get("zone_basis",state["basis"])
                             if proposal is not None:

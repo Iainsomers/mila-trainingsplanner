@@ -535,3 +535,6 @@ Ignore distance deviation in Model F accepteert expliciet toegewezen afstandsrep
 
 
 Model F leest een gemengde reeks tussen haakjes zonder herhalingsfactor als één reeks van afzonderlijke reps, zoals (1500m-1300m-800m) Z2.
+
+
+Bij handmatige Model F-controle en Match laps with AI hebben expliciet opgegeven herstelrondes voorrang op zoneclassificatie en eerder voorgestelde werktoewijzingen. Bij een volledige werktoewijzing worden overige rondes tussen de toegewezen werkblokken als herstel toegevoegd, ook bij verhoogde tempo- of eind-HR-zone.

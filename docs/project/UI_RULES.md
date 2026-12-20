@@ -598,3 +598,6 @@ Model F toont ook bij Alternative het veld Excluded laps. Uitgesloten rondes hou
 
 
 Ignore distance deviation controleert de handmatig toegewezen Model F-laps, verwijdert overlappende oude herstel-/uitsluitingsnummers en vult de resterende herstelrondes in.
+
+
+In Model F Recovery laps kan de gebruiker ook een ronde met hoge tempo- of HR-zone expliciet als herstel aanwijzen. Check assigned laps en Match laps with AI respecteren deze keuze en zoeken de overige herstelrondes tussen toegewezen werkblokken.

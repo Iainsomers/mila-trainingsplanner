@@ -464,7 +464,7 @@ def garmin_type_f_ayc_view(request):
             paused = paused_interval_mapping(facts, expected, mapping, excluded)
         if paused:
             mapping, excluded = paused
-    if action == "match" and not paused:
+    if action in {"manual", "match"} and not paused and (action == "match" or recovery):
         if not isinstance(mapping, dict) or set(mapping) - set(template) or not isinstance(recovery, list):
             return JsonResponse({"ok": False, "message": "Assign source laps to each segment."}, status=400)
         if any(not isinstance(groups, list) or any(
@@ -483,6 +483,11 @@ def garmin_type_f_ayc_view(request):
                 load.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"} for key in ("pace_zone", "hr_zone")
             )
         expected = {key: segment_targets(key, value) for key, value in template.items()}
+        # An explicit recovery correction supersedes a previously suggested work assignment.
+        fixed_recovery = set(recovery)
+        for key, groups in mapping.items():
+            if any(fixed_recovery.intersection(group) for group in groups):
+                mapping[key] = []
         mapping = find_laps(
             facts, expected, mapping, set(recovery) | set(excluded), template,
             distance_margin=preview_distance_tolerance,
@@ -500,10 +505,10 @@ def garmin_type_f_ayc_view(request):
             "fixed_recovery": recovery,
             "excluded_laps": excluded,
         }
-        if any(expected[key] and not mapping.get(key) for key in template):
+        if action == "match" and any(expected[key] and not mapping.get(key) for key in template):
             partial = {"ok": False, "mapping": mapping, "recovery": recovery}
             try:
-                answer = ask_model(facts, [], context, system_prompt=SYSTEM)
+                answer = ask_model(facts, [], context, system_prompt=SYSTEM, model_f=True)
             except TimeoutError:
                 return JsonResponse({**partial, "message": "AI matching timed out. Check the suggested source laps or try again."}, status=504)
             except OSError:
@@ -526,7 +531,8 @@ def garmin_type_f_ayc_view(request):
                                         distance_margin=paused_interval_distance_margin if paused else (
                                             preview_distance_tolerance if prefill or action in {"manual", "match"} else distance_tolerance),
                                         excluded=excluded, allow_reviewed_deviations=action in {"suggest", "manual", "match"},
-                                        ignore_distance_deviation=ignore_distance_deviation)
+                                        ignore_distance_deviation=ignore_distance_deviation,
+                                        trust_recovery=action in {"manual", "match"})
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]

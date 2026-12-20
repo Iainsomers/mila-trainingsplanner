@@ -715,7 +715,7 @@ def interval_recovery_laps(raw, groups, expected, distance_margin, *, allow_revi
 
 
 def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance,
-                    excluded=None, allow_reviewed_deviations=False, ignore_distance_deviation=False):
+                    excluded=None, allow_reviewed_deviations=False, ignore_distance_deviation=False, trust_recovery=False):
     """Validate complete coverage and targets against untouched server measurements."""
     if zone_basis not in ("speed", "hr"):
         raise ValueError("Choose Speed or HR for zone determination.")
@@ -775,6 +775,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
                     ai_group=index, ai_nominal_m=round(meters or actual_m),
                     ai_target_seconds=round(seconds or actual_s), segment={"wu": "WU", "cd": "CD", "sprint": "SPR"}.get(key, "CORE"),
                     work_rep=True, zone=zone if zone is not None else measured_zone(raw[i-1]))
+    first_assigned, last_assigned = min(seen, default=0), max(seen, default=0)
     if excluded is not None and not isinstance(excluded, list):
         raise ValueError("Enter excluded laps as a list.")
     if excluded:
@@ -791,8 +792,10 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
             for label, key in (("pace", "pace_zone"), ("end HR", "hr_zone"))
             if lap.get(key) in {"Z3", "Z4", "Z5", "Z6", "Z7"}
         ]
-        reviewed_recovery = ignore_distance_deviation and lap.get("pace_zone") in {"Z1", "Z2"}
-        if high_zones and not reviewed_recovery and (i not in interval_recovery or lap.get("pace_zone") in {"Z3", "Z4", "Z5", "Z6", "Z7"}):
+        explicitly_reviewed = trust_recovery and i in recovery
+        inferred_recovery = trust_recovery and bool(recovery) and first_assigned < i < last_assigned
+        reviewed_recovery = (ignore_distance_deviation or (trust_recovery and bool(recovery))) and lap.get("pace_zone") in {"Z1", "Z2"}
+        if high_zones and not explicitly_reviewed and not inferred_recovery and not reviewed_recovery and (i not in interval_recovery or lap.get("pace_zone") in {"Z3", "Z4", "Z5", "Z6", "Z7"}):
             raise ValueError(f"Lap {i} cannot count as recovery ({', '.join(high_zones)}). Assign it to a segment.")
         loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False, zone=measured_zone(lap))
         if i in interval_recovery:

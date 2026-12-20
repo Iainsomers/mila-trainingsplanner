@@ -303,3 +303,6 @@ De read-only raw_laps=1-optie van het Model F-endpoint hergebruikt de geautorise
 
 
 De Model F-afstandsoverride geldt alleen voor een expliciete handmatige controle. Geen migratie nodig.
+
+
+Model F gebruikt voor zowel directe lapmatching als voorstellen via de E-reader GPT-6.2 Sol (medium). Model E zelf blijft de bestaande GARMIN_E_MODEL-configuratie gebruiken. Regressies controleren API-modelkeuze en recovery. Geen migratie nodig.
