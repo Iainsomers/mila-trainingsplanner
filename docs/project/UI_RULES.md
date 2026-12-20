@@ -601,3 +601,6 @@ Ignore distance deviation controleert de handmatig toegewezen Model F-laps, verw
 
 
 In Model F Recovery laps kan de gebruiker ook een ronde met hoge tempo- of HR-zone expliciet als herstel aanwijzen. Check assigned laps en Match laps with AI respecteren deze keuze en zoeken de overige herstelrondes tussen toegewezen werkblokken.
+
+
+Model F toont ook bij een gecontroleerde Sprint zonder Main Add AM en Add PM. De bestaande Add-flow bewaart een al aanwezige Main.

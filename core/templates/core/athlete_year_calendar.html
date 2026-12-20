@@ -3175,7 +3175,7 @@
             });
             box.appendChild(alternatives);
           }
-          var hasUsableTrainingFields = !!(fields.main || fields.alt || fields.alternative || fields.strength || (model === "F" && (fields.wu || fields.cd)));
+          var hasUsableTrainingFields = !!(fields.main || fields.alt || fields.alternative || fields.strength || (model === "F" && (fields.wu || fields.sprint || fields.cd)));
           var canDiscussGarminE = model === "E" && (part.watch_loads || []).length;
           if (hasUsableTrainingFields || canDiscussGarminE) {
             var actions = document.createElement("div");
@@ -3395,7 +3395,7 @@
     if (model === "E" && eAutoTasks.length) eAutoTasks[0]();
   }
   function useWatchTraining(fields, watchLoads, slotIndex, button, model, add, validation) {
-    if (!activeDate || !activeAthlete || !fields || !(fields.main || fields.alt || fields.alternative || fields.strength || (model === "F" && (fields.wu || fields.cd)))) return;
+    if (!activeDate || !activeAthlete || !fields || !(fields.main || fields.alt || fields.alternative || fields.strength || (model === "F" && (fields.wu || fields.sprint || fields.cd)))) return;
     var originalLabel = button.textContent;
     button.disabled = true;
     button.textContent = "Saving...";

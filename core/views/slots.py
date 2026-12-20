@@ -1553,14 +1553,21 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
     running_add = preserve_watch_fields and request.POST.get('watch_fields') == 'running_add'
     if (alternative_only or alternative_replace) and not (request.POST.get('alt_text') or '').strip():
         return HttpResponse('Alternative training required.', status=400)
-    if running_add and not (request.POST.get('core_text') or '').strip():
-        return HttpResponse('Main training required.', status=400)
+    sprint_only_add = bool(
+        running_add and request.POST.get("watch_origin", "").strip().lower() == "watch_f"
+        and (request.POST.get("sprint_text") or "").strip()
+        and not (request.POST.get("core_text") or "").strip()
+    )
+    if running_add and not (request.POST.get('core_text') or '').strip() and not sprint_only_add:
+        return HttpResponse('Main or Sprint training required.', status=400)
     # Add AM/PM appends a new Alternative segment. Use AM/PM keeps the
     # replacement semantics for the complete running/Alternative part.
     watch_sprint = request.POST.get('watch_origin') in {'watch_e', 'watch_f'} and bool(request.POST.get('sprint_text', '').strip())
     watch_replaced_types = set() if alternative_only or strength_only else {'WU', 'CORE', 'CD'}
     if watch_sprint:
         watch_replaced_types.add('SPR')
+    if sprint_only_add:
+        watch_replaced_types.discard('CORE')
     if not running_add and not alternative_only and not strength_only:
         watch_replaced_types.add('ALT')
     # Trainingsbuilder toggles (uit session)
@@ -2441,7 +2448,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
             seg.save()
             order += 1
         next_followup_order = order
-    elif not alternative_only:
+    elif not alternative_only and not sprint_only_add:
         slot.segments.filter(type="CORE").delete()
 
     # Save ALT as separate blocks so // keeps Z1-Z3 minutes independent.

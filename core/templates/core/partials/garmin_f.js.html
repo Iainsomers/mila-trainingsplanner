@@ -563,7 +563,7 @@
                 });
               }
               if(action==="suggest" || action==="match_plan") runningProposalSource.select(action);
-              buttons.forEach(function(b,index){b.disabled=index>=2 && !result.fields.main;});
+              buttons.forEach(function(b,index){b.disabled=index>=2 && !(result.fields.main || result.fields.sprint);});
             }
             return result;
           }).catch(function(){if(version===generation)status.textContent="Matching failed. Assign source laps manually.";return false;})
