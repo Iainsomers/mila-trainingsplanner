@@ -532,3 +532,6 @@ Model F gebruikt bij een eenduidige handmatige Alternative-toewijzing de ingevoe
 
 
 Ignore distance deviation in Model F accepteert expliciet toegewezen afstandsreps ondanks meetafwijkingen. De nominale afstand en gemeten meters en tijd blijven afzonderlijk behouden. Herstel wordt opnieuw bepaald; snelle niet-toegewezen laps vragen om een segment.
+
+
+Model F leest een gemengde reeks tussen haakjes zonder herhalingsfactor als één reeks van afzonderlijke reps, zoals (1500m-1300m-800m) Z2.

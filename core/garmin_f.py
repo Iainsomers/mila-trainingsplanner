@@ -92,16 +92,17 @@ def combine_sessions(results, selection):
 def targets(text, depth=0):
     if depth > 3 or len(text) > 500:
         raise ValueError("The training text is too long or contains too many levels of nesting.")
-    mixed = re.fullmatch(r"\s*(\d+)\s*[x×*]\s*\((.*)\)\s*(z[1-6](?:\s*[>-]\s*z?[1-6])?)?\s*", text, re.I)
+    mixed = re.fullmatch(r"\s*(?:(\d+)\s*[x×*]\s*)?\((.*)\)\s*(z[1-6](?:\s*[>-]\s*z?[1-6])?)?\s*", text, re.I)
     if mixed:
         atoms = re.split(r"\s*(?:-|–|\+)\s*(?=\d)", mixed[2])
         if len(atoms) > 1:
             result = []
             for atom in atoms:
                 result.extend(targets(atom + (" " + mixed[3] if mixed[3] and not re.search(r"z[1-6]", atom, re.I) else ""), depth+1))
-            if not 1 <= int(mixed[1]) <= 100 or len(result)*int(mixed[1]) > 200:
+            count = int(mixed[1] or 1)
+            if not 1 <= count <= 100 or len(result) * count > 200:
                 raise ValueError("Use at most 200 reps per segment.")
-            return result * int(mixed[1])
+            return result * count
     parsed = parse_segment_text(text)
     if not parsed.ok or parsed.special or not parsed.zone:
         raise ValueError("Enter a distance or duration and a zone, for example 6*1000m Z2.")

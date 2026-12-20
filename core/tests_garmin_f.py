@@ -390,6 +390,8 @@ class GarminFMappingTests(SimpleTestCase):
                 template_fields(value)
 
     def test_combined_mixed_set_accepts_zone_range_after_parentheses(self):
+        self.assertEqual(targets("(1500m-1300m-800m) z2"), [(1500, 0, "2"), (1300, 0, "2"), (800, 0, "2")])
+        self.assertEqual(targets("(1200m-1100m-800m) z2"), [(1200, 0, "2"), (1100, 0, "2"), (800, 0, "2")])
         reps = targets("2×(3000 m - 2000 m - 1000 m) Z2>Z3")
         self.assertEqual(reps, [(3000, 0, None), (2000, 0, None), (1000, 0, None)] * 2)
 
