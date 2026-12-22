@@ -239,14 +239,17 @@ def shortened_final_alternative_recovery(atoms, durations):
     )
 
 
+ALTERNATIVE_PAUSE = re.compile(
+    r"\s+p\s*(?P<value>\d+(?:[.,]\d+)?)(?:\s*(?P<unit>['′’](?:\d{1,2}[\"″]?)?|s(?:ec)?|[\"″]))?\s*$",
+    re.I,
+)
+
+
 def alternative_work_targets(text):
     """Accept the same compact work-plus-pause notation as the running editor."""
     from core.alternative import expand_time_notation
 
-    work = re.sub(
-        r"\s+p\s*\d+(?:[.,]\d+)?(?:\s*(?:['′’](?:\d{1,2}[\"″]?)?|s(?:ec)?|[\"″]))?\s*$",
-        "", text, flags=re.I,
-    )
+    work = ALTERNATIVE_PAUSE.sub("", text)
     # A shared zone after a parenthesized series applies to the whole series.
     shared_zone = re.fullmatch(r"(.*\))\s+(Z[1-6])\s*", work, re.I)
     if shared_zone and not re.search(r"\bZ[1-6]\b", shared_zone[1], re.I):
@@ -298,6 +301,127 @@ def alternative_work_only(part, facts, atoms, *, first=1, last=None):
     return loads
 
 
+def alternative_pause_seconds(text):
+    pause = ALTERNATIVE_PAUSE.search(text)
+    if not pause:
+        return None
+    value = float(pause["value"].replace(",", "."))
+    unit = pause["unit"] or ""
+    if unit.startswith(("'", "′", "’")):
+        return value * 60 + int(unit[1:].rstrip('"″') or 0)
+    return value * 60 if not unit and value <= 10 else value
+
+
+def alternative_repeated_work_blocks(part, facts, sections, blocks, *, assigned=None,
+                                     warmup=None, cooldown=None, excluded=()):
+    """Match repeated duration blocks together, with the original recording IDs."""
+    from core.garmin_e import alternative_measured_load
+
+    if len(blocks) < 2 or any(len(atoms) < 2 or any(atom != atoms[0] for atom in atoms) for atoms in blocks):
+        return None
+    assigned = assigned or [[] for _ in blocks]
+    available = [fact["lap"] for fact in facts if fact["lap"] not in excluded]
+    durations = {fact["lap"]: fact["duration_s"] for fact in facts}
+    first = warmup[-1] if warmup else 0
+    last = cooldown[0] if cooldown else len(facts) + 1
+    work_candidates = []
+    work_blocks = []
+    for index, (atoms, fixed) in enumerate(zip(blocks, assigned)):
+        _, target = atoms[0]
+        candidates = [lap for lap in available if first < lap < last
+                      and abs(durations[lap] - target) <= max(3, target * .10)]
+        if len(candidates) < len(atoms):
+            return None
+        fixed_work = fixed if len(fixed) <= len(atoms) and all(lap in candidates for lap in fixed) else []
+        for rep in range(len(atoms)):
+            work_candidates.append([fixed_work[rep]] if rep < len(fixed_work) else candidates)
+            work_blocks.append(index)
+
+    pauses = [alternative_pause_seconds(text) for text in sections]
+    elapsed = [0]
+    for lap in range(1, len(facts) + 1):
+        elapsed.append(elapsed[-1] + (durations[lap] if lap in available else 0))
+
+    def unique_sequence(check_pauses):
+        # Track the number of paths, capped at two, to avoid choosing an
+        # arbitrary interpretation when two sequences fit equally well.
+        paths = {lap: (1, [lap]) for lap in work_candidates[0]}
+        for index, candidates in enumerate(work_candidates[1:], 1):
+            next_paths = {}
+            pause = pauses[work_blocks[index]] if work_blocks[index] == work_blocks[index - 1] else None
+            for lap in candidates:
+                count, sequence = 0, []
+                for previous, (previous_count, previous_path) in paths.items():
+                    if previous >= lap:
+                        continue
+                    if check_pauses and pause is not None:
+                        gap = elapsed[lap - 1] - elapsed[previous]
+                        if abs(gap - pause) > max(3, pause * .10):
+                            continue
+                    count = min(2, count + previous_count)
+                    sequence = previous_path + [lap]
+                    if count == 2:
+                        break
+                if count:
+                    next_paths[lap] = (count, sequence)
+            paths = next_paths
+            if not paths:
+                return None
+        return next(iter(paths.values()))[1] if sum(count for count, _ in paths.values()) == 1 else None
+
+    work = unique_sequence(False) or unique_sequence(True)
+    if not work:
+        return None
+    warmup_ids = [lap for lap in available if lap < work[0]]
+    tail = [lap for lap in available if lap > work[-1]]
+    if warmup and warmup != warmup_ids:
+        return None
+    if cooldown:
+        cooldown_ids = [lap for lap in tail if lap >= cooldown[0]]
+        if cooldown != cooldown_ids:
+            return None
+    else:
+        cooldown_ids = tail
+        # A recorded final short pause can precede a separate cooldown lap.
+        pause = pauses[-1]
+        if tail and pause is not None and abs(durations[tail[0]] - pause) <= max(3, pause * .10):
+            cooldown_ids = tail[1:]
+    prefix = part.get("alternative_label") or "Alternative"
+    loads = []
+
+    def edge(ids, role):
+        if ids:
+            seconds = sum(durations[lap] for lap in ids)
+            loads.append(alternative_measured_load(
+                part, [{"ids": ids, "zone": "1", "role": role, "explicit_zone": True}],
+                f"{prefix} {seconds:g}s Z1",
+            ))
+
+    edge(warmup_ids, "Warm-up")
+    offset = 0
+    for index, (section, atoms) in enumerate(zip(sections, blocks)):
+        entries = []
+        block_work = work[offset:offset + len(atoms)]
+        for rep, lap in enumerate(block_work):
+            next_index = offset + rep + 1
+            next_lap = work[next_index] if next_index < len(work) else (
+                cooldown_ids[0] if cooldown_ids else len(facts) + 1
+            )
+            entries.append({"ids": [lap], "zone": atoms[rep][0], "role": "Work", "explicit_zone": True})
+            recovery = [item for item in available if lap < item < next_lap]
+            if recovery:
+                entries.append({"ids": recovery, "zone": "1", "role": "Recovery", "explicit_zone": True})
+        all_ids = [lap for entry in entries for lap in entry["ids"]]
+        fixed = assigned[index]
+        if fixed and fixed not in (block_work[:len(fixed)], all_ids[:len(fixed)]):
+            return None
+        body = re.split(r"(?=\d|\()", section, maxsplit=1)[-1]
+        loads.append(alternative_measured_load(part, entries, f"{prefix} {body}"))
+        offset += len(atoms)
+    edge(cooldown_ids, "Cooldown")
+    return loads
+
+
 def checked_alternative_edit(part, edits, athlete, *, excluded=None):
     """Check user-edited Alternative blocks against the server's original laps."""
     from core.garmin_e import alternative_measured_load, checked_alternative_sections, lap_facts
@@ -339,6 +463,26 @@ def checked_alternative_edit(part, edits, athlete, *, excluded=None):
         roles.append(role)
         assigned.append(laps)
         targets_by_block.append(atoms)
+
+    work_indices = [index for index, role in enumerate(roles) if role == "Work"]
+    if len(work_indices) >= 2 and roles == (
+        (["Warm-up"] if roles[0] == "Warm-up" else []) + ["Work"] * len(work_indices)
+        + (["Cooldown"] if roles[-1] == "Cooldown" else [])
+    ) and all(len(atoms) == 1 and atoms[0][0] == "1"
+              for role, atoms in zip(roles, targets_by_block) if role != "Work"):
+        loads = alternative_repeated_work_blocks(
+            part, facts, [sections[index] for index in work_indices],
+            [targets_by_block[index] for index in work_indices],
+            assigned=[assigned[index] for index in work_indices],
+            warmup=assigned[0] if roles[0] == "Warm-up" else None,
+            cooldown=assigned[-1] if roles[-1] == "Cooldown" else None,
+            excluded=excluded,
+        )
+        if loads and all(
+            any(load["alt_laps"][0]["role"] == role for load in loads)
+            for role in ("Warm-up", "Cooldown") if role in roles
+        ):
+            return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
 
     if not excluded and roles in (["Work"], ["Warm-up", "Work"], ["Work", "Cooldown"], ["Warm-up", "Work", "Cooldown"]):
         index = roles.index("Work")
@@ -484,6 +628,10 @@ def checked_planned_alternative(part, sections):
     facts = lap_facts(part)
     if not 1 <= len(atoms) <= len(facts) <= 200:
         raise ValueError
+    if len(parsed) > 1:
+        loads = alternative_repeated_work_blocks(part, facts, sections, parsed)
+        if loads:
+            return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
     if len(parsed) == 1:
         loads = alternative_work_only(part, facts, parsed[0])
         if loads:

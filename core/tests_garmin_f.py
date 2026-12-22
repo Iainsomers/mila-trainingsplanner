@@ -49,6 +49,47 @@ class GarminFMappingTests(SimpleTestCase):
                 planned = checked_planned_alternative(part, ["15' Z1", notation, "7'15 Z1"])
                 self.assertEqual(planned, (fields, loads))
 
+    def test_alternative_multiple_compact_main_blocks_find_all_recoveries(self):
+        # The two-minute set pause belongs to the preceding block; a final
+        # 30-second recovery before the cooldown remains in Main 2.
+        durations = [900] + [180, 45] * 9 + [191, 120] + [60, 30] * 5 + [435]
+        part = dict(alternative_label="Elliptical", training_fields={"alt": "Elliptical"},
+                    alternative_laps=[{"seconds": seconds, "end_hr": 155} for seconds in durations])
+        sections = ["15' Z1", "10*3' Z2 p45", "5*1' Z3 p30", "7'15 Z1"]
+        edits = [dict(text=text, laps=[], role=role) for text, role in
+                 zip(sections, ("Warm-up", "Work", "Work", "Cooldown"))]
+        fields, loads = checked_alternative_edit(part, edits, None)
+        self.assertEqual(len(loads), 4)
+        self.assertIn("10*3' Z2 p45", fields["alt"])
+        self.assertIn("5*1' Z3 p30", fields["alt"])
+        self.assertEqual([lap["lap"] for lap in loads[1]["alt_laps"] if lap["role"] == "Work"],
+                         list(range(2, 21, 2)))
+        self.assertEqual([lap["lap"] for lap in loads[2]["alt_laps"] if lap["role"] == "Work"],
+                         list(range(22, 31, 2)))
+        recovery = [lap for load in loads for lap in load["alt_laps"] if lap["role"] == "Recovery"]
+        self.assertEqual([lap["lap"] for lap in recovery], list(range(3, 32, 2)))
+        self.assertTrue(all(lap["zone"] == "1" for lap in recovery))
+        self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
+        self.assertEqual(checked_planned_alternative(part, sections), (fields, loads))
+        # Reopening full source ranges also works after the automatic result.
+        for edit, load in zip(edits, loads):
+            edit["laps"] = [lap["lap"] for lap in load["alt_laps"]]
+        self.assertEqual(checked_alternative_edit(part, edits, None), (fields, loads))
+
+    def test_alternative_multiple_blocks_distinguish_set_pause_from_one_minute_work(self):
+        durations = [900] + [180, 45] * 9 + [180, 60] + [60, 30] * 4 + [60, 435]
+        part = dict(alternative_label="Cycling", training_fields={"alt": "Cycling"},
+                    alternative_laps=[{"seconds": seconds} for seconds in durations])
+        _, loads = checked_planned_alternative(part, ["10*3' Z2 p45", "5*1' Z3 p30"])
+        self.assertEqual([lap["lap"] for lap in loads[2]["alt_laps"] if lap["role"] == "Work"],
+                         [22, 24, 26, 28, 30])
+        self.assertEqual([lap["lap"] for lap in loads[1]["alt_laps"] if lap["role"] == "Recovery"][-1], 21)
+        part["alternative_laps"][-1]["seconds"] = 30
+        _, loads = checked_planned_alternative(part, ["10*3' Z2 p45", "5*1' Z3 p30"])
+        self.assertEqual(loads[-1]["alt_laps"][-1]["role"], "Recovery")
+        self.assertEqual(loads[-1]["alt_laps"][-1]["seconds"], 30)
+
+
     def test_alternative_work_reps_ignore_variation_in_recovery_lengths(self):
         durations = [600, 180, 75, 181, 167, 180, 75, 180, 172, 180, 149]
         part = dict(alternative_label="Elliptical", training_fields={"alt": "Elliptical"}, alternative_laps=[

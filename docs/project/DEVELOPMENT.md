@@ -309,3 +309,6 @@ Model F gebruikt voor zowel directe lapmatching als voorstellen via de E-reader 
 
 
 De Model F-matching probeert een unieke chronologische sprint-/gemengde reeks lokaal vóór de AI. De GPT-6.2 Sol-client accepteert een geldige mapping zonder reply en geeft veilige, specifieke fouten terug voor ontbrekende configuratie, API-status en onbruikbare JSON. Geen migratie nodig.
+
+
+De gezamenlijke Alternative-duurmatcher wordt hergebruikt in Plan en Check assigned laps. Bij onduidelijke tijdpatronen blijft handmatige bronlapkeuze beschikbaar. Geen migratie nodig. Gerichte tests: core.tests_garmin_f en core/tests_garmin_f.js.

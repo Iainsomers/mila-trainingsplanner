@@ -287,13 +287,23 @@
           alternativeExcluded.addEventListener("input",invalidateAlternative);
           function showCheckedAlternativeLaps(loads){
             var labelsByLap=alternativeLapCells.map(()=>[]);
+            for(const edit of [alternativeEdits[0], alternativeEdits[4]]){
+              if(edit.text.value.trim()) continue;
+              const edge=loads.find(load=>load.alt_laps?.[0]?.role===edit.role);
+              if(edge) edit.text.value=edge.alt_text;
+            }
             var filledBlocks=alternativeEdits.filter(edit=>edit.text.value.trim());
             filledBlocks.forEach(function(edit,index){
               var label=segmentLabels[alternativeEdits.indexOf(edit)];
-              var laps=[...new Set((loads[index]?.alt_laps||[]).map(lap=>lap.lap))];
+              const measured=loads[index]?.alt_laps||[];
+              var laps=[...new Set(measured.map(lap=>lap.lap))];
+              measured.forEach(function(lap){
+                const lapLabel=lap.role==="Recovery"?label+" · Recovery":label;
+                if(labelsByLap[lap.lap-1] && !labelsByLap[lap.lap-1].includes(lapLabel))
+                  labelsByLap[lap.lap-1].push(lapLabel);
+              });
               var ranges=[];
               laps.forEach(function(lap){
-                if(labelsByLap[lap-1]) labelsByLap[lap-1].push(label);
                 var previous=ranges[ranges.length-1];
                 if(previous && previous[1]+1===lap) previous[1]=lap;
                 else ranges.push([lap,lap]);

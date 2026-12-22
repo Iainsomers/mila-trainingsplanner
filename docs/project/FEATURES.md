@@ -745,3 +745,6 @@ Het rode Diary-klokje opent de onbewerkte lapdetails van de nog niet gekoppelde 
 
 
 Alternative in Model F accepteert 10*3' Z2 p45 en vergelijkbare hardloopnotatie. Bij een duidelijke intervalreeks worden de pauzes automatisch uit de opname gekoppeld; gemeten tijden blijven behouden.
+
+
+De compacte Alternative-notatie met p-pauze werkt ook over meerdere Main-blokken. Model F koppelt werk-, herstel-, WU- en cooldownlaps en markeert herstelrondes in de tabel.

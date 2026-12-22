@@ -544,3 +544,6 @@ Model F herkent een volledige unieke afwisselende reeks van sprint- en gemengde 
 
 
 Model F Alternative accepteert compacte hardloopnotatie zoals 10*3' Z2 p45, inclusief units bij de pauze en een gedeelde zone buiten haakjes. Work-only matching herkent lichte verschillen in gemeten repduur, bv. 3:11 als 3 minuten, en neemt de gemeten herstelrondes in Z1 mee.
+
+
+Model F Alternative koppelt meerdere homogene herhalingsblokken gezamenlijk in chronologische volgorde. Herstel tussen de blokken hoort bij het voorgaande Main-blok, inclusief een gemeten langere setpauze. Een expliciete pauzeduur helpt bij ambiguïteit (bijvoorbeeld de setpauze heeft dezelfde duur als het volgende werkinterval). De originele lap-ID's, gemeten tijd en hartslag blijven behouden.
