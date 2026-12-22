@@ -239,6 +239,22 @@ def shortened_final_alternative_recovery(atoms, durations):
     )
 
 
+def alternative_work_targets(text):
+    """Accept the same compact work-plus-pause notation as the running editor."""
+    from core.alternative import expand_time_notation
+
+    work = re.sub(
+        r"\s+p\s*\d+(?:[.,]\d+)?(?:\s*(?:['′’](?:\d{1,2}[\"″]?)?|s(?:ec)?|[\"″]))?\s*$",
+        "", text, flags=re.I,
+    )
+    # A shared zone after a parenthesized series applies to the whole series.
+    shared_zone = re.fullmatch(r"(.*\))\s+(Z[1-6])\s*", work, re.I)
+    if shared_zone and not re.search(r"\bZ[1-6]\b", shared_zone[1], re.I):
+        work = re.sub(r"(\d+(?:[.,]\d+)?\s*(?:['′’](?:\d{1,2}[\"″]?)?|s(?:ec)?\b|[\"″]))",
+                      lambda match: match[0] + " " + shared_zone[2], shared_zone[1], flags=re.I)
+    return expand_time_notation(work)
+
+
 def alternative_work_only(part, facts, atoms, *, first=1, last=None):
     """Find repeated work laps by duration, independently of recovery duration."""
     from core.garmin_e import alternative_measured_load
@@ -249,7 +265,7 @@ def alternative_work_only(part, facts, atoms, *, first=1, last=None):
     candidates = sorted(
         (abs(lap["duration_s"] - seconds), lap["lap"])
         for lap in facts[first - 1:last]
-        if abs(lap["duration_s"] - seconds) <= max(2, seconds * .06)
+        if abs(lap["duration_s"] - seconds) <= max(3, seconds * .10)
     )
     count = len(atoms)
     if len(candidates) < count or (
@@ -284,7 +300,6 @@ def alternative_work_only(part, facts, atoms, *, first=1, last=None):
 
 def checked_alternative_edit(part, edits, athlete, *, excluded=None):
     """Check user-edited Alternative blocks against the server's original laps."""
-    from core.alternative import expand_time_notation
     from core.garmin_e import alternative_measured_load, checked_alternative_sections, lap_facts
 
     facts = lap_facts(part)
@@ -306,10 +321,10 @@ def checked_alternative_edit(part, edits, athlete, *, excluded=None):
             raise ValueError(f"Block {index}: enter one timed block.")
         start = re.search(r"\d|\(", text)
         section = text[start.start():] if start else ""
-        atoms = expand_time_notation(re.sub(r"(?<=Z[1-6])\s+p\d+s$", "", section, flags=re.I))
+        atoms = alternative_work_targets(section)
         if not atoms:
             section += " Z1"
-            atoms = expand_time_notation(section)
+            atoms = alternative_work_targets(section)
         if not atoms:
             raise ValueError(f"Block {index}: use time notation such as 8' Z3 or 5*(8' Z3 - 90s Z1).")
         laps = edit["laps"]
@@ -452,14 +467,13 @@ def checked_alternative_edit(part, edits, athlete, *, excluded=None):
 
 def checked_planned_alternative(part, sections):
     """Match the planned work sequence by time and use measured laps for its edges."""
-    from core.alternative import expand_time_notation
     from core.garmin_e import alternative_measured_load, lap_facts
 
     if not isinstance(sections, list) or not 1 <= len(sections) <= 5 or any(
         not isinstance(text, str) or len(text) > 500 for text in sections
     ):
         raise ValueError
-    parsed = [expand_time_notation(text) or expand_time_notation(text + " Z1") for text in sections]
+    parsed = [alternative_work_targets(text) or alternative_work_targets(text + " Z1") for text in sections]
     if len(sections) > 1 and parsed[0] and len(parsed[0]) == 1 and parsed[0][0][0] == "1":
         sections, parsed = sections[1:], parsed[1:]
     if len(sections) > 1 and parsed[-1] and len(parsed[-1]) == 1 and parsed[-1][0][0] == "1":

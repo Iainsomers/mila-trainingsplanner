@@ -541,3 +541,6 @@ Bij handmatige Model F-controle en Match laps with AI hebben expliciet opgegeven
 
 
 Model F herkent een volledige unieke afwisselende reeks van sprint- en gemengde afstandsreps tussen passende gemeten WU/CD-grenzen. De tussenliggende langzamere laps en de korte of langere overgangspauzes vallen onder herstel.
+
+
+Model F Alternative accepteert compacte hardloopnotatie zoals 10*3' Z2 p45, inclusief units bij de pauze en een gedeelde zone buiten haakjes. Work-only matching herkent lichte verschillen in gemeten repduur, bv. 3:11 als 3 minuten, en neemt de gemeten herstelrondes in Z1 mee.

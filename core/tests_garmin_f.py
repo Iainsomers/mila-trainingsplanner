@@ -26,6 +26,29 @@ def example():
 
 
 class GarminFMappingTests(SimpleTestCase):
+    def test_alternative_accepts_running_pause_notation_and_measured_recoveries(self):
+        durations = [900, 180, 45, 191, 45, 180, 46, 181, 45] + [180, 45] * 5 + [180, 435]
+        part = dict(alternative_label="Elliptical", training_fields={"alt": "Elliptical"},
+                    alternative_laps=[{"seconds": seconds} for seconds in durations])
+        for notation in ("10*3' z2 p45", "1*(10*3') z2 p45", "10×3' Z2 p45sec"):
+            with self.subTest(notation=notation):
+                edits = [
+                    {"text": "Elliptical 15' Z1", "laps": [1], "role": "Warm-up"},
+                    {"text": notation, "laps": [], "role": "Work"},
+                    {"text": "Elliptical 7'15 Z1", "laps": [21], "role": "Cooldown"},
+                ]
+                fields, loads = checked_alternative_edit(part, edits, None)
+                self.assertEqual(len(loads), 3)
+                self.assertIn("10*3' Z2 p45s", fields["alt"])
+                self.assertEqual([lap["lap"] for lap in loads[1]["alt_laps"] if lap["role"] == "Work"],
+                                 list(range(2, 21, 2)))
+                self.assertEqual([lap["lap"] for lap in loads[1]["alt_laps"] if lap["role"] == "Recovery"],
+                                 list(range(3, 21, 2)))
+                self.assertEqual(loads[1]["alt_laps"][2]["seconds"], 191)
+                self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
+                planned = checked_planned_alternative(part, ["15' Z1", notation, "7'15 Z1"])
+                self.assertEqual(planned, (fields, loads))
+
     def test_alternative_work_reps_ignore_variation_in_recovery_lengths(self):
         durations = [600, 180, 75, 181, 167, 180, 75, 180, 172, 180, 149]
         part = dict(alternative_label="Elliptical", training_fields={"alt": "Elliptical"}, alternative_laps=[

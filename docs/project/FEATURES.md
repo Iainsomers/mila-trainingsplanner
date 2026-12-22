@@ -742,3 +742,6 @@ Athlete Info → Planner permissions → Editing bevat Reorder training segments
 
 
 Het rode Diary-klokje opent de onbewerkte lapdetails van de nog niet gekoppelde opnames. De meetpreview vraagt geen AI-voorstel op en verandert de training niet.
+
+
+Alternative in Model F accepteert 10*3' Z2 p45 en vergelijkbare hardloopnotatie. Bij een duidelijke intervalreeks worden de pauzes automatisch uit de opname gekoppeld; gemeten tijden blijven behouden.
