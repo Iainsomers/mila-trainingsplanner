@@ -40,7 +40,7 @@ testBackdropDismissal();
 
 async function main(){
   const nodes={}, calls=[], saved=[];
-  let finish, autoSuggest=false, alternative=false, twoRuns=false;
+  let finish, autoSuggest=false, alternative=false, twoRuns=false, remembered;
   const boundaryStarts=['12:00:00','12:00:01','12:59:59','13:00:00'];
   const rechecks=[];
   const context={activeDate:'2026-11-14',activeEvaluationSlot:'',activeAthlete:42,watchPreviewSequence:0,
@@ -51,7 +51,7 @@ async function main(){
     useWatchTraining(...args){saved.push(args);},
     fetch(url,options){calls.push(options);return options.method==='POST'?new Promise(resolve=>{finish=data=>resolve({json:()=>Promise.resolve(data)});}):
       Promise.resolve({json:()=>Promise.resolve({ok:true,results:[
-        {start:'2026-11-14T10:00:41+01:00',garmin_attributions:['Garmin Forerunner 965'],f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative&&!twoRuns,watch_loads:[{meters:1000,seconds:241}]}]},
+        {start:'2026-11-14T10:00:41+01:00',garmin_attributions:['Garmin Forerunner 965'],f_ai_allowed:true,parts:[{f_auto_suggest:autoSuggest&&!alternative&&!twoRuns,watch_loads:[{meters:1000,seconds:241}],f_checked_preview:remembered}]},
         ...(alternative?[{start:'16:00',garmin_attributions:['Garmin'],f_ai_allowed:true,parts:[
           {f_is_alternative:true,f_auto_suggest:true,alternative_label:'Elliptical',alternative_laps:[{seconds:300,end_hr:126}]}
         ]}]:[]),
@@ -323,6 +323,20 @@ async function main(){
   const submitted=JSON.parse(calls.at(-1).body.data.template);
   assert.equal(submitted.sprint,'5*80m');
   assert.equal(submitted.main4,'800m Z4');
+  remembered={ok:true,template:{wu:'',main1:'1000m z2',main2:'',main3:'',cd:''},
+    fields:{main:'1000m z2'},mapping:{main1:[[1]]},recovery:[],excluded:[],zone_basis:'hr',
+    watch_loads:[{meters:1000,seconds:241}],validation:'remembered-token'};
+  context.activeEvaluationSlot='';alternative=false;twoRuns=false;autoSuggest=true;
+  delete nodes.suggestInputPlaceholderBody;
+  const before=calls.length;
+  context.showGarminF();await tick();
+  const restored=all(nodes.suggestInputPlaceholderBody);
+  assert.equal(calls.length,before+1,'Restoring a checked preview skips automatic analysis');
+  assert(restored.some(n=>n.tag==='textarea' && n.value==='1000m z2'));
+  assert(restored.some(n=>n.textContent==='Previous checked training restored.'));
+  const restoredUse=restored.find(n=>n.tag==='button' && n.textContent==='Use AM');
+  assert.equal(restoredUse.disabled,false);
+  restoredUse.onclick();assert.equal(saved.at(-1)[6],'remembered-token');
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1712,6 +1712,19 @@ class GarminEConversation(models.Model):
         constraints = [models.UniqueConstraint(fields=["user","athlete","activity_key"],name="unique_garmin_e_conversation")]
 
 
+class GarminFPreview(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE)
+    recording_key = models.CharField(max_length=64)
+    measurement_digest = models.CharField(max_length=64)
+    result = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "athlete", "recording_key"],
+                                               name="unique_garmin_f_preview")]
+
+
 class CorosMCPConnection(models.Model):
     athlete = models.OneToOneField(Athlete, on_delete=models.CASCADE, related_name="coros_mcp_connection")
     client_id = models.TextField()

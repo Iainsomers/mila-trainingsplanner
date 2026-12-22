@@ -324,3 +324,6 @@ De 35-lap sprint- en gemengde afstandstraining met vaste Main-startlap 11 is een
 
 
 De 35-lap regressie controleert tevens een leeg Main 1 met startlap 11 bij Main 2 en de expliciete WU-laps 1,2. De zelfstandige Main-matcher is apart getest.
+
+
+Migratie 0190 voegt GarminFPreview toe voor persistente gecontroleerde previews. Gerichte tests: core.tests_garmin_f en core/tests_garmin_f.js, inclusief heropening na Diary-opslag en invalidatie bij gewijzigde lap.

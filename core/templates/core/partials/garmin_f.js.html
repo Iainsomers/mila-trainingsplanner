@@ -395,7 +395,21 @@
               +lap.end_hr>0?Math.round(lap.end_hr):"—"].forEach(function(value){element("td",row,String(value));});
             alternativeLapCells.push(element("td",row));
           });
-          if(alternativePlan || part.f_auto_suggest || part.f_polar_totals_only) queueSuggestion(box,async function(){
+          if(part.f_checked_preview){
+            checkedAlternative=part.f_checked_preview;
+            if(checkedAlternative.fields.strength){
+              preview.replaceChildren();
+              alternativeEdits=[];
+              element("strong",preview,checkedAlternative.fields.strength);
+            }else{
+              fillAlternativeInputs(checkedAlternative.watch_loads);
+              var used=new Set(checkedAlternative.watch_loads.flatMap(load=>(load.alt_laps||[]).map(lap=>lap.lap)));
+              alternativeExcluded.value=alternativeLapCells.map((_,index)=>index+1).filter(lap=>!used.has(lap)).join(", ");
+              showCheckedAlternativeLaps(checkedAlternative.watch_loads);
+            }
+            notice.textContent="Previous checked training restored.";
+            useButtons.forEach(function(button){button.disabled=false;});
+          }else if(alternativePlan || part.f_auto_suggest || part.f_polar_totals_only) queueSuggestion(box,async function(){
             if(alternativeVersion) return;
             if(alternativePlan){
               var matched=await getAlternative("match_plan");
@@ -609,7 +623,26 @@
             if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
         });
-        if(combinedAssignments){
+        if(part.f_checked_preview){
+          validated=part.f_checked_preview;
+          Object.keys(validated.template).forEach(addBlock);
+          keys.forEach(function(key){
+            texts[key].value=validated.template[key]||"";
+            sources[key].value=(validated.mapping[key]||[]).map(group=>group.join(",")).join("; ");
+          });
+          recoveryInput.value=(validated.recovery||[]).join(",");
+          enteredRecovery=recoveryInput.value;
+          excludedInput.value=(validated.excluded||[]).join(",");
+          zoneSwitch.checked=validated.zone_basis==="hr";
+          paint(validated.mapping,validated.recovery||[],validated.excluded||[]);
+          status.textContent="Previous checked training restored.";
+          buttons.forEach(function(button,index){button.disabled=index>=2 && !(validated.fields.main || validated.fields.sprint);});
+          if(!data.combine_token && session.parts.length===1){
+            checkedSessions.set(session.start, {template:validated.template, mapping:validated.mapping,
+              recovery:validated.recovery||[], excluded:validated.excluded||[], zoneBasis:validated.zone_basis,
+              lapCount:part.watch_loads.length});
+          }
+        }else if(combinedAssignments){
           Object.keys(combinedAssignments.template).forEach(addBlock);
           keys.forEach(function(key){
             texts[key].value=combinedAssignments.template[key]||"";

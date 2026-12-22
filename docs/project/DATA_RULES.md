@@ -556,3 +556,6 @@ De lokale Alternative-werkzone gebruikt de meest voorkomende beschikbare gemeten
 
 
 Voor een unieke afwisselende afstandsreeks met expliciete startlap en passende WU/CD-grenzen gebruikt Model F bij korte werkreps tot 200 m maximaal 25% afwijkingsmarge als deze ruimer is dan de normale previewmarge. Alle bronrondes en gemeten afstanden blijven behouden. De tussenliggende herstelrondes moeten duidelijk langzamer zijn.
+
+
+Een bewaarde Model F-preview is gekoppeld aan een fingerprint van de bronrondes, bronvermelding en relevante HR-zones. Bij gewijzigde meetgegevens wordt de oude preview niet hergebruikt; bij heropenen ondertekent de server de geldige preview opnieuw. Alleen succesvolle gecontroleerde voorstellen worden bewaard.

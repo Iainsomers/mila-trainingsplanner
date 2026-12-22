@@ -10,7 +10,7 @@ from django.core import signing
 from django.http import JsonResponse, QueryDict
 from django.views.decorators.http import require_http_methods
 
-from core.models import Athlete
+from core.models import Athlete, GarminFPreview
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
 from core.garmin_f import anchored_main_mapping, anchored_interval_margin, compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
@@ -136,11 +136,35 @@ def checked_planned_match(part, raw_template, *, preview=False, zone_basis="spee
     return template, mapping, recovery, fields, loads
 
 
+def preview_identity(request, athlete, session, index):
+    part = session["parts"][index]
+    key = preview_digest({"date": request.GET.get("date"), "part": index,
+                          "starts": session.get("f_combined_starts") or [session["start"]],
+                          "polar": bool(session.get("f_is_polar"))}, [])
+    digest = preview_digest({"alternative": part.get("alternative_label"),
+                             "hr_correction": athlete.alternative_hr_correction,
+                             "zones": athlete.zone_hr_bpm,
+                             "sources": session.get("garmin_attributions", [])},
+                            part.get("alternative_laps") or part.get("watch_loads") or [])
+    return key, digest
+
+
+def signed_preview(request, athlete, result):
+    return {**result, "validation": signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
+                                                   preview_digest(result["fields"], result["watch_loads"])],
+                                                  salt="garmin-f-save")}
+
+
+def remember_preview(request, athlete, session, result):
+    key, digest = preview_identity(request, athlete, session, int(request.POST.get("part", "0")))
+    GarminFPreview.objects.update_or_create(user=request.user, athlete=athlete, recording_key=key,
+                                            defaults={"measurement_digest": digest, "result": result})
+    return JsonResponse(signed_preview(request, athlete, result))
+
+
 def alternative_response(request, athlete, fields, loads, session):
     record_match_sources(loads, session)
-    token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
-        preview_digest(fields, loads)], salt="garmin-f-save")
-    return JsonResponse({"ok": True, "fields": fields, "watch_loads": loads, "validation": token})
+    return remember_preview(request, athlete, session, {"ok": True, "fields": fields, "watch_loads": loads})
 
 
 def mark_alternative_hr_differences(athlete, part, loads):
@@ -317,7 +341,11 @@ def garmin_type_f_ayc_view(request):
         data["results"] = [session for session in data.get("results", []) if has_recorded_laps(session)]
         for session in data.get("results", []):
             session["f_ai_allowed"] = session_ai_allowed(athlete, session)
-            for part in session.get("parts", []):
+            for index, part in enumerate(session.get("parts", [])):
+                key, digest = preview_identity(request, athlete, session, index)
+                stored = GarminFPreview.objects.filter(user=request.user, athlete=athlete, recording_key=key, measurement_digest=digest).first()
+                if stored:
+                    part["f_checked_preview"] = signed_preview(request, athlete, stored.result)
                 part["f_is_alternative"] = bool((part.get("training_fields") or {}).get("alt"))
                 part["f_auto_suggest"] = (
                     (session["f_ai_allowed"] or (part["f_is_alternative"] and bool(inferred_alternative_sequence(part, athlete)))) and len(session["parts"]) == 1
@@ -369,14 +397,12 @@ def garmin_type_f_ayc_view(request):
         excluded = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "excluded"]
         loads = [load for load in loads if load.get("f_field") != "excluded"]
         record_match_sources(loads, session)
-        token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"),
-                               preview_digest(fields, loads)], salt="garmin-f-save")
         message = "Planned training matched. Review the laps before saving."
         if json.loads(request.POST["template"]).get("sprint") and not template.get("sprint"):
             message = "Planned easy run matched. Planned sprints were not found in this recording."
-        return JsonResponse({"ok": True, "message": message,
+        return remember_preview(request, athlete, session, {"ok": True, "message": message,
                              "template": template, "mapping": mapping, "recovery": recovery, "excluded": excluded,
-                             "fields": fields, "watch_loads": loads, "validation": token})
+                             "zone_basis": request.POST.get("zone_basis", "speed"), "fields": fields, "watch_loads": loads})
     excluded = []
     if action == "polar_totals" and is_alternative:
         laps = part.get("alternative_laps") or []
@@ -583,9 +609,9 @@ def garmin_type_f_ayc_view(request):
     mark_overwritten_zones(loads, zone_basis)
     loads = [load for load in loads if load.get("f_field") != "excluded"]
     record_match_sources(loads, session)
-    token = signing.dumps([request.user.pk, athlete.pk, request.GET.get("date"), preview_digest(fields, loads)], salt="garmin-f-save")
     message = "Lap assignments checked." if prefill else "Lap assignments checked. Your template is unchanged."
     if action == "polar_totals":
         message = "Continuous run from Polar session totals. Review before saving."
-    return JsonResponse({**prefill, "ok": True, "message": message, "mapping": mapping, "recovery": recovery, "excluded": excluded,
-                         "fields": fields, "watch_loads": loads, "validation": token})
+    return remember_preview(request, athlete, session, {**prefill, "template": template, "ok": True, "message": message,
+                         "mapping": mapping, "recovery": recovery, "excluded": excluded, "zone_basis": zone_basis,
+                         "fields": fields, "watch_loads": loads})

@@ -607,3 +607,6 @@ Model F toont ook bij een gecontroleerde Sprint zonder Main Add AM en Add PM. De
 
 
 Model F toont bij een gecontroleerd Alternative-voorstel ook direct de toegewezen segmenten en Recovery in de laptabel.
+
+
+Bij heropening met een eerder gecontroleerde Model F-preview verschijnt Previous checked training restored. De Use/Add-knoppen worden direct actief en er wordt geen nieuwe automatische analyse aangevraagd.

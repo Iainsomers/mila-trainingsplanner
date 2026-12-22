@@ -760,3 +760,6 @@ Check assigned laps vult een gedeeltelijk opgegeven gemengde Main-reeks aan wann
 
 
 Een lege Main 1 verhindert het automatisch aanvullen van werk- en herstelrondes vanaf Main 2 of een later eerste ingevuld Main-blok niet. Bij vaste overige segmenten kan Model F de Main-reeks ook afzonderlijk controleren.
+
+
+Model F bewaart de laatst succesvol gecontroleerde preview per gebruiker, atleet en opname, inclusief gecombineerde opnames. Bij opnieuw openen verschijnen de vorige velden, rondetoewijzing, herstel, uitsluitingen en zonekeuze direct. Dit geldt ook voor Alternative en Strength. Plan en AI kunnen bewust opnieuw worden gekozen.

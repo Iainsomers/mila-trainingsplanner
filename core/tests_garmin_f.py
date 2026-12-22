@@ -1159,6 +1159,8 @@ class GarminFEndpointTests(TestCase):
         model.assert_not_called()
         self.assertEqual(cached["watch_loads"], data["watch_loads"])
         self.assertIn("Elliptical", data["fields"]["alt"])
+        restored = self.client.get(self.url).json()["results"][0]["parts"][0]["f_checked_preview"]
+        self.assertEqual(restored["watch_loads"], data["watch_loads"])
         session = self.client.get(self.url).json()["results"][0]
         edits = [
             {"text": "Elliptical 5' Z1", "laps": [1], "role": "Warm-up"},
@@ -1294,6 +1296,26 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(data["mapping"]["main1"], [[2], [4]])
         self.assertEqual(data["recovery"], [3, 5])
 
+    def test_checked_preview_restored_until_recording_changes(self):
+        from django.core import signing
+        from core.views.garmin_e import preview_digest
+
+        checked = self.assign().json()
+        self.assertTrue(checked["ok"], checked)
+        preview = self.client.get(self.url).json()["results"][0]["parts"][0]["f_checked_preview"]
+        for key in ("template", "mapping", "recovery", "excluded", "fields", "watch_loads"):
+            self.assertEqual(preview[key], checked[key])
+        self.assertEqual(signing.loads(preview["validation"], salt="garmin-f-save"),
+                         [self.coach.pk, self.athlete.pk, "2026-11-14", preview_digest(preview["fields"], preview["watch_loads"])])
+        self.mapping["main1"] = [[99]]
+        self.assertFalse(self.assign().json()["ok"])
+        restored = self.client.get(self.url).json()["results"][0]["parts"][0]["f_checked_preview"]
+        self.assertEqual(restored["mapping"], checked["mapping"])
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        activity.analysis_data["laps"][0]["elapsed_time"] += 1
+        activity.save(update_fields=["analysis_data"])
+        self.assertNotIn("f_checked_preview", self.client.get(self.url).json()["results"][0]["parts"][0])
+
     def test_manual_save_clock_diary_and_tamper(self):
         GarminActivitySummary.objects.filter(athlete=self.athlete).update(device_name="fēnix 8")
         session = self.client.get(self.url).json()["results"][0]
@@ -1317,6 +1339,8 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(replaced.status_code, 200)
         slot.refresh_from_db()
         self.assertEqual(slot.source,"watch_f")
+        restored = self.client.get(self.url).json()["results"][0]["parts"][0]["f_checked_preview"]
+        self.assertEqual(restored["mapping"], data["mapping"])
         self.assertEqual(slot.core_text(),fields["main"])
         self.assertEqual(slot.watch_loads[0]["garmin_attributions"], ["Garmin fēnix 8"])
         diary_url = reverse("athlete_year_calendar") + "?" + urlencode({
