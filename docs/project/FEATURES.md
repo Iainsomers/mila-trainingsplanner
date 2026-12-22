@@ -757,3 +757,6 @@ Ook Analyze training en een gecontroleerd AI-intervalvoorstel gebruiken compacte
 
 
 Check assigned laps vult een gedeeltelijk opgegeven gemengde Main-reeks aan wanneer een vaste eerste Main-ronde en een unieke afwisselende werk- en herstelreeks beschikbaar zijn. Dit geldt ook over meerdere Main-blokken.
+
+
+Een lege Main 1 verhindert het automatisch aanvullen van werk- en herstelrondes vanaf Main 2 of een later eerste ingevuld Main-blok niet. Bij vaste overige segmenten kan Model F de Main-reeks ook afzonderlijk controleren.

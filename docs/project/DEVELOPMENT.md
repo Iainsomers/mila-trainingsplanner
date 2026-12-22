@@ -321,3 +321,6 @@ De volledige 21-lap Elliptical-opname inclusief 191 s werkronde en 480 s slotron
 
 
 De 35-lap sprint- en gemengde afstandstraining met vaste Main-startlap 11 is een Model F-endpointregressie voor Check assigned laps en Match laps with AI. Geen migratie nodig.
+
+
+De 35-lap regressie controleert tevens een leeg Main 1 met startlap 11 bij Main 2 en de expliciete WU-laps 1,2. De zelfstandige Main-matcher is apart getest.

@@ -972,6 +972,51 @@ def alternating_distance_mapping(facts, expected, entered, blocked, *, distance_
     return matches[0] if matches else None
 
 
+def anchored_main_mapping(facts, expected, entered, blocked):
+    """Complete Main repetitions from a supplied first lap, skipping empty blocks."""
+    blocks = [(key, reps) for key, reps in expected.items() if key in MAIN_FIELDS and reps]
+    if not blocks:
+        return None
+    first = entered.get(blocks[0][0], [])
+    if not first or len(first[0]) != 1:
+        return None
+    targets = [(key, rep) for key, reps in blocks for rep in reps]
+    if len(targets) < 3 or any(not rep[0] for _, rep in targets):
+        return None
+    start = first[0][0]
+    by_id = {lap["lap"]: lap for lap in facts}
+    ids = list(range(start, start + 2 * len(targets), 2))
+    if any(lap not in by_id or lap in blocked for lap in ids):
+        return None
+    rows = [by_id[lap] for lap in ids]
+    if any(not matches_target(row["distance_m"], row["duration_s"], *rep[:2],
+                              distance_margin=anchored_interval_margin)
+           for row, (_, rep) in zip(rows, targets)):
+        return None
+    recovery = [by_id.get(lap + 1) for lap in ids[:-1]]
+    if any(not rest or rest["distance_m"] / rest["duration_s"] >= .75 * min(
+        left["distance_m"] / left["duration_s"], right["distance_m"] / right["duration_s"]
+    ) for left, rest, right in zip(rows, recovery, rows[1:])):
+        return None
+    mapping = {key: list(entered.get(key, [])) for key in expected}
+    for key, _ in blocks:
+        mapping[key] = []
+    for lap, (key, _) in zip(ids, targets):
+        mapping[key].append([lap])
+    if any(groups and groups != mapping.get(key, [])[:len(groups)] for key, groups in entered.items()):
+        return None
+    if any(len(mapping[key]) != len(reps) for key, reps in expected.items()):
+        return None
+    all_ids = [lap for groups in mapping.values() for group in groups for lap in group]
+    if all_ids != sorted(set(all_ids)) or any(lap in blocked for lap in all_ids):
+        return None
+    claimed = set(all_ids) | set(blocked)
+    if any(lap.get("requires_segment") and lap["lap"] not in claimed
+           and not ids[0] < lap["lap"] < ids[-1] for lap in facts):
+        return None
+    return mapping, [rest["lap"] for rest in recovery if rest["lap"] not in blocked]
+
+
 def find_laps(facts, expected, entered, recovery, template=None, *, distance_margin=distance_tolerance):
     """Find unambiguous groups of consecutive laps between fixed assignments."""
     mapping = dict(entered)

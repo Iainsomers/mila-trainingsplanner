@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_f import anchored_interval_margin, compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
+from core.garmin_f import anchored_main_mapping, anchored_interval_margin, compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import ModelFResponseError, alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -520,6 +520,8 @@ def garmin_type_f_ayc_view(request):
             facts, expected, mapping, set(recovery) | set(excluded),
             distance_margin=anchored_interval_margin if anchored else preview_distance_tolerance,
         )
+        if anchored and not alternating:
+            alternating = anchored_main_mapping(facts, expected, mapping, set(recovery) | set(excluded))
         anchored_cadence = bool(anchored and alternating)
         if alternating:
             mapping, inferred_recovery = alternating

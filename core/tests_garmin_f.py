@@ -550,6 +550,21 @@ class GarminFEndpointTests(TestCase):
                 self.assertEqual(data["mapping"]["main2"], [[i] for i in range(27, 34, 2)])
                 self.assertEqual(data["recovery"], list(range(2, 34, 2)))
                 self.assertEqual(data["watch_loads"][32]["meters"], 78.41)
+            # The first populated Main can be Main 2; preserve the explicit WU/CD groups.
+            self.template.update(main3=self.template["main2"], main2=self.template["main1"], main1="", sprint="4*40m z6")
+            self.mapping = dict(wu=[[1, 2]], sprint=[[3], [5], [7], [9]], main2=[[11]], cd=[[34, 35]])
+            for action in ("manual", "match"):
+                data = self.assign(action).json()
+                self.assertTrue(data["ok"], data)
+                self.assertEqual(data["mapping"]["main1"], [])
+                self.assertEqual(data["mapping"]["main2"], [[i] for i in range(11, 26, 2)])
+                self.assertEqual(data["mapping"]["main3"], [[i] for i in range(27, 34, 2)])
+                self.assertEqual(data["recovery"], list(range(4, 34, 2)))
+            with patch("core.views.garmin_f.alternating_distance_mapping", return_value=None):
+                data = self.assign("manual").json()
+            self.assertTrue(data["ok"], data)
+            self.assertEqual(data["mapping"]["main2"], [[i] for i in range(11, 26, 2)])
+            self.assertEqual(data["mapping"]["main3"], [[i] for i in range(27, 34, 2)])
             model.assert_not_called()
 
     def test_mixed_sprint_and_descending_intervals_match_locally_including_recovery(self):
