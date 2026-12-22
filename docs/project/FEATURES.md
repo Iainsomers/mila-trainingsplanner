@@ -748,3 +748,6 @@ Alternative in Model F accepteert 10*3' Z2 p45 en vergelijkbare hardloopnotatie.
 
 
 De compacte Alternative-notatie met p-pauze werkt ook over meerdere Main-blokken. Model F koppelt werk-, herstel-, WU- en cooldownlaps en markeert herstelrondes in de tabel.
+
+
+Model F herkent bij Alternative zonder trainingstekst een duidelijk afwisselend tijdpatroon met werk- en herstelrondes. Het compacte voorstel gebruikt herhalingen, p en waar herkenbaar sp. Plan en Check assigned laps accepteren ook setnotatie zoals 2*(5*3' Z2 p45) sp3.

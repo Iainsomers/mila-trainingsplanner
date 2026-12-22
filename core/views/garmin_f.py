@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_f import alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
+from core.garmin_f import inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import ModelFResponseError, alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -320,7 +320,7 @@ def garmin_type_f_ayc_view(request):
             for part in session.get("parts", []):
                 part["f_is_alternative"] = bool((part.get("training_fields") or {}).get("alt"))
                 part["f_auto_suggest"] = (
-                    session["f_ai_allowed"] and len(session["parts"]) == 1
+                    (session["f_ai_allowed"] or (part["f_is_alternative"] and bool(inferred_alternative_sequence(part, athlete)))) and len(session["parts"]) == 1
                     and 1 <= len(part.get("alternative_laps" if part["f_is_alternative"] else "watch_loads") or []) <= 200
                 )
                 part["training_fields"] = {}
@@ -403,6 +403,12 @@ def garmin_type_f_ayc_view(request):
         template = dict(wu="", main1=f"{round(lap['meters'])}m {zone}", main2="", main3="", cd="")
         mapping, recovery = {"main1": [[1]]}, []
     elif action == "suggest" or (action == "retry_alternative" and is_alternative):
+        if is_alternative and action == "suggest":
+            inferred = inferred_alternative_sequence(part, athlete)
+            if inferred:
+                fields, loads = inferred
+                mark_alternative_hr_differences(athlete, part, loads)
+                return alternative_response(request, athlete, fields, loads, session)
         permitted = session_ai_allowed(athlete, session)
         if not permitted:
             return JsonResponse({"ok": False, "message": "AI permission is required."}, status=403)

@@ -604,3 +604,6 @@ In Model F Recovery laps kan de gebruiker ook een ronde met hoge tempo- of HR-zo
 
 
 Model F toont ook bij een gecontroleerde Sprint zonder Main Add AM en Add PM. De bestaande Add-flow bewaart een al aanwezige Main.
+
+
+Model F toont bij een gecontroleerd Alternative-voorstel ook direct de toegewezen segmenten en Recovery in de laptabel.

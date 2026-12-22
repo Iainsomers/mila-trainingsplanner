@@ -547,3 +547,6 @@ Model F Alternative accepteert compacte hardloopnotatie zoals 10*3' Z2 p45, incl
 
 
 Model F Alternative koppelt meerdere homogene herhalingsblokken gezamenlijk in chronologische volgorde. Herstel tussen de blokken hoort bij het voorgaande Main-blok, inclusief een gemeten langere setpauze. Een expliciete pauzeduur helpt bij ambiguïteit (bijvoorbeeld de setpauze heeft dezelfde duur als het volgende werkinterval). De originele lap-ID's, gemeten tijd en hartslag blijven behouden.
+
+
+Bij Alternative-setnotatie worden setpauzes als gemeten herstel in Z1 meegeteld. Lokale automatische herkenning gebruikt herhaalde werk- en herstelduur en de gecorrigeerde gemeten HR voor de werkzone. De exacte seconden en oorspronkelijke ronde-ID's blijven behouden. Bij een onduidelijk patroon of ontbrekende HR-zone blijft de bestaande suggestieroute beschikbaar.

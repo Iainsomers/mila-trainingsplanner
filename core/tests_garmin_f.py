@@ -296,6 +296,25 @@ class GarminFMappingTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             checked_alternative_edit(part, edits, None)
 
+    def test_alternative_set_pauses_and_unprompted_sequence(self):
+        from core.garmin_f import inferred_alternative_sequence
+
+        athlete = SimpleNamespace(alternative_hr_correction=0, zone_hr_bpm={"1": "145", "2": "165"})
+        for set_pause in (45, 180):
+            durations = [900] + [180, 45] * 4 + [180, set_pause] + [180, 45] * 4 + [180, 435]
+            durations[3] = 191
+            part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",
+                    "alternative_laps": [{"seconds": seconds, "end_hr": 155} for seconds in durations]}
+            text = "2*(5*3' Z2 p45) sp3" if set_pause == 180 else "10*3' Z2 p45"
+            fields, loads = checked_planned_alternative(part, [text])
+            self.assertEqual([lap["lap"] for lap in loads[1]["alt_laps"] if lap["role"] == "Recovery"], list(range(3, 21, 2)))
+            edits = [{"text": load["alt_text"], "laps": [lap["lap"] for lap in load["alt_laps"]],
+                      "role": load["alt_laps"][0]["role"]} for load in loads]
+            self.assertEqual(checked_alternative_edit(part, edits, athlete)[1], loads)
+            fields, loads = inferred_alternative_sequence(part, athlete)
+            self.assertIn("2*(5*3' Z2 p45s) sp180s" if set_pause == 180 else "10*3' Z2 p45s", fields["alt"])
+            self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
+
     def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
         durations = [600] + [45, 15] * 39 + [45, 629]
         part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",

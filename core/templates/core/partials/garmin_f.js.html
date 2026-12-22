@@ -351,7 +351,7 @@
                       }
                       fillAlternativeInputs(result.watch_loads);
                     }
-                    if(checking || action==="match_plan"){
+                    {
                       var used=new Set(result.watch_loads.flatMap(load=>(load.alt_laps||[]).map(lap=>lap.lap)));
                       alternativeExcluded.value=alternativeLapCells.map((_,index)=>index+1)
                         .filter(lap=>!used.has(lap)).join(", ");

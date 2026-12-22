@@ -245,10 +245,25 @@ ALTERNATIVE_PAUSE = re.compile(
 )
 
 
+def alternative_set_pattern(text):
+    match = re.search(r"(\d+)\s*[*×x]\s*\((.+)\)\s+sp\s*(.+)$", text, re.I)
+    if not match:
+        return None
+    sets = int(match[1])
+    pause = alternative_pause_seconds(" p" + match[3])
+    atoms = alternative_work_targets(match[2])
+    if 2 <= sets <= 60 and pause and atoms and 2 <= len(atoms) and sets * len(atoms) <= 200:
+        return sets, atoms, pause, alternative_pause_seconds(match[2])
+    return None
+
+
 def alternative_work_targets(text):
     """Accept the same compact work-plus-pause notation as the running editor."""
     from core.alternative import expand_time_notation
 
+    pattern = alternative_set_pattern(text)
+    if pattern:
+        return pattern[1] * pattern[0]
     work = ALTERNATIVE_PAUSE.sub("", text)
     # A shared zone after a parenthesized series applies to the whole series.
     shared_zone = re.fullmatch(r"(.*\))\s+(Z[1-6])\s*", work, re.I)
@@ -317,7 +332,7 @@ def alternative_repeated_work_blocks(part, facts, sections, blocks, *, assigned=
     """Match repeated duration blocks together, with the original recording IDs."""
     from core.garmin_e import alternative_measured_load
 
-    if len(blocks) < 2 or any(len(atoms) < 2 or any(atom != atoms[0] for atom in atoms) for atoms in blocks):
+    if not blocks or any(len(atoms) < 2 or any(atom != atoms[0] for atom in atoms) for atoms in blocks):
         return None
     assigned = assigned or [[] for _ in blocks]
     available = [fact["lap"] for fact in facts if fact["lap"] not in excluded]
@@ -325,8 +340,7 @@ def alternative_repeated_work_blocks(part, facts, sections, blocks, *, assigned=
     first = warmup[-1] if warmup else 0
     last = cooldown[0] if cooldown else len(facts) + 1
     work_candidates = []
-    work_blocks = []
-    for index, (atoms, fixed) in enumerate(zip(blocks, assigned)):
+    for atoms, fixed in zip(blocks, assigned):
         _, target = atoms[0]
         candidates = [lap for lap in available if first < lap < last
                       and abs(durations[lap] - target) <= max(3, target * .10)]
@@ -335,9 +349,14 @@ def alternative_repeated_work_blocks(part, facts, sections, blocks, *, assigned=
         fixed_work = fixed if len(fixed) <= len(atoms) and all(lap in candidates for lap in fixed) else []
         for rep in range(len(atoms)):
             work_candidates.append([fixed_work[rep]] if rep < len(fixed_work) else candidates)
-            work_blocks.append(index)
 
-    pauses = [alternative_pause_seconds(text) for text in sections]
+    patterns = [alternative_set_pattern(text) for text in sections]
+    pauses = [pattern[3] if pattern else alternative_pause_seconds(text)
+              for text, pattern in zip(sections, patterns)]
+    rep_pauses = []
+    for atoms, pattern, pause in zip(blocks, patterns, pauses):
+        rep_pauses.extend([None] + [pattern[2] if pattern and rep % len(pattern[1]) == 0 else pause
+                                   for rep in range(1, len(atoms))])
     elapsed = [0]
     for lap in range(1, len(facts) + 1):
         elapsed.append(elapsed[-1] + (durations[lap] if lap in available else 0))
@@ -348,7 +367,7 @@ def alternative_repeated_work_blocks(part, facts, sections, blocks, *, assigned=
         paths = {lap: (1, [lap]) for lap in work_candidates[0]}
         for index, candidates in enumerate(work_candidates[1:], 1):
             next_paths = {}
-            pause = pauses[work_blocks[index]] if work_blocks[index] == work_blocks[index - 1] else None
+            pause = rep_pauses[index]
             for lap in candidates:
                 count, sequence = 0, []
                 for previous, (previous_count, previous_path) in paths.items():
@@ -369,7 +388,7 @@ def alternative_repeated_work_blocks(part, facts, sections, blocks, *, assigned=
                 return None
         return next(iter(paths.values()))[1] if sum(count for count, _ in paths.values()) == 1 else None
 
-    work = unique_sequence(False) or unique_sequence(True)
+    work = unique_sequence(True) if any(patterns) else (unique_sequence(False) or unique_sequence(True))
     if not work:
         return None
     warmup_ids = [lap for lap in available if lap < work[0]]
@@ -422,6 +441,64 @@ def alternative_repeated_work_blocks(part, facts, sections, blocks, *, assigned=
     return loads
 
 
+def inferred_alternative_sequence(part, athlete):
+    """Recognize a clear alternating interval rhythm before requesting AI."""
+    from statistics import median
+    from core.garmin_d import hr_zone
+    from core.garmin_e import lap_facts
+
+    try:
+        facts = lap_facts(part)
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not 7 <= len(facts) <= 200:
+        return None
+    durations = [lap["duration_s"] for lap in facts]
+    # Require distinct warm-up and cooldown laps and at least three work reps.
+    work = facts[1:-1:2]
+    rests = facts[2:-1:2]
+    if len(work) < 3 or len(rests) != len(work) - 1:
+        return None
+    target = round(median(lap["duration_s"] for lap in work) / 5) * 5
+    pause = round(median(lap["duration_s"] for lap in rests) / 5) * 5
+    if not 0 < pause < target * .75 or min(durations[0], durations[-1]) <= target:
+        return None
+    if any(abs(lap["duration_s"] - target) > max(3, target * .10) for lap in work):
+        return None
+    long_rests = [i for i, lap in enumerate(rests, 1)
+                  if abs(lap["duration_s"] - pause) > max(3, pause * .10)]
+    if long_rests:
+        reps = long_rests[0]
+        if reps < 2 or len(work) % reps or long_rests != list(range(reps, len(work), reps)):
+            return None
+        set_pause = round(median(rests[i - 1]["duration_s"] for i in long_rests) / 5) * 5
+        if set_pause <= pause or any(abs(rests[i - 1]["duration_s"] - set_pause) > max(3, set_pause * .10)
+                                     for i in long_rests):
+            return None
+    correction = max(0, int(getattr(athlete, "alternative_hr_correction", 0) or 0))
+    rates = [lap["end_hr"] or lap["avg_hr"] for lap in work]
+    rates = [rate for rate in rates if isinstance(rate, (int, float)) and 0 < rate < 300]
+    zone = hr_zone(athlete, median(rates) + correction) if rates else None
+    if not zone:
+        return None
+    def time_label(seconds):
+        return f"{seconds // 60}'" if seconds % 60 == 0 else f"{seconds}s"
+    section = f"{len(work)}*{time_label(target)} Z{zone} p{pause}s"
+    if long_rests:
+        section = f"{len(work) // reps}*({reps}*{time_label(target)} Z{zone} p{pause}s) sp{set_pause}s"
+    loads = alternative_repeated_work_blocks(
+        part, facts, [section], [alternative_work_targets(section)],
+        assigned=[[lap["lap"] for lap in work]], warmup=[1], cooldown=[len(facts)],
+    )
+    if loads:
+        for load in loads:
+            for lap in load["alt_laps"]:
+                if lap["role"] == "Work":
+                    lap["zone_source"] = "hr"
+        return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
+    return None
+
+
 def checked_alternative_edit(part, edits, athlete, *, excluded=None):
     """Check user-edited Alternative blocks against the server's original laps."""
     from core.garmin_e import alternative_measured_load, checked_alternative_sections, lap_facts
@@ -465,7 +542,7 @@ def checked_alternative_edit(part, edits, athlete, *, excluded=None):
         targets_by_block.append(atoms)
 
     work_indices = [index for index, role in enumerate(roles) if role == "Work"]
-    if len(work_indices) >= 2 and roles == (
+    if (len(work_indices) >= 2 or any(alternative_set_pattern(sections[i]) for i in work_indices)) and roles == (
         (["Warm-up"] if roles[0] == "Warm-up" else []) + ["Work"] * len(work_indices)
         + (["Cooldown"] if roles[-1] == "Cooldown" else [])
     ) and all(len(atoms) == 1 and atoms[0][0] == "1"
@@ -483,6 +560,9 @@ def checked_alternative_edit(part, edits, athlete, *, excluded=None):
             for role in ("Warm-up", "Cooldown") if role in roles
         ):
             return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
+
+    if any(alternative_set_pattern(section) for section in sections):
+        raise ValueError("Set pauses could not be matched to the recording.")
 
     if not excluded and roles in (["Work"], ["Warm-up", "Work"], ["Work", "Cooldown"], ["Warm-up", "Work", "Cooldown"]):
         index = roles.index("Work")
@@ -628,10 +708,12 @@ def checked_planned_alternative(part, sections):
     facts = lap_facts(part)
     if not 1 <= len(atoms) <= len(facts) <= 200:
         raise ValueError
-    if len(parsed) > 1:
+    if len(parsed) > 1 or any(alternative_set_pattern(text) for text in sections):
         loads = alternative_repeated_work_blocks(part, facts, sections, parsed)
         if loads:
             return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
+    if any(alternative_set_pattern(text) for text in sections):
+        raise ValueError("Set pauses could not be matched to the recording.")
     if len(parsed) == 1:
         loads = alternative_work_only(part, facts, parsed[0])
         if loads:

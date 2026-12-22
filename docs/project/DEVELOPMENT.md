@@ -312,3 +312,6 @@ De Model F-matching probeert een unieke chronologische sprint-/gemengde reeks lo
 
 
 De gezamenlijke Alternative-duurmatcher wordt hergebruikt in Plan en Check assigned laps. Bij onduidelijke tijdpatronen blijft handmatige bronlapkeuze beschikbaar. Geen migratie nodig. Gerichte tests: core.tests_garmin_f en core/tests_garmin_f.js.
+
+
+Alternative-setpauzes en automatische tijdpatroonherkenning worden gecontroleerd in core.tests_garmin_f en core/tests_garmin_f.js. Geen migratie nodig.
