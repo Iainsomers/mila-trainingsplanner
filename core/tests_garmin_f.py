@@ -315,6 +315,33 @@ class GarminFMappingTests(SimpleTestCase):
             self.assertIn("2*(5*3' Z2 p45s) sp180s" if set_pause == 180 else "10*3' Z2 p45s", fields["alt"])
             self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
 
+    def test_alternative_compacts_actual_21_lap_recording(self):
+        from core.garmin_f import compact_checked_alternative, inferred_alternative_sequence
+        from copy import deepcopy
+
+        durations = [900, 180, 45, 191, 45, 180, 46, 181, 45, 180, 45, 180, 46,
+                     180, 45, 181, 46, 180, 45, 181, 480]
+        heart_rates = [112, 155, 140, 158, 136, 162, 137, 161, 137, 163, 146, 164,
+                       144, 167, 152, 167, 152, 168, 156, 168, 114]
+        part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",
+                "alternative_laps": [{"seconds": seconds, "end_hr": hr} for seconds, hr in zip(durations, heart_rates)]}
+        athlete = SimpleNamespace(alternative_hr_correction=0, zone_hr_bpm={"1": "145", "2": "163", "3": "180"})
+        fields, loads = inferred_alternative_sequence(part, athlete)
+        self.assertIn("10*3'", fields["alt"])
+        self.assertEqual(len([lap for lap in loads[1]["alt_laps"] if lap["role"] == "Work"]), 10)
+        self.assertEqual(loads[1]["alt_laps"][2]["seconds"], 191)
+        # AI can split the final cooldown into a recovery and a cooldown.
+        loads[1]["alt_laps"].append({**loads[2]["alt_laps"][0], "seconds": 45, "role": "Recovery", "zone": "1"})
+        loads[1]["seconds"] += 45
+        loads[2]["alt_laps"][0]["seconds"] -= 45
+        loads[2]["seconds"] -= 45
+        loads[1]["alt_text"] = "Elliptical 1*(3' Z2 - 45s Z1...)"
+        original = deepcopy(loads)
+        fields = compact_checked_alternative(part, loads)
+        self.assertIn("10*3'", fields["alt"])
+        self.assertEqual([load["alt_laps"] for load in loads], [load["alt_laps"] for load in original])
+        self.assertEqual(sum(load["seconds"] for load in loads), sum(durations))
+
     def test_planned_elliptical_uses_measured_edges_and_planned_zones(self):
         durations = [600] + [45, 15] * 39 + [45, 629]
         part = {"training_fields": {"alt": "Elliptical"}, "alternative_label": "Elliptical",
@@ -1038,6 +1065,26 @@ class GarminFEndpointTests(TestCase):
         self.athlete.garmin_ai_consent_at = None
         self.athlete.save(update_fields=["garmin_ai_consent_at"])
         self.assertEqual(self.assign("suggest").status_code, 403)
+
+    def test_alternative_suggest_and_analyze_use_local_interval_recognition(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        activity.distance_m = None
+        durations = [900, 180, 45, 191, 45, 180, 46, 181, 45, 180, 45, 180, 46,
+                     180, 45, 181, 46, 180, 45, 181, 480]
+        activity.duration_s = sum(durations)
+        activity.analysis_data = {"activity_metrics": {"sport": "ELLIPTICAL", "average_hr": 150},
+                                  "laps": [{"elapsed_time": seconds, "avg_heart_rate": 155, "hr_tail": 155}
+                                           for seconds in durations]}
+        activity.save()
+        self.athlete.zone_hr_bpm = {"1": "145", "2": "175"}
+        self.athlete.save(update_fields=["zone_hr_bpm"])
+        with patch("core.views.garmin_e.ask_model") as model:
+            for action in ("suggest", "retry_alternative"):
+                data = self.assign(action).json()
+                self.assertTrue(data["ok"], data)
+                self.assertIn("10*3' Z2 p45s", data["fields"]["alt"])
+                self.assertEqual(sum(load["seconds"] for load in data["watch_loads"]), sum(durations))
+        model.assert_not_called()
 
     def test_alternative_suggestion_saves_measured_laps_as_model_f(self):
         activity = GarminActivitySummary.objects.get(athlete=self.athlete)

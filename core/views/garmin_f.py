@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_f import inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
+from core.garmin_f import compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import ModelFResponseError, alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -403,7 +403,7 @@ def garmin_type_f_ayc_view(request):
         template = dict(wu="", main1=f"{round(lap['meters'])}m {zone}", main2="", main3="", cd="")
         mapping, recovery = {"main1": [[1]]}, []
     elif action == "suggest" or (action == "retry_alternative" and is_alternative):
-        if is_alternative and action == "suggest":
+        if is_alternative:
             inferred = inferred_alternative_sequence(part, athlete)
             if inferred:
                 fields, loads = inferred
@@ -435,7 +435,7 @@ def garmin_type_f_ayc_view(request):
                 loads = proposal.get("watch_loads") or proposal.get("alternative_measured_loads")
                 if not proposal.get("e_usable") or not text or not loads:
                     return JsonResponse({"ok": False, "message": "Model E has no checked Alternative proposal."})
-                return alternative_response(request, athlete, {"alt": text}, loads, session)
+                return alternative_response(request, athlete, compact_checked_alternative(part, loads), loads, session)
             template, mapping = model_e_suggestion(part, proposal)
         except ValueError as exc:
             return JsonResponse({"ok": False, "message": str(exc)})

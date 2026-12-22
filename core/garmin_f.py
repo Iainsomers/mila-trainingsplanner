@@ -478,7 +478,11 @@ def inferred_alternative_sequence(part, athlete):
     correction = max(0, int(getattr(athlete, "alternative_hr_correction", 0) or 0))
     rates = [lap["end_hr"] or lap["avg_hr"] for lap in work]
     rates = [rate for rate in rates if isinstance(rate, (int, float)) and 0 < rate < 300]
-    zone = hr_zone(athlete, median(rates) + correction) if rates else None
+    # Classify individual measured HR values, then choose the dominant work zone.
+    # A fractional median can fall in the gap between integer HR ranges.
+    zones = [hr_zone(athlete, round(rate + correction)) for rate in rates]
+    counts = Counter(zone for zone in zones if zone)
+    zone = counts.most_common(1)[0][0] if counts else None
     if not zone:
         return None
     def time_label(seconds):
@@ -497,6 +501,33 @@ def inferred_alternative_sequence(part, athlete):
                     lap["zone_source"] = "hr"
         return {"alt": " // ".join(load["alt_text"] for load in loads)}, loads
     return None
+
+
+def compact_checked_alternative(part, loads):
+    """Keep the checked AI lap split, but summarize a regular interval block."""
+    from statistics import median
+
+    prefix = part.get("alternative_label") or "Alternative"
+    for load in loads:
+        laps = load.get("alt_laps") or []
+        work = laps[::2]
+        recovery = laps[1::2]
+        if (len(work) < 3 or not recovery or any(lap.get("role") != "Work" for lap in work)
+                or any(lap.get("role") != "Recovery" for lap in recovery)):
+            continue
+        target = round(median(lap["seconds"] for lap in work) / 5) * 5
+        pause = round(median(lap["seconds"] for lap in recovery) / 5) * 5
+        if (not 0 < pause < target * .75
+                or any(abs(lap["seconds"] - target) > max(3, target * .10) for lap in work)
+                or any(abs(lap["seconds"] - pause) > max(3, pause * .10) for lap in recovery)):
+            continue
+        zones = Counter(lap.get("zone") for lap in work if lap.get("zone") in {"1", "2", "3", "4", "5", "6"})
+        if not zones:
+            continue
+        zone = zones.most_common(1)[0][0]
+        duration = f"{target // 60}'" if target % 60 == 0 else f"{target}s"
+        load["alt_text"] = f"{prefix} {len(work)}*{duration} Z{zone} p{pause}s"
+    return {"alt": " // ".join(load["alt_text"] for load in loads)}
 
 
 def checked_alternative_edit(part, edits, athlete, *, excluded=None):

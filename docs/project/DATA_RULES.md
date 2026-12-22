@@ -550,3 +550,6 @@ Model F Alternative koppelt meerdere homogene herhalingsblokken gezamenlijk in c
 
 
 Bij Alternative-setnotatie worden setpauzes als gemeten herstel in Z1 meegeteld. Lokale automatische herkenning gebruikt herhaalde werk- en herstelduur en de gecorrigeerde gemeten HR voor de werkzone. De exacte seconden en oorspronkelijke ronde-ID's blijven behouden. Bij een onduidelijk patroon of ontbrekende HR-zone blijft de bestaande suggestieroute beschikbaar.
+
+
+De lokale Alternative-werkzone gebruikt de meest voorkomende beschikbare gemeten HR-zone per werkronde. Een afwijkende werkduur binnen de meetmarge verandert de nominale herhalingsduur niet.

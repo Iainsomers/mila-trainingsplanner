@@ -315,3 +315,6 @@ De gezamenlijke Alternative-duurmatcher wordt hergebruikt in Plan en Check assig
 
 
 Alternative-setpauzes en automatische tijdpatroonherkenning worden gecontroleerd in core.tests_garmin_f en core/tests_garmin_f.js. Geen migratie nodig.
+
+
+De volledige 21-lap Elliptical-opname inclusief 191 s werkronde en 480 s slotronde is toegevoegd aan de Model F-regressies voor Suggest en Analyze training.

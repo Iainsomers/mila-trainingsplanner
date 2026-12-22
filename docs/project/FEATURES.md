@@ -751,3 +751,6 @@ De compacte Alternative-notatie met p-pauze werkt ook over meerdere Main-blokken
 
 
 Model F herkent bij Alternative zonder trainingstekst een duidelijk afwisselend tijdpatroon met werk- en herstelrondes. Het compacte voorstel gebruikt herhalingen, p en waar herkenbaar sp. Plan en Check assigned laps accepteren ook setnotatie zoals 2*(5*3' Z2 p45) sp3.
+
+
+Ook Analyze training en een gecontroleerd AI-intervalvoorstel gebruiken compacte Alternative-herhalingsnotatie. Een met herstel gedeelde cooldownronde wordt bij het compacte AI-label behouden.
