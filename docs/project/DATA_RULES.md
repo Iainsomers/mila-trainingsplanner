@@ -553,3 +553,6 @@ Bij Alternative-setnotatie worden setpauzes als gemeten herstel in Z1 meegeteld.
 
 
 De lokale Alternative-werkzone gebruikt de meest voorkomende beschikbare gemeten HR-zone per werkronde. Een afwijkende werkduur binnen de meetmarge verandert de nominale herhalingsduur niet.
+
+
+Voor een unieke afwisselende afstandsreeks met expliciete startlap en passende WU/CD-grenzen gebruikt Model F bij korte werkreps tot 200 m maximaal 25% afwijkingsmarge als deze ruimer is dan de normale previewmarge. Alle bronrondes en gemeten afstanden blijven behouden. De tussenliggende herstelrondes moeten duidelijk langzamer zijn.

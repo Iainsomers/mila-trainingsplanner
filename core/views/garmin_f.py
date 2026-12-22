@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from core.models import Athlete
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
-from core.garmin_f import compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
+from core.garmin_f import anchored_interval_margin, compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import ModelFResponseError, alternative_measured_load, ask_model, lap_facts
 from core.views.garmin import ai_allowed, fit_ai_allowed
@@ -478,6 +478,7 @@ def garmin_type_f_ayc_view(request):
         return JsonResponse({"ok": False, "message": "AI permission is required. You can assign laps manually."}, status=403)
     ignore_distance_deviation = action == "manual" and request.POST.get("ignore_distance_deviation") == "1"
     paused = None
+    anchored_cadence = False
     if not ignore_distance_deviation and action in {"manual", "match"} and not recovery and isinstance(mapping, dict) and not set(mapping) - set(template):
         try:
             facts = lap_facts(part)
@@ -488,7 +489,7 @@ def garmin_type_f_ayc_view(request):
             paused = paused_interval_mapping(facts, expected, mapping, excluded)
         if paused:
             mapping, excluded = paused
-    if action in {"manual", "match"} and not paused and (action == "match" or recovery):
+    if action in {"manual", "match"} and not paused and (action == "match" or recovery or (isinstance(mapping, dict) and any(mapping.get(key) for key in MAIN_FIELDS))):
         if not isinstance(mapping, dict) or set(mapping) - set(template) or not isinstance(recovery, list):
             return JsonResponse({"ok": False, "message": "Assign source laps to each segment."}, status=400)
         if any(not isinstance(groups, list) or any(
@@ -512,7 +513,14 @@ def garmin_type_f_ayc_view(request):
         for key, groups in mapping.items():
             if any(fixed_recovery.intersection(group) for group in groups):
                 mapping[key] = []
-        alternating = alternating_distance_mapping(facts, expected, mapping, set(recovery) | set(excluded))
+        # A supplied first Main lap fixes the phase of a work/recovery rhythm.
+        first_main = next((key for key in MAIN_FIELDS if expected.get(key)), None)
+        anchored = bool(first_main and mapping.get(first_main))
+        alternating = alternating_distance_mapping(
+            facts, expected, mapping, set(recovery) | set(excluded),
+            distance_margin=anchored_interval_margin if anchored else preview_distance_tolerance,
+        )
+        anchored_cadence = bool(anchored and alternating)
         if alternating:
             mapping, inferred_recovery = alternating
             recovery = sorted(set(recovery) | set(inferred_recovery))
@@ -562,7 +570,7 @@ def garmin_type_f_ayc_view(request):
     zone_basis = request.POST.get("zone_basis", "speed")
     try:
         fields, loads = checked_mapping(part, template, mapping, recovery, zone_basis=zone_basis,
-                                        distance_margin=paused_interval_distance_margin if paused else (
+                                        distance_margin=paused_interval_distance_margin if paused else anchored_interval_margin if anchored_cadence else (
                                             preview_distance_tolerance if prefill or action in {"manual", "match"} else distance_tolerance),
                                         excluded=excluded, allow_reviewed_deviations=action in {"suggest", "manual", "match"},
                                         ignore_distance_deviation=ignore_distance_deviation,

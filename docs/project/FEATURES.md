@@ -754,3 +754,6 @@ Model F herkent bij Alternative zonder trainingstekst een duidelijk afwisselend 
 
 
 Ook Analyze training en een gecontroleerd AI-intervalvoorstel gebruiken compacte Alternative-herhalingsnotatie. Een met herstel gedeelde cooldownronde wordt bij het compacte AI-label behouden.
+
+
+Check assigned laps vult een gedeeltelijk opgegeven gemengde Main-reeks aan wanneer een vaste eerste Main-ronde en een unieke afwisselende werk- en herstelreeks beschikbaar zijn. Dit geldt ook over meerdere Main-blokken.

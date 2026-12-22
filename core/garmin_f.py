@@ -913,12 +913,17 @@ def paused_interval_mapping(facts, expected, entered, excluded):
     return mapping, sorted(omitted)
 
 
+def anchored_interval_margin(meters):
+    return max(preview_distance_tolerance(meters), meters * .25) if meters <= 200 else preview_distance_tolerance(meters)
+
+
 def alternating_distance_mapping(facts, expected, entered, blocked, *, distance_margin=preview_distance_tolerance):
     """Match a unique complete alternating sequence, including mixed work distances."""
     work = [(key, rep) for key, reps in expected.items() if key not in {"wu", "cd"} for rep in reps]
     if len(work) < 3 or any(not rep[0] for _, rep in work):
         return None
-    if not expected.get("sprint") and len({rep[0] for _, rep in work}) < 3:
+    distinct = len({rep[0] for _, rep in work})
+    if not expected.get("sprint") and distinct < 3 and not (distinct == 2 and any(entered.get(key) for key in MAIN_FIELDS)):
         return None
     if not expected.get("wu") or not expected.get("cd"):
         return None

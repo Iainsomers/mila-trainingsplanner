@@ -318,3 +318,6 @@ Alternative-setpauzes en automatische tijdpatroonherkenning worden gecontroleerd
 
 
 De volledige 21-lap Elliptical-opname inclusief 191 s werkronde en 480 s slotronde is toegevoegd aan de Model F-regressies voor Suggest en Analyze training.
+
+
+De 35-lap sprint- en gemengde afstandstraining met vaste Main-startlap 11 is een Model F-endpointregressie voor Check assigned laps en Match laps with AI. Geen migratie nodig.

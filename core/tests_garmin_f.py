@@ -524,6 +524,34 @@ class GarminFEndpointTests(TestCase):
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
 
+    def test_anchored_mixed_short_intervals_complete_both_main_blocks(self):
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        laps = [(3179.86, 949), (.19, 9), (45.99, 9), (104.9, 133), (31.98, 8),
+                (94.37, 147), (31.24, 8), (96.92, 170), (35.11, 8), (98.87, 257),
+                (186.61, 36), (224.32, 127), (148.9, 25), (172.34, 120),
+                (186.11, 34), (224.19, 118), (102.09, 19), (144.21, 311),
+                (179.33, 32), (221.22, 117), (130.2, 25), (161.11, 121),
+                (190.79, 34), (210.25, 123), (83.97, 16), (123.32, 333),
+                (130.68, 24), (170.03, 134), (88.87, 16), (131.81, 117),
+                (136.22, 26), (168.81, 144), (78.41, 16), (167.28, 208), (1840.32, 660)]
+        activity.analysis_data = {"laps": [dict(distance=m, elapsed_time=s) for m, s in laps]}
+        activity.distance_m = sum(m for m, _ in laps)
+        activity.duration_s = sum(s for _, s in laps)
+        activity.save()
+        self.template = dict(wu="3180m", sprint="4*40m zz6", main1="2*(200m-150m-200m-100m) z4>z5",
+                             main2="1*(150m-100m-150m-100m) z4>z5", main3="", cd="2000m")
+        self.mapping = dict(wu=[[1]], sprint=[[3], [5], [7], [9]], main1=[[11]], cd=[[34, 35]])
+        self.recovery = []
+        with patch("core.views.garmin_f.ask_model") as model:
+            for action in ("manual", "match"):
+                data = self.assign(action).json()
+                self.assertTrue(data["ok"], data)
+                self.assertEqual(data["mapping"]["main1"], [[i] for i in range(11, 26, 2)])
+                self.assertEqual(data["mapping"]["main2"], [[i] for i in range(27, 34, 2)])
+                self.assertEqual(data["recovery"], list(range(2, 34, 2)))
+                self.assertEqual(data["watch_loads"][32]["meters"], 78.41)
+            model.assert_not_called()
+
     def test_mixed_sprint_and_descending_intervals_match_locally_including_recovery(self):
         laps = [(587.48, 343), (3556.50, 1070), (227.31, 304), (84.74, 20),
                 (146.87, 134), (83.83, 18), (142.70, 131), (84.58, 19), (139.24, 118),
