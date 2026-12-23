@@ -619,3 +619,6 @@ Z0 pills use #fcfcf7 and Z1 pills use #edede3. Athlete Info exposes the addition
 
 
 De Z0/Z1-uitsplitsing bepaalt uitsluitend de totalen en zoneoverzichten. De ingevoerde Z0-trainingstekst en bijbehorende pill-kleur blijven zichtbaar in de Diary, Individual Plans en Base Planning.
+
+
+De Z0- en Z1-kaarten in Athlete Info houden dezelfde uitlijning van tempo, omrekeneenheid en HR als Z2–Z5. De twee bereiklabels staan samen onder de invoervelden.

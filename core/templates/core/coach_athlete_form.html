@@ -79,6 +79,15 @@
   .zone-card-z4 { border-top-color: #8fcf8f; background: #f7fcf7; }
   .zone-card-z5 { border-top-color: #82b8f3; background: #f5f9ff; }
   .zone-card > .form-label { font-weight: 700; }
+  .zone-range-note {
+    display: grid;
+    gap: .1rem;
+    margin-top: .35rem;
+    font-size: .75rem;
+    line-height: 1.35;
+    color: #64707b;
+  }
+  .zone-range-note > span { min-height: 1em; }
   .pr-time-groups {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     grid-template-areas:
@@ -776,19 +785,25 @@
             <div class="col-md-2 zone-card zone-card-z0">
               <label class="form-label">Z0</label>
               <input name="z0_pace" class="form-control" value="{{ form.z0_pace }}" {% if form.zone_input_unit != 'kmh' %}data-time-format="minutes-seconds"{% endif %} placeholder="Z1 + 90s">
-              <div class="form-text">{{ form.z0_other }} · Slower to limit</div>
-              <input name="z0_hr" type="text" class="form-control form-control-sm mt-1" value="{{ form.z0_hr }}" placeholder="Z1 − 10 bpm">
+              <div class="form-text">{% if form.z0_other %}{{ form.z0_other }}{% else %}(not calculated yet){% endif %}</div>
+              <input name="z0_hr" type="text" class="form-control form-control-sm mt-1" value="{{ form.z0_hr }}" placeholder="HR / zone">
+              <div class="zone-range-note">
+                <span id="z0-running-range"></span>
+                <span id="z0-running-hr-range"></span>
+              </div>
             </div>
             <div class="col-md-2 zone-card zone-card-z1">
               <label class="form-label">Z1</label>
-              <div class="small text-secondary" id="z1-running-range"></div>
               <input name="z1_pace" class="form-control" value="{{ form.z1_pace }}" {% if form.zone_input_unit != 'kmh' %}data-time-format="minutes-seconds"{% endif %}
                      placeholder="{% if form.zone_input_unit == 'kmh' %}e.g. 12.5{% else %}e.g. 5:00{% endif %}">
               <div class="form-text">
                 {% if form.z1_other %}{{ form.z1_other }}{% else %}(not calculated yet){% endif %}
               </div>
               <input name="z1_hr" type="text" class="form-control form-control-sm mt-1" value="{{ form.z1_hr }}" placeholder="HR / zone">
-              <div class="small text-secondary" id="z1-running-hr-range"></div>
+              <div class="zone-range-note">
+                <span id="z1-running-range"></span>
+                <span id="z1-running-hr-range"></span>
+              </div>
             </div>
             <div class="col-md-2 zone-card zone-card-z2">
               <label class="form-label">Z2</label>
@@ -1052,8 +1067,9 @@
 (function () {
   const z0 = document.querySelector('[name="z0_pace"]');
   const z1 = document.querySelector('[name="z1_pace"]');
-  const range = document.getElementById('z1-running-range');
-  if (!z0 || !z1 || !range) return;
+  const z0Range = document.getElementById('z0-running-range');
+  const z1Range = document.getElementById('z1-running-range');
+  if (!z0 || !z1 || !z0Range || !z1Range) return;
   function seconds(text) {
     const match = text.match(/^(\d+):(\d{2})$/);
     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
@@ -1061,13 +1077,16 @@
   function pace(value) { return Math.floor(value / 60) + ':' + String(value % 60).padStart(2, '0'); }
   const hr0 = document.querySelector('[name="z0_hr"]');
   const hr1 = document.querySelector('[name="z1_hr"]');
-  const hrRange = document.getElementById("z1-running-hr-range");
+  const hr0Range = document.getElementById("z0-running-hr-range");
+  const hr1Range = document.getElementById("z1-running-hr-range");
   function refresh() {
     const slow = seconds(z0.value), fast = seconds(z1.value);
-    range.textContent = slow && fast ? pace(slow - 1) + '–' + pace(fast) + '/km' : '';
-    if(hr0 && hr1 && hrRange) {
+    z0Range.textContent = slow ? pace(slow) + '/km and slower' : '';
+    z1Range.textContent = slow && fast && slow > fast ? pace(slow - 1) + '–' + pace(fast) + '/km' : '';
+    if (hr0 && hr1 && hr0Range && hr1Range) {
       const lower = hr0.value.match(/(\d+)\s*$/), upper = hr1.value.match(/(\d+)\s*$/);
-      hrRange.textContent = lower && upper ? (Number(lower[1])+1) + "–" + upper[1] + " bpm" : "";
+      hr0Range.textContent = lower ? '≤ ' + lower[1] + ' bpm' : '';
+      hr1Range.textContent = lower && upper && Number(lower[1]) < Number(upper[1]) ? (Number(lower[1]) + 1) + '–' + upper[1] + ' bpm' : '';
     }
   }
   z0.addEventListener('input', refresh); z1.addEventListener('input', refresh); hr0?.addEventListener('input', refresh); hr1?.addEventListener('input', refresh); refresh();
