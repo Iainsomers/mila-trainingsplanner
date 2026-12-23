@@ -2836,12 +2836,6 @@ def _annotate_slot_segment_display_times(slot, athlete, *, day=None):
         seg.display_text = display_pause_times(
             single_rep_display or (f"{text} ({display_labels})" if text and display_labels else text)
         )
-        seg.display_zone = seg.zone
-        seg.display_split_zones = getattr(athlete, "display_split_z0_z1", False)
-        if seg.type != "ALT" and not seg.display_split_zones:
-            if seg.zone == "0":
-                seg.display_zone = "1"
-            seg.display_text = re.sub(r"\b[zZ]\s*0\b", "Z1", seg.display_text)
 
     return slot
 

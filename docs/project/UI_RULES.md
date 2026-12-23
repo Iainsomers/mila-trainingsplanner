@@ -616,3 +616,6 @@ Reset choices staat compact naast de groepsnaam in Individual Plans, ook binnen 
 
 
 Z0 pills use #fcfcf7 and Z1 pills use #edede3. Athlete Info exposes the additional pace and HR limit and the Z1 range. Show Z0 and Z1 separately is a separate athlete and coach preference; when off, running summaries combine both as Z1.
+
+
+De Z0/Z1-uitsplitsing bepaalt uitsluitend de totalen en zoneoverzichten. De ingevoerde Z0-trainingstekst en bijbehorende pill-kleur blijven zichtbaar in de Diary, Individual Plans en Base Planning.

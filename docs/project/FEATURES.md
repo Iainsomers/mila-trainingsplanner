@@ -769,3 +769,6 @@ Individual Plans heeft een compacte Reset choices-knop boven de atletenkeuze. De
 
 
 Running Z0 is available in Athlete Info, training notation, Diary, Individual Plans, Stats and Model F. Coaches and athletes have separate Show Z0 and Z1 separately preferences, both default off. Automatic running WU/CD and active recovery default to Z0. Alternative remains Z1–Z6.
+
+
+De Z0/Z1-weergavevoorkeur voegt zones alleen samen in totalen; de training zelf toont de oorspronkelijke zoneopdracht.

@@ -333,3 +333,6 @@ Reset choices in Individual Plans hergebruikt de bestaande GET-filter en vereist
 
 
 Migrations 0191–0192 add separate coach/athlete display preferences and version the running pause rules for TrainingSlot and AthleteBasePlanningSlot. Existing rows retain the historical rule. Tests include core.tests_zone_zero, Garmin C/D/E/F, watch structure, Stats, Flex and the athlete zone editor.
+
+
+Regressietest in core.tests_zone_zero controleert een zichtbare Z0-pill naast de gecombineerde Z1-sessietotalen.

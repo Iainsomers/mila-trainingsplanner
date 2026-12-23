@@ -8640,21 +8640,19 @@ def _base_pill_class(text: str):
     return "base-pill-z1"
 
 
-def _decorate_base_slot(slot, split_zones=False):
+def _decorate_base_slot(slot):
     if not slot:
         return slot
     parts = _base_training_display_parts(getattr(slot, "training_text", ""))
     for part in parts:
-        display = part["text"] if split_zones else re.sub(r"\bz\s*0\b", "Z1", part["text"], flags=re.I)
-        part["text"] = display
-        part["pill_class"] = _base_pill_class(display)
+        part["pill_class"] = _base_pill_class(part["text"])
     slot.display_parts = parts
     return slot
 
 
-def _base_planning_rows(block, split_zones=False):
+def _base_planning_rows(block):
     slots = {
-        (slot.weekday, slot.slot_index): _decorate_base_slot(slot, split_zones)
+        (slot.weekday, slot.slot_index): _decorate_base_slot(slot)
         for slot in block.slots.all()
     }
     day_labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -9099,7 +9097,7 @@ def athlete_base_planning_view(request):
             _ensure_base_block_slots(block)
         blocks = []
         for block in block_qs:
-            rows = _base_planning_rows(block, selected_athlete.split_z0_z1 if not (request.user.is_staff or request.user.is_superuser) else CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists())
+            rows = _base_planning_rows(block)
             training_count = sum(
                 1
                 for row in rows
