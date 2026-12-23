@@ -763,3 +763,6 @@ Een lege Main 1 verhindert het automatisch aanvullen van werk- en herstelrondes 
 
 
 Model F bewaart de laatst succesvol gecontroleerde preview per gebruiker, atleet en opname, inclusief gecombineerde opnames. Bij opnieuw openen verschijnen de vorige velden, rondetoewijzing, herstel, uitsluitingen en zonekeuze direct. Dit geldt ook voor Alternative en Strength. Plan en AI kunnen bewust opnieuw worden gekozen.
+
+
+Individual Plans heeft een compacte Reset choices-knop boven de atletenkeuze. Deze deselecteert alle atleten en behoudt de week, periode en groep.

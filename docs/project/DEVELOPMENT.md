@@ -327,3 +327,6 @@ De 35-lap regressie controleert tevens een leeg Main 1 met startlap 11 bij Main 
 
 
 Migratie 0190 voegt GarminFPreview toe voor persistente gecontroleerde previews. Gerichte tests: core.tests_garmin_f en core/tests_garmin_f.js, inclusief heropening na Diary-opslag en invalidatie bij gewijzigde lap.
+
+
+Reset choices in Individual Plans hergebruikt de bestaande GET-filter en vereist geen migratie. Gerichte controle: core.tests_flex_week_loads.

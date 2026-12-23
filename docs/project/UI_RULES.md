@@ -610,3 +610,6 @@ Model F toont bij een gecontroleerd Alternative-voorstel ook direct de toegeweze
 
 
 Bij heropening met een eerder gecontroleerde Model F-preview verschijnt Previous checked training restored. De Use/Add-knoppen worden direct actief en er wordt geen nieuwe automatische analyse aangevraagd.
+
+
+Reset choices staat compact naast de groepsnaam in Individual Plans, ook binnen de mobiele filters.

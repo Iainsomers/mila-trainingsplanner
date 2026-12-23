@@ -36,6 +36,11 @@ class FlexWeekLoadsTests(TestCase):
         self.assertEqual(json.loads(row["week_loads_json"]), expected)
         self.assertEqual(sum(load.get("meters", 0) for load in expected), 7300)
         self.assertContains(page, "data-flex-week-loads=")
+        self.assertContains(page, "Reset choices")
+        cleared = self.client.get(f"/flex-planner/?start={monday}&weeks=1&group=all")
+        self.assertEqual(list(cleared.context["selected_athletes"]), [])
+        self.assertContains(cleared, "Select one or more athletes.")
+        self.assertContains(cleared, "Reset choices")
         AthleteDayCheck.objects.create(athlete=athlete, date=monday, slot_index=2, updated_by=coach,
                                        status=AthleteDayCheck.STATUS_NOT_DONE)
         page = self.client.get(url)

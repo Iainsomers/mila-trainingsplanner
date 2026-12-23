@@ -542,6 +542,11 @@
       form.submit();
     }
 
+    function resetFlexAthleteChoices(form, maxCount) {
+      form.querySelectorAll("[data-flex-athlete-checkbox]").forEach((box) => { box.checked = false; });
+      submitFlexPlannerForm(form, maxCount);
+    }
+
     function saveFlexPlannerWeeks(form, maxCount) {
       if (!limitAthleteSelection(maxCount)) return;
       const csrf = form.querySelector("template[data-save-weeks]");
@@ -1375,8 +1380,12 @@
   </div>
 
   {% if selected_group or selected_group_value == "all" %}
-    <div class="small text-secondary mb-1">
-      {% if selected_group %}Group: <b>{{ selected_group.name }}</b>{% elif selected_group_value == "all" %}Group: <b>all</b>{% endif %}
+    <div class="d-flex align-items-center gap-2 small text-secondary mb-1">
+      <span>{% if selected_group %}Group: <b>{{ selected_group.name }}</b>{% elif selected_group_value == "all" %}Group: <b>all</b>{% endif %}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 small"
+              style="font-size: .75rem; min-height: 26px;"
+              onclick="resetFlexAthleteChoices(this.form, {{ max_athletes }});"
+              {% if not selected_athletes %}disabled{% endif %}>Reset choices</button>
     </div>
   {% endif %}
   <div class="flex-athlete-picker">
