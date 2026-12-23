@@ -83,9 +83,11 @@ def parse_manual_zones_required(
 
     last_mps = None
 
-    for z in ("1", "2", "3", "4", "5"):
+    for z in ("0", "1", "2", "3", "4", "5"):
         raw = (post_data.get(f"z{z}_pace") or "").strip()
 
+        if not raw and z == "0":
+            continue
         if not raw:
             errors.append(f"Z{z} is required.")
             continue
@@ -110,6 +112,10 @@ def parse_manual_zones_required(
         last_mps = mps
         speeds[z] = mps
 
+    if "0" not in speeds and "1" in speeds:
+        speeds["0"] = z0_speed(speeds["1"])
+        normalized["0"] = mps_to_kmh_str(speeds["0"]) if unit == "kmh" else mps_to_pace_str(speeds["0"])
+        other_under["0"] = (f"{mps_to_pace_str(speeds['0'])} min/km" if unit == "kmh" else f"{mps_to_kmh_str(speeds['0'])} km/h")
     # Always inject Z6
     speeds["6"] = Z6_INTERNAL_MPS
 
@@ -120,9 +126,24 @@ def parse_manual_zones_required(
 # Read helpers
 # -----------------------------
 
+def z0_speed(z1_speed):
+    speed = float(z1_speed)
+    if speed <= 0:
+        speed = DEFAULT_ZONE_SPEED_MPS["1"]
+    return 1000.0 / (1000.0 / speed + 90)
+
+
+def z0_hr_limit(zones):
+    import re
+    raw = str((zones or {}).get("1", ""))
+    match = re.search(r"(\d+)\s*$", raw)
+    return str(max(1, int(match[1]) - 10)) if match else ""
+
+
 def ensure_full_zone_dict(speeds: Dict[str, float]) -> Dict[str, float]:
     out = dict(DEFAULT_ZONE_SPEED_MPS)
     out.update({str(k): float(v) for k, v in speeds.items()})
+    out.setdefault("0", z0_speed(out["1"]))
     out["6"] = Z6_INTERNAL_MPS
     return out
 
@@ -132,7 +153,7 @@ def zones_form_from_speeds(unit: str, speeds: Dict[str, float]) -> dict:
     speeds = ensure_full_zone_dict(speeds)
 
     out = {}
-    for z in ("1", "2", "3", "4", "5"):
+    for z in ("0", "1", "2", "3", "4", "5"):
         mps = speeds[z]
         if unit == "kmh":
             out[f"z{z}_pace"] = mps_to_kmh_str(mps)

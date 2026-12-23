@@ -113,6 +113,7 @@ class CoachSettings(models.Model):
     team_vital_metrics = models.JSONField(null=True, blank=True)
     race_calendar_hide_past = models.BooleanField(default=False)
     individual_plans_day_cards = models.BooleanField(default=False)
+    split_z0_z1 = models.BooleanField(default=False)
     individual_plans_first_names_only = models.BooleanField(default=False)
     individual_plans_weeks = models.PositiveSmallIntegerField(default=2)
     stats_overview_sort = models.CharField(max_length=40, blank=True, default="name")
@@ -543,6 +544,7 @@ class Athlete(models.Model):
     auto_cd_m = models.PositiveIntegerField(default=0)
     alternative_hr_correction = models.PositiveIntegerField(default=10)
 
+    split_z0_z1 = models.BooleanField(default=False)
     zone_speed_mps = models.JSONField(
         default=default_zone_speed_mps,
         blank=True,
@@ -595,6 +597,11 @@ class Athlete(models.Model):
                 out[z] = float(v)
             except (TypeError, ValueError):
                 out[z] = float(dv)
+        from core.zones import z0_speed
+        try:
+            out["0"] = float(data.get("0", z0_speed(out["1"])))
+        except (TypeError, ValueError, ZeroDivisionError):
+            out["0"] = z0_speed(out["1"])
         return out
 
 
@@ -1013,6 +1020,7 @@ class AthleteBasePlanningSlot(models.Model):
         related_name="base_planning_slots",
     )
     training_text = models.TextField(blank=True, default="")
+    running_zero_zone = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
@@ -1058,6 +1066,7 @@ class TrainingSlot(models.Model):
     )
 
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default="planned")
+    running_zero_zone = models.BooleanField(default=True)
     watch_loads = models.JSONField(default=list, blank=True)
     watch_main_reps = models.JSONField(default=list, blank=True)
     watch_plan_snapshot = models.JSONField(null=True, blank=True, default=None)
@@ -1119,6 +1128,7 @@ class TrainingSegment(models.Model):
     ]
 
     ZONE_CHOICES = [
+        ("0", "Zone 0"),
         ("1", "Zone 1"),
         ("2", "Zone 2"),
         ("3", "Zone 3"),

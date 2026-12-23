@@ -30,7 +30,7 @@ def kilometre_split_timed_intervals(laps, zone_for_lap):
             cursor += 1
             break  # final stop remainder
         if not (100 <= m <= 500 and 60 <= s <= 180 and speed >= 1.2 * m / s
-                and zone_for_lap(laps[cursor]) in {'Z1', '', 'NA'}):
+                and zone_for_lap(laps[cursor]) in {'Z0','Z1', '', 'NA'}):
             return None
         recoveries.append(s)
         cursor += 1
@@ -40,7 +40,7 @@ def kilometre_split_timed_intervals(laps, zone_for_lap):
     minutes = int(math.floor(median(durations) / 60 + .5))
     if minutes < 5 or any(abs(s - minutes * 60) > 5 for s in durations):
         return None
-    zones = sorted({zone_for_lap(laps[i]) for block in blocks for i in block} & {'Z1','Z2','Z3','Z4','Z5'})
+    zones = sorted({zone_for_lap(laps[i]) for block in blocks for i in block} & {'Z0','Z1','Z2','Z3','Z4','Z5'})
     zone = (' ' + (zones[0] if len(zones) == 1 else zones[0] + '>' + zones[-1])) if zones else ''
     recovery = int(math.floor(median(recoveries) + .5))
     main = f"{len(blocks)}×{minutes}'{zone} p{recovery}"
@@ -99,7 +99,7 @@ def alternating_medium_repetitions(laps, zone_for_lap):
     main = []
     for distance in pattern[:2]:
         indices = [i for i in work if nominal[i] == distance]
-        zones = sorted({zone_for_lap(laps[i]) for i in indices} & {'Z1','Z2','Z3','Z4','Z5'})
+        zones = sorted({zone_for_lap(laps[i]) for i in indices} & {'Z0','Z1','Z2','Z3','Z4','Z5'})
         zone = (' ' + (zones[0] if len(zones) == 1 else zones[0] + '>' + zones[-1])) if zones else ''
         recoveries = [recovery_seconds[i] for i in indices if i in recovery_seconds and recovery_seconds[i] < 180]
         pause = f' p{int(math.floor(median(recoveries) + .5))}' if recoveries else ''
@@ -201,7 +201,7 @@ def mixed_short_repetitions(laps, zone_for_lap):
     main_only = not prefix and work == list(range(0, len(rows), 2)) and len(rows) in (len(work) * 2, len(work) * 2 - 1)
     if not main_only and (not long_prefix or long_prefix[0] != 0):
         return None
-    if any(zone_for_lap(laps[i]) not in {'Z1', '', 'NA'} for i in range(work[0])):
+    if any(zone_for_lap(laps[i]) not in {'Z0','Z1', '', 'NA'} for i in range(work[0])):
         return None
     # Similar automatic splits belong to one warmup. Distinct long laps after
     # one warmup remain separate Main work, even if elapsed pace includes stops.
@@ -210,7 +210,7 @@ def mixed_short_repetitions(laps, zone_for_lap):
     def distance_label(m):
         return int(math.floor(m / 50 + .5) * 50)
     def zone_label(indices):
-        zones = sorted({zone_for_lap(laps[i]) for i in indices} & {'Z1','Z2','Z3','Z4','Z5'})
+        zones = sorted({zone_for_lap(laps[i]) for i in indices} & {'Z0','Z1','Z2','Z3','Z4','Z5'})
         return (' ' + (zones[0] if len(zones) == 1 else zones[0] + '>' + zones[-1])) if zones else ''
     main = [f'{distance_label(rows[i][0])} m{zone_label([i])}'
             for i in range(wu_end, work[0]) if rows[i][0] >= 800]
@@ -255,7 +255,7 @@ def mixed_short_repetitions(laps, zone_for_lap):
     later, transitions = [], []
     while position < len(rows):
         m, s = rows[position]
-        if zone_for_lap(laps[position]) in {'Z1', '', 'NA'} and m >= 500:
+        if zone_for_lap(laps[position]) in {'Z0','Z1', '', 'NA'} and m >= 500:
             break
         if position+1 < len(rows):
             rm, rs = rows[position+1]
@@ -267,7 +267,7 @@ def mixed_short_repetitions(laps, zone_for_lap):
         # A final work lap can lead directly into cooling-down.
         if (400 <= m <= 6000 and s >= 60 and m/s >= 2.5
                 and position+1 < len(rows) and rows[position+1][0] >= 500
-                and zone_for_lap(laps[position+1]) in {'Z1', '', 'NA'}):
+                and zone_for_lap(laps[position+1]) in {'Z0','Z1', '', 'NA'}):
             later.append(position)
             position += 1
             break
@@ -296,7 +296,7 @@ def mixed_short_repetitions(laps, zone_for_lap):
     tail = rows[cooldown_start:]
     cd_m = sum(m for m, _ in tail)
     # Keep one clear trailing run as CD; short final recoveries alone are not CD.
-    has_cd = any(m >= 500 for m, _ in tail) and all(zone_for_lap(laps[i]) in {'Z1', '', 'NA'}
+    has_cd = any(m >= 500 for m, _ in tail) and all(zone_for_lap(laps[i]) in {'Z0','Z1', '', 'NA'}
                   for i in range(cooldown_start, len(rows)))
     if any(m >= 400 and zone_for_lap(laps[i]) in {'Z2','Z3','Z4','Z5'}
            for i, (m, _) in enumerate(tail, cooldown_start)):
@@ -318,7 +318,7 @@ def continuous_easy_run(laps, zone_for_lap):
         for lap in laps:
             meters, seconds = float(lap['distanceMeters']), float(lap['durationMillis'])/1000
             if (not math.isfinite(meters+seconds) or meters <= 0 or seconds <= 0
-                    or zone_for_lap(lap) != 'Z1'
+                    or zone_for_lap(lap) not in {'Z0', 'Z1'}
                     or lap.get('lapIntensity') in {1,4,5}
                     or seconds > meters*.6):
                 return None
@@ -329,7 +329,9 @@ def continuous_easy_run(laps, zone_for_lap):
     if max(speeds)/min(speeds) >= 1.6:
         return None  # Clear relative work/recovery, even with low pace zones.
     meters = math.floor(sum(m for m,s in rows)/50+.5)*50
-    return f'WU: none · Main: {meters} m Z1 · CD: none'
+    labels = sorted({zone_for_lap(lap) for lap in laps})
+    zone = '>'.join(labels)
+    return f'WU: none · Main: {meters} m {zone} · CD: none'
 
 
 def continuous_kilometre_run(laps, zone_for_lap):
@@ -366,7 +368,7 @@ def continuous_kilometre_run(laps, zone_for_lap):
     zones = {}
     for lap, (meters, _, _) in zip(laps, rows):
         zone = zone_for_lap(lap)
-        if zone in {"Z1", "Z2", "Z3", "Z4", "Z5"}:
+        if zone in {"Z0", "Z1", "Z2", "Z3", "Z4", "Z5"}:
             zones[zone] = zones.get(zone, 0) + meters
     zone = max(zones, key=zones.get) if zones else ""
     distance = math.floor(sum(m for m, _, _ in rows) / 50 + 0.5) * 50
@@ -449,14 +451,14 @@ def short_sets_and_continuous(laps, zone_for_lap):
     zone_distances = {}
     for lap, (meters, _) in zip(laps[continuous_start:cooldown_start], rows[continuous_start:cooldown_start]):
         zone = zone_for_lap(lap)
-        if zone in {"Z1", "Z2", "Z3", "Z4", "Z5"}:
+        if zone in {"Z0", "Z1", "Z2", "Z3", "Z4", "Z5"}:
             zone_distances[zone] = zone_distances.get(zone, 0) + meters
     zone = max(zone_distances, key=zone_distances.get) if zone_distances else ""
     # Only the even-positioned work laps contribute to the short-rep range.
     # Slow recoveries and the continuous block must not dilute these zones.
     work_zones = {zone_for_lap(lap) for lap in laps[:continuous_start:2]}
     work_zones = sorted(value.lower() for value in work_zones
-                        if value in {"Z1", "Z2", "Z3", "Z4", "Z5"})
+                        if value in {"Z0", "Z1", "Z2", "Z3", "Z4", "Z5"})
     work_zone = ""
     if work_zones:
         work_zone = " " + (work_zones[0] if len(work_zones) == 1

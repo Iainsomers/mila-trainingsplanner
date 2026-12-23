@@ -78,7 +78,7 @@
 
     function flexProgressiveZones(text) {
       const s = text || "";
-      const m = s.match(/\bz\s*([1-6])\s*(?:>|-)\s*z?\s*([1-6])\b(?!\s*['′’"″]|\s*(?:min|sec|s)\b)/i);
+      const m = s.match(/\bz\s*([0-6])\s*(?:>|-)\s*z?\s*([0-6])\b(?!\s*['′’"″]|\s*(?:min|sec|s)\b)/i);
       if (!m || m[1] === m[2]) return null;
       const start = Number(m[1]);
       const end = Number(m[2]);
@@ -94,7 +94,7 @@
       const matches = (text || "").matchAll(/\b\d+\s*[x*×]\s*\(([^()]+)(?:\)|$)/gi);
       const zones = new Set();
       for (const match of matches) {
-        for (const zoneMatch of match[1].matchAll(/\bz\s*([1-6])\b/gi)) {
+        for (const zoneMatch of match[1].matchAll(/\bz\s*([0-6])\b/gi)) {
           zones.add(Number(zoneMatch[1]));
         }
       }
@@ -107,7 +107,7 @@
 
       const parts = setMatch[1].split(/\s*(?:-|\+)\s*/).map((part) => part.trim()).filter(Boolean);
       const parsed = parts.flatMap((part) => {
-        const zoneMatch = part.match(/\bz\s*([1-6])\b/i);
+        const zoneMatch = part.match(/\bz\s*([0-6])\b/i);
         const distanceMatch = part.match(/\b(\d+(?:[.,]\d+)?)\s*(km|k|m)\b/i);
         const minuteMatch = part.match(/\b(\d+(?:[.,]\d+)?)\s*(?:['′’](?:\s*(\d{1,2})(?:["″])?)?|min\b)/i);
         const secondMatch = part.match(/\b(\d+(?:[.,]\d+)?)\s*(?:["″]|sec\b|s\b)/i);
@@ -137,7 +137,8 @@
 
     function flexZoneColor(zone) {
       const mapping = {
-        "1": "#f8f8f0",
+        "0": "#fcfcf7",
+        "1": "#edede3",
         "2": "#f7c6d0",
         "3": "#f06f5f",
         "4": "#bfe7bf",
@@ -153,7 +154,8 @@
         // measured time/pace. Keep using the saved source text for its explicit
         // progressive zone range, while leaving the measured label visible.
         const sourceText = el.dataset ? (el.dataset.flexSourceText || "") : "";
-        const text = sourceText || el.textContent || "";
+        const originalText = sourceText || el.textContent || "";
+        const text = el.dataset?.flexDisplaySplit === "no" ? originalText.replace(/\bz\s*0\b/gi, "Z1") : originalText;
         const tRange = flexProgressiveTKeys(text);
         const compoundParts = tRange ? [] : flexCompoundZoneParts(text);
         const compoundZones = flexCompoundZones(text);

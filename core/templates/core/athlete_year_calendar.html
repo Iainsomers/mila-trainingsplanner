@@ -90,7 +90,8 @@
     margin: 0 0 2px 0;
   }
 
-  .total-z1 { background-color: #f8f8f0; }
+  .total-z0 { background-color: #fcfcf7; }
+  .total-z1 { background-color: #edede3; }
   .total-z2 { background-color: #f7c6d0; }
   .total-z3 { background-color: #f06f5f; }
   .total-z4 { background-color: #bfe7bf; }
@@ -305,7 +306,8 @@
     line-height: 1.1;
     color: #000;
   }
-  .session-zone-z1 { background-color: #f8f8f0; }
+  .session-zone-z0 { background-color: #fcfcf7; }
+  .session-zone-z1 { background-color: #edede3; }
   .session-zone-z2 { background-color: #f7c6d0; }
   .session-zone-z3 { background-color: #f06f5f; }
   .session-zone-z4 { background-color: #bfe7bf; }
@@ -320,7 +322,8 @@
     margin: 0 2px 2px 0;
   }
 
-  .pill-z1 { background-color: #f8f8f0; }
+  .pill-z0 { background-color: #fcfcf7; }
+  .pill-z1 { background-color: #edede3; }
   .pill-z2 { background-color: #f7c6d0; }
   .pill-z3 { background-color: #f06f5f; }
   .pill-z4 { background-color: #bfe7bf; }
@@ -1307,6 +1310,7 @@
         </div>
         <div class="ayc-mobile-summary-body">
         <div class="ayc-mobile-zones">
+          {% if w.has_z0 %}<span class="total-pill total-z0">Z0 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z0 }}/{% endif %}{{ w.sum_z0_km }}</span>{% endif %}
           {% if w.has_z1 %}<span class="total-pill total-z1">Z1 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z1 }}/{% endif %}{{ w.sum_z1_km }}</span>{% endif %}
           {% if w.has_z2 %}<span class="total-pill total-z2">Z2 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z2 }}/{% endif %}{{ w.sum_z2_km }}</span>{% endif %}
           {% if w.has_z3 %}<span class="total-pill total-z3">Z3 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z3 }}/{% endif %}{{ w.sum_z3_km }}</span>{% endif %}
@@ -1355,7 +1359,7 @@
                     <span class="ayc-mobile-overview-training">
                       {% for seg in slot.training.display_segments %}
                         {% if seg.text or seg.standard_strength_program %}
-                          <span class="pill {% if seg.type == 'CORE2' or seg.pilates_strength or seg.standard_strength_program %}strength-text{% elif seg.special == 'IMPORTANT_RACE' %}pill-important-race{% elif seg.special == 'RACE' %}pill-race{% elif seg.alt_display_zone or seg.zone %}pill-z{{ seg.alt_display_zone|default:seg.zone }}{% endif %}" data-flex-segment{% if seg.alt_display_color_parts %} data-alt-color-parts="{{ seg.alt_display_color_parts }}"{% endif %} data-flex-source-text="{{ seg.text }}">
+                          <span class="pill {% if seg.type == 'CORE2' or seg.pilates_strength or seg.standard_strength_program %}strength-text{% elif seg.special == 'IMPORTANT_RACE' %}pill-important-race{% elif seg.special == 'RACE' %}pill-race{% elif seg.alt_display_zone or seg.zone %}pill-z{% if seg.alt_display_zone %}{{ seg.alt_display_zone }}{% elif seg.display_zone %}{{ seg.display_zone }}{% else %}{{ seg.zone }}{% endif %}{% endif %}" data-flex-segment{% if seg.alt_display_color_parts %} data-alt-color-parts="{{ seg.alt_display_color_parts }}"{% endif %} data-flex-display-split="{{ seg.display_split_zones|yesno:'yes,no' }}" data-flex-source-text="{{ seg.text }}">
                             {% if seg.standard_strength_program and seg.standard_strength_program.name != seg.text %}{{ seg.standard_strength_program.name }}{% if seg.text %} · {% endif %}{% endif %}{{ seg.display_text|default:seg.text|linebreaksbr }}
                           </span>
                         {% endif %}
@@ -1966,7 +1970,8 @@
           <td class="sumcol week-summary-tooltip" rowspan="{{ ayc_rowspan }}" title="{{ w.sum_pct_tooltip }}" data-tooltip="{{ w.sum_pct_tooltip|escape }}">
             <div style="font-size:11px; line-height:1.35;">
               <div style="font-weight:bold; color:#000; margin-bottom:3px;">T {% if w.show_evaluated_totals %}{{ w.evaluated_km.total }}/{% endif %}{{ w.sum_tot_km }}</div>
-              {% if w.has_z1 %}<span class="total-pill total-z1">Z1 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z1 }}/{% endif %}{{ w.sum_z1_km }}</span>{% endif %}
+              {% if w.has_z0 %}<span class="total-pill total-z0">Z0 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z0 }}/{% endif %}{{ w.sum_z0_km }}</span>{% endif %}
+          {% if w.has_z1 %}<span class="total-pill total-z1">Z1 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z1 }}/{% endif %}{{ w.sum_z1_km }}</span>{% endif %}
               {% if w.has_z2 %}<span class="total-pill total-z2">Z2 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z2 }}/{% endif %}{{ w.sum_z2_km }}</span>{% endif %}
               {% if w.has_z3 %}<span class="total-pill total-z3">Z3 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z3 }}/{% endif %}{{ w.sum_z3_km }}</span>{% endif %}
               {% if w.has_z4 %}<span class="total-pill total-z4">Z4 {% if w.show_evaluated_totals %}{{ w.evaluated_km.z4 }}/{% endif %}{{ w.sum_z4_km }}</span>{% endif %}
@@ -2175,7 +2180,8 @@
   (function() {
     function applyColors() {
       var zoneColors = {
-        1: "#f8f8f0",
+        0: "#fcfcf7",
+        1: "#edede3",
         2: "#f7c6d0",
         3: "#f06f5f",
         4: "#bfe7bf",
@@ -2224,7 +2230,7 @@
         });
 
         var lines = allCoreLines.filter(function(line) {
-          return /^[1-6]$/.test((line.getAttribute("data-zone") || "").trim());
+          return /^[0-6]$/.test((line.getAttribute("data-zone") || "").trim());
         });
 
         var mainZone = null;
@@ -2262,7 +2268,7 @@
             color = "#000000";
           } else if (!raceLines.length && z === mainZone) {
             color = "#000000";
-          } else if (/^[1-6]$/.test((line.getAttribute("data-zone") || "").trim())) {
+          } else if (/^[0-6]$/.test((line.getAttribute("data-zone") || "").trim())) {
             color = zoneColors[z] || "#000000";
           }
 
@@ -2787,7 +2793,7 @@
         var label = match[1].toUpperCase();
         var value = Number(match[2]);
         var pill = document.createElement("span");
-        pill.className = "total-pill " + (/^Z[1-6]$/.test(label) ? "total-z" + label.substring(1) : "total-race");
+        pill.className = "total-pill " + (/^Z[0-6]$/.test(label) ? "total-z" + label.substring(1) : "total-race");
         pill.textContent = label + " " + value.toFixed(1);
         row.appendChild(pill);
       });
@@ -2806,7 +2812,7 @@
     lines.forEach(function(line) {
       var trimmed = line.trim();
       var looksLikeTotals = trimmed && trimmed.split(/\s*,\s*/).every(function(part) {
-        return /^(?:Z[1-6]|TM|THM|T\d+)\s+\d+(?:\.\d+)?$/i.test(part.trim());
+        return /^(?:Z[0-6]|TM|THM|T\d+)\s+\d+(?:\.\d+)?$/i.test(part.trim());
       });
       if (looksLikeTotals) {
         totals.push(trimmed);

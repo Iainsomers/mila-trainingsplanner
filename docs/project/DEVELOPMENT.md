@@ -330,3 +330,6 @@ Migratie 0190 voegt GarminFPreview toe voor persistente gecontroleerde previews.
 
 
 Reset choices in Individual Plans hergebruikt de bestaande GET-filter en vereist geen migratie. Gerichte controle: core.tests_flex_week_loads.
+
+
+Migrations 0191–0192 add separate coach/athlete display preferences and version the running pause rules for TrainingSlot and AthleteBasePlanningSlot. Existing rows retain the historical rule. Tests include core.tests_zone_zero, Garmin C/D/E/F, watch structure, Stats, Flex and the athlete zone editor.

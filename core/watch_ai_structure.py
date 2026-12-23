@@ -11,7 +11,7 @@ def representative_zones(labels):
     retain the observed zones rather than inventing or removing a label.
     """
     labels = list(labels)
-    counts = Counter(label for label in labels if label in {'Z1','Z2','Z3','Z4','Z5','Z6'})
+    counts = Counter(label for label in labels if label in {'Z0','Z1','Z2','Z3','Z4','Z5','Z6'})
     retained = [label for label,count in counts.items() if count * 10 >= len(labels)]
     return sorted(retained or counts)
 
@@ -26,11 +26,11 @@ class ValidatedDescription(str):
 def _continuous_easy_prefix(rows):
     """A sustained easy block may end with a tiny recorded transition."""
     last = rows[-1]
-    if 0 < last['distance_m'] <= 5 and 0 < last['duration_s'] <= 2 and last['zone'] in {'Z1', 'Z2'}:
+    if 0 < last['distance_m'] <= 5 and 0 < last['duration_s'] <= 2 and last['zone'] in {'Z0','Z1', 'Z2'}:
         rows = rows[:-1]
     if len(rows) < 2 or sum(row['distance_m'] for row in rows) < 800:
         return False
-    if any(row['zone'] != 'Z1' or row['duration_s'] <= 0 for row in rows):
+    if any(row['zone'] not in {'Z0', 'Z1'} or row['duration_s'] <= 0 for row in rows):
         return False
     if (any(row.get('lap_intensity') in (1, 4, 5) for row in rows)
             or sum((row.get('paused_s') or 0) >= 15 for row in rows) >= 2):
@@ -199,7 +199,7 @@ def validate_lap_structure(data, facts, *, issues=None, minimum_confidence=.75, 
                 raise ValueError
         reason = "Warmup, cooldown and recovery must have easy pace zones; do not discard work laps."
         for i in warmup + cooldown + recovery:
-            if by_id[i]['zone'] not in {'Z1', 'Z2', '', 'NA'}:
+            if by_id[i]['zone'] not in {'Z0','Z1', 'Z2', '', 'NA'}:
                 role = 'warmup_laps' if i in warmup else 'cooldown_laps' if i in cooldown else 'recovery_laps'
                 reason = (f"Lap {i} is {by_id[i]['zone']} but assigned to {role}. "
                           "Warmup, cooldown and recovery allow only Z1/Z2 or unknown zones. "
@@ -350,7 +350,7 @@ def validate_lap_structure(data, facts, *, issues=None, minimum_confidence=.75, 
             else:
                 labels = {by_id[i]['zone'] for b in group_blocks for i in b['ids']}
             zones = (representative_zones(labels) if rep_zone is not None else
-                     sorted(labels & {'Z1','Z2','Z3','Z4','Z5'}))
+                     sorted(labels & {'Z0','Z1','Z2','Z3','Z4','Z5'}))
             zone = (' '+(zones[0] if len(zones)==1 else zones[0]+'>'+zones[-1])) if zones else ''
             reason = 'set_start_laps must list the first work lap of each equal-sized set, including the first rep; each set needs at least two reps and a longer measured set pause.'
             starts = groups[group_index].get('set_start_laps', [])
@@ -395,7 +395,7 @@ def validate_lap_structure(data, facts, *, issues=None, minimum_confidence=.75, 
             if not ids:
                 return ''
             meters = sum(by_id[i]['distance_m'] for i in ids)
-            zones = sorted({by_id[i]['zone'] for i in ids} & {'Z1','Z2'})
+            zones = sorted({by_id[i]['zone'] for i in ids} & {'Z0','Z1','Z2'})
             zone = (' '+(zones[0] if len(zones)==1 else zones[0]+'>'+zones[-1])) if zones else ''
             return f'{math.floor(meters/50+.5)*50} m{zone}'
         if continuous:

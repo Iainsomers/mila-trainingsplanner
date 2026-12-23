@@ -5942,7 +5942,7 @@ class SlotModalSaveTests(TestCase):
         self.assertAlmostEqual(_ayc_pause_distance_m("4x200m ap1", 4, athlete, active), 3 * 60 * speed)
         self.assertEqual(_ayc_pause_distance_m("4x200m sp1 pp1", 4, athlete, static), 0)
 
-    def test_active_pauses_are_added_to_z1_session_loads_only_when_enabled(self):
+    def test_active_pauses_are_added_to_z0_session_loads_only_when_enabled(self):
         _, plan, athlete = self._user_plan_and_athlete()
         slot = TrainingSlot.objects.create(plan=plan, athlete=athlete, date=date.today(), slot_index=1)
         TrainingSegment.objects.create(
@@ -5960,15 +5960,15 @@ class SlotModalSaveTests(TestCase):
         active_loads = _ayc_slot_loads_for_totals(
             slot, athlete, CoachSettings.PAUSE_MODE_ACTIVE_UNLESS_PP
         )
-        pause_load = next(load for load in active_loads if load.get("zone") == "1")
-        self.assertEqual(pause_load["meters"], 2 * 60 * athlete.get_zone_speed_mps()["1"])
-        self.assertFalse(any(load.get("zone") == "1" for load in _ayc_slot_loads_for_totals(
+        pause_load = next(load for load in active_loads if load.get("zone") == "0")
+        self.assertEqual(pause_load["meters"], 2 * 60 * athlete.get_zone_speed_mps()["0"])
+        self.assertFalse(any(load.get("zone") == "0" for load in _ayc_slot_loads_for_totals(
             slot, athlete, CoachSettings.PAUSE_MODE_ALWAYS_STATIC
         )))
         from core.stats import athlete_week_stats
         week_start = date.today() - timedelta(days=date.today().weekday())
         weekly = athlete_week_stats(plan, athlete, week_start, CoachSettings.PAUSE_MODE_ACTIVE_UNLESS_PP)
-        self.assertEqual(weekly["zones"]["1"]["distance_m"], 336)
+        self.assertEqual(weekly["zones"]["0"]["distance_m"], round(120 * athlete.get_zone_speed_mps()["0"]))
 
         segment = slot.segments.get(type="CORE")
         segment.text = "3x1000m ap1"
@@ -5977,11 +5977,11 @@ class SlotModalSaveTests(TestCase):
             slot, athlete, CoachSettings.PAUSE_MODE_ALWAYS_STATIC
         )
         self.assertAlmostEqual(
-            next(load for load in static_loads if load.get("zone") == "1")["meters"],
-            2 * 60 * athlete.get_zone_speed_mps()["1"],
+            next(load for load in static_loads if load.get("zone") == "0")["meters"],
+            2 * 60 * athlete.get_zone_speed_mps()["0"],
         )
         static_weekly = athlete_week_stats(plan, athlete, week_start, CoachSettings.PAUSE_MODE_ALWAYS_STATIC)
-        self.assertEqual(static_weekly["zones"]["1"]["distance_m"], 336)
+        self.assertEqual(static_weekly["zones"]["0"]["distance_m"], round(120 * athlete.get_zone_speed_mps()["0"]))
 
     def test_ayc_edit_clears_watch_actual_loads(self):
         _, plan, athlete = self._user_plan_and_athlete()
@@ -7167,8 +7167,8 @@ class SlotModalSaveTests(TestCase):
         slot = TrainingSlot.objects.get(plan=plan, athlete=athlete, date="2026-01-06", slot_index=1)
         segments = list(slot.segments.order_by("order", "id"))
         self.assertEqual([seg.type for seg in segments], ["WU", "CORE", "CD"])
-        self.assertEqual(segments[0].text, "1500m z1")
-        self.assertEqual(segments[-1].text, "1000m z1")
+        self.assertEqual(segments[0].text, "1500m z0")
+        self.assertEqual(segments[-1].text, "1000m z0")
 
     def test_auto_wucd_is_not_applied_without_core(self):
         _, plan, athlete = self._user_plan_and_athlete()
@@ -7831,8 +7831,8 @@ class SlotModalSaveTests(TestCase):
         slot = TrainingSlot.objects.get(plan=plan, athlete__isnull=True, date="2026-01-10", slot_index=1)
         segments = list(slot.segments.order_by("order", "id"))
         self.assertEqual([seg.type for seg in segments], ["WU", "CORE", "CD"])
-        self.assertEqual(segments[0].text, "1200m z1")
-        self.assertEqual(segments[-1].text, "800m z1")
+        self.assertEqual(segments[0].text, "1200m z0")
+        self.assertEqual(segments[-1].text, "800m z0")
 
     def test_athlete_auto_wucd_overrides_group_base_training(self):
         user = get_user_model().objects.create_user(
@@ -7878,14 +7878,14 @@ class SlotModalSaveTests(TestCase):
         self.assertEqual(response.status_code, 200)
         base_slot = TrainingSlot.objects.get(plan=plan, athlete__isnull=True, date="2026-01-11", slot_index=1)
         base_segments = list(base_slot.segments.order_by("order", "id"))
-        self.assertEqual(base_segments[0].text, "700m z1")
-        self.assertEqual(base_segments[-1].text, "700m z1")
+        self.assertEqual(base_segments[0].text, "700m z0")
+        self.assertEqual(base_segments[-1].text, "700m z0")
 
         athlete_slot = TrainingSlot.objects.get(plan=plan, athlete=athlete_setting_athlete, date="2026-01-11", slot_index=1)
         athlete_segments = list(athlete_slot.segments.order_by("order", "id"))
         self.assertEqual([seg.type for seg in athlete_segments], ["WU", "CORE", "CD"])
-        self.assertEqual(athlete_segments[0].text, "1500m z1")
-        self.assertEqual(athlete_segments[-1].text, "1000m z1")
+        self.assertEqual(athlete_segments[0].text, "1500m z0")
+        self.assertEqual(athlete_segments[-1].text, "1000m z0")
         self.assertFalse(TrainingSlot.objects.filter(plan=plan, athlete=group_athlete, date="2026-01-11", slot_index=1).exists())
 
     def test_athlete_year_can_create_training_without_existing_slot(self):
@@ -7908,7 +7908,7 @@ class SlotModalSaveTests(TestCase):
         self.assertEqual([seg.type for seg in segments], ["WU", "CORE", "CD"])
         self.assertEqual(segments[1].text, "1000m z3")
 
-    def test_athlete_year_wucd_distance_without_zone_defaults_to_z1(self):
+    def test_athlete_year_wucd_distance_without_zone_defaults_to_z0(self):
         _, plan, athlete = self._user_plan_and_athlete()
 
         response = self.client.post(
@@ -7929,10 +7929,10 @@ class SlotModalSaveTests(TestCase):
         segments = list(slot.segments.order_by("order", "id"))
         self.assertEqual([seg.type for seg in segments], ["WU", "CORE", "CD"])
         self.assertEqual(segments[0].text, "1000m")
-        self.assertEqual(segments[0].zone, "1")
+        self.assertEqual(segments[0].zone, "0")
         self.assertEqual(segments[0].distance_m, 1000)
         self.assertEqual(segments[-1].text, "800m")
-        self.assertEqual(segments[-1].zone, "1")
+        self.assertEqual(segments[-1].zone, "0")
         self.assertEqual(segments[-1].distance_m, 800)
 
     def test_athlete_year_keeps_race_calendar_main_with_manual_wucd(self):
@@ -7996,7 +7996,7 @@ class SlotModalSaveTests(TestCase):
         self.assertEqual(slot.source, "watch_d")
         self.assertEqual(slot.watch_loads[0]["meters"], 7000)
 
-    def test_slot_modal_wucd_distance_without_zone_defaults_to_z1(self):
+    def test_slot_modal_wucd_distance_without_zone_defaults_to_z0(self):
         _, plan, athlete = self._user_plan_and_athlete()
 
         response = self.client.post(
@@ -8014,9 +8014,9 @@ class SlotModalSaveTests(TestCase):
         slot = TrainingSlot.objects.get(plan=plan, athlete=athlete, date="2026-01-08", slot_index=1)
         segments = list(slot.segments.order_by("order", "id"))
         self.assertEqual([seg.type for seg in segments], ["WU", "CORE", "CD"])
-        self.assertEqual(segments[0].zone, "1")
+        self.assertEqual(segments[0].zone, "0")
         self.assertEqual(segments[0].distance_m, 1000)
-        self.assertEqual(segments[-1].zone, "1")
+        self.assertEqual(segments[-1].zone, "0")
         self.assertEqual(segments[-1].distance_m, 800)
 
     def test_athlete_diary_modal_writes_to_the_flex_plan_visible_to_both_accounts(self):
@@ -9942,8 +9942,8 @@ class SlotModalSaveTests(TestCase):
         saved = TrainingSlot.objects.get(plan=plan, athlete=athlete, date=day, slot_index=1)
         segments = list(saved.segments.order_by("order", "id"))
         self.assertEqual([segment.type for segment in segments], ["WU", "CORE", "CD"])
-        self.assertEqual(segments[0].zone, "1")
-        self.assertEqual(segments[-1].zone, "1")
+        self.assertEqual(segments[0].zone, "0")
+        self.assertEqual(segments[-1].zone, "0")
 
     def test_athlete_year_modal_uses_flex_plan_when_source_plan_is_trainer_planning(self):
         owner = get_user_model().objects.create_user(
@@ -11290,7 +11290,7 @@ class AthleteTimeInputFormatTests(TestCase):
         self.assertIn('id="see_session_km"', html)
         self.assertRegex(html, r'id="see_session_km"[^>]*checked')
         self.assertIn('class="zone-time-grid"', html)
-        self.assertEqual(html.count("zone-card zone-card-z"), 5)
+        self.assertEqual(html.count("zone-card zone-card-z"), 6)
         self.assertEqual(html.count("Heart rate ranges: use"), 1)
         self.assertNotIn("Zones must increase in speed from Z1 to Z5.", html)
         self.assertIn('class="pr-time-grid"', html)
@@ -13350,7 +13350,7 @@ class AthleteZoneHeartRateTests(TestCase):
         athlete.refresh_from_db()
         self.assertEqual(
             athlete.zone_hr_bpm,
-            {"1": "130", "2": "145", "3": "160", "4": "160-170", "5": "max 170"},
+            {"0": "120", "1": "130", "2": "145", "3": "160", "4": "160-170", "5": "max 170"},
         )
         self.assertEqual(athlete.lactate_lt1, "2.0 mmol/L")
         self.assertEqual(athlete.lactate_lt2, "4.0 mmol/L")

@@ -596,6 +596,6 @@ def _apply_mob_only(seg, text):
 def _ensure_zone_in_text(text: str, zone: str) -> str:
     if not text:
         return text
-    if re.search(r"\bZ\s*[1-6]\b", text, re.IGNORECASE):
+    if re.search(r"\bZ\s*[0-6]\b", text, re.IGNORECASE):
         return text
     return f"{text} Z{zone}"

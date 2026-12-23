@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from core.watch_hr import tail_hr
 
 
-def hr_zone(athlete, value):
+def hr_zone(athlete, value, *, running=False):
     if isinstance(value, bool):
         return None
     try:
@@ -34,11 +34,17 @@ def hr_zone(athlete, value):
         ranges.append((low, high, str(zone)))
         previous = high
     matches = [zone for low, high, zone in ranges if low <= hr <= high]
+    if running and matches == ["1"]:
+        from core.zones import z0_hr_limit
+        limit = configured.get("0") or z0_hr_limit(configured)
+        digits = re.search(r"(\d+)\s*$", str(limit))
+        if digits and hr <= int(digits[1]):
+            return "0"
     return matches[0] if len(matches) == 1 else None
 
 
 def rep_hr_zone(athlete, meters, seconds, hr):
-    return hr_zone(athlete, hr) if meters >= 400 or seconds >= 50 else None
+    return hr_zone(athlete, hr, running=True) if meters >= 400 or seconds >= 50 else None
 
 
 def _replace_zone(text, zones):
@@ -47,7 +53,7 @@ def _replace_zone(text, zones):
     if not zones:
         return text
     label = 'Z' + zones[0] + ('>Z' + zones[-1] if len(zones) > 1 else '')
-    return re.sub(r'\bz[1-5](?:\s*>\s*z?[1-5])?\b', label, text, flags=re.I)
+    return re.sub(r'\bz[0-5](?:\s*>\s*z?[0-5])?\b', label, text, flags=re.I)
 
 
 def apply_garmin_d(results, athlete):
@@ -62,7 +68,7 @@ def apply_garmin_d(results, athlete):
             for rows_key in ('manual', 'auto'):
                 for row in part.get(rows_key) or []:
                     row.setdefault('pace_z_pace', row.get('z_pace'))
-                    zone = hr_zone(athlete, row.get('hr_tail'))
+                    zone = hr_zone(athlete, row.get('hr_tail'), running=True)
                     row['hr_zone'] = 'Z' + zone if zone else None
             original = deepcopy(part.get('watch_loads') or [])
             if not original:
@@ -76,7 +82,7 @@ def apply_garmin_d(results, athlete):
                 segment = _virtual_segment_from_text('CORE', text)
                 slot = SimpleNamespace(source='watch_c', watch_loads=original,
                                        segments=SimpleNamespace(all=lambda: [segment]))
-                if not re.search(r'\bz[1-5]\b', text, re.I):
+                if not re.search(r'\bz[0-5]\b', text, re.I):
                     continue
                 reps = processed_main_reps(slot)
                 zones = []
@@ -87,7 +93,7 @@ def apply_garmin_d(results, athlete):
                     if not zone:
                         from core.views.polar_raw import lap_zone_paces
                         pace_zone = lap_zone_paces(m, s * 1000, athlete)[0]
-                        zones.append(pace_zone[1:] if pace_zone in {'Z1','Z2','Z3','Z4','Z5'} else None)
+                        zones.append(pace_zone[1:] if pace_zone in {'Z0','Z1','Z2','Z3','Z4','Z5'} else None)
                         continue
                     zones.append(zone)
                     # Assign the full reconstructed rep (e.g. 1000+1000+rest)
@@ -128,7 +134,7 @@ def apply_garmin_d(results, athlete):
             if fields.get('main'):
                 part['description'] = f"WU: {fields.get('wu') or 'none'} · Main: {main} · CD: {fields.get('cd') or 'none'}"
             for row, load in zip(part.get('manual') or [], loads):
-                if str(load.get('zone')) in {'1','2','3','4','5'}:
+                if str(load.get('zone')) in {'0','1','2','3','4','5'}:
                     row['z_pace'] = 'Z' + str(load['zone'])
             if part.get('training_alternatives'):
                 converted = []

@@ -77,6 +77,15 @@ def lap_zone_paces(distance_m, duration_ms, athlete):
         return "NA", "NA"
     speed_mps = distance_m / (duration_ms / 1000)
     z_label = _closest_watch_label(speed_mps, _watch_z_reference_speeds(athlete))
+    speeds = athlete.get_zone_speed_mps() if hasattr(athlete, "get_zone_speed_mps") else {}
+    z0_limit, z1_limit = speeds.get("0"), speeds.get("1")
+    if z0_limit and z1_limit:
+        if speed_mps <= z0_limit:
+            z_label = "Z0"
+        elif speed_mps <= z1_limit:
+            z_label = "Z1"
+        elif z_label == "Z1":
+            z_label = "Z2"
     t_label = _threshold_watch_label(speed_mps, _watch_t_reference_speeds(athlete))
     return z_label or "NA", t_label or "NA"
 
@@ -254,7 +263,7 @@ def type_a_description(laps, athlete=None):
     substantial_distances = [row["rounded_m"] for row in parsed if row["rounded_m"] >= 400]
     first_is_warmup = bool(
         parsed
-        and parsed[0]["zone"] == 1
+        and parsed[0]["zone"] in {0, 1}
         and parsed[0]["rounded_m"] >= 1000
         and substantial_distances.count(parsed[0]["rounded_m"]) == 1
     )
@@ -368,8 +377,8 @@ def type_a_description(laps, athlete=None):
     trailing = parsed[last_work + 1:]
     cooldown_start = next((index for index, row in enumerate(trailing) if row["rounded_m"] >= 1000), None)
     cooldown_rows = trailing[cooldown_start:] if cooldown_start is not None else []
-    cooldown_distance = sum(row["distance_m"] for row in cooldown_rows if row["zone"] == 1)
-    cooldown = cooldown_distance >= 1000 and cooldown_rows and all(row["zone"] == 1 for row in cooldown_rows)
+    cooldown_distance = sum(row["distance_m"] for row in cooldown_rows if row["zone"] in {0, 1})
+    cooldown = cooldown_distance >= 1000 and cooldown_rows and all(row["zone"] in {0, 1} for row in cooldown_rows)
     parts = [f"WU: {warmup['rounded_m']} m {warmup['zone_label']}" if warmup else "WU: none"]
     parts.append("Main: " + " + ".join(segment_texts))
     parts.append(f"CD: {int(math.floor(cooldown_distance / 50 + 0.5) * 50)} m Z1" if cooldown else "CD: none")
@@ -469,7 +478,7 @@ def type_a_watch_loads(exercise, athlete=None, *, recorded_only=False):
     rounded = [int(math.floor(row["distance_m"] / 50 + 0.5) * 50) for row in rows]
     first_is_warmup = bool(
         rows
-        and rows[0]["zone"] == "1"
+        and rows[0]["zone"] in {"0", "1"}
         and rounded[0] >= 1000
         and rounded.count(rounded[0]) == 1
     )
@@ -487,7 +496,7 @@ def type_a_watch_loads(exercise, athlete=None, *, recorded_only=False):
     if last_work is not None:
         cooldown_start = next(
             (index for index in range(last_work + 1, len(rows))
-             if rounded[index] >= 1000 and rows[index]["zone"] == "1"),
+             if rounded[index] >= 1000 and rows[index]["zone"] in {"0", "1"}),
             None,
         )
 
@@ -644,13 +653,13 @@ def type_b_description(laps, athlete=None):
     active_rows = [row for row in rows if int(row["zone"] or 0) >= 2]
     last_work_index = max((row["index"] for row in active_rows), default=candidate_rows[-1]["index"])
     cooldown_rows = [row for row in rows if row["index"] > last_work_index]
-    warmup_distance = sum(row["distance_m"] for row in warmup_rows if row["zone"] == "1")
+    warmup_distance = sum(row["distance_m"] for row in warmup_rows if row["zone"] in {"0", "1"})
     # A cooldown can be split over several final easy laps (for example
     # 535 m + 455 m). Keep the trailing Z1 block together instead of requiring
     # one single lap to be at least one kilometre.
     cooldown_block = []
     for row in cooldown_rows:
-        if row["zone"] == "1":
+        if row["zone"] in {"0", "1"}:
             cooldown_block.append(row)
         elif cooldown_block:
             break
@@ -1020,7 +1029,7 @@ def _model_b_ai_description(laps, athlete=None, *, allow_lap_structure=True, dia
             if not 0 <= recovery <= 1800:
                 return ""
         zone = str(segment.get("zone") or "").strip()
-        if zone and not re.fullmatch(r"Z[1-5](?:>Z[1-5])?", zone):
+        if zone and not re.fullmatch(r"Z[0-5](?:>Z[0-5])?", zone):
             zone = ""
         segment_pace = str(segment.get("pace") or "").strip()
         if segment_pace and not re.fullmatch(r"\d{1,2}:\d{2}", segment_pace):
@@ -1090,10 +1099,10 @@ def _model_b_ai_description(laps, athlete=None, *, allow_lap_structure=True, dia
     if active_positions:
         first_active = active_positions[0]
         last_active = active_positions[-1]
-        fixed_wu_m = sum(row["distance_m"] for row in facts[:first_active] if row.get("zone") == "Z1")
+        fixed_wu_m = sum(row["distance_m"] for row in facts[:first_active] if row.get("zone") in {"Z0", "Z1"})
         trailing_z1 = []
         for row in facts[last_active + 1:]:
-            if row.get("zone") != "Z1":
+            if row.get("zone") not in {"Z0", "Z1"}:
                 break
             trailing_z1.append(row)
         long_trailing_start = next(

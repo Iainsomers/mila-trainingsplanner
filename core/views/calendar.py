@@ -504,6 +504,10 @@ def calendar_view(request):
     if selected_athlete and not _filter_accessible(Athlete.objects.filter(id=selected_athlete.id), request).exists():
         selected_athlete = None
 
+    split_running_zones = (CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()
+                           if request.user.is_staff or request.user.is_superuser else bool(selected_athlete and selected_athlete.split_z0_z1))
+    if selected_athlete:
+        selected_athlete.display_split_z0_z1 = split_running_zones
     plan_athletes = []
     if selected_plan:
         ids = set(selected_plan.targeted_athlete_ids())
@@ -582,8 +586,8 @@ def calendar_view(request):
             cells1.append({"day": day, "slot": slot_map.get(k1), "is_override": (k1 in has_fix_keys)})
             cells2.append({"day": day, "slot": slot_map.get(k2), "is_override": (k2 in has_fix_keys)})
 
-        z_m = {str(i): 0.0 for i in range(1, 7)}
-        z_time_s = {str(i): 0.0 for i in range(1, 7)}
+        z_m = {str(i): 0.0 for i in range(0, 7)}
+        z_time_s = {str(i): 0.0 for i in range(0, 7)}
         race_m = 0.0
         race_time_s = 0.0
         t_m = {
@@ -625,7 +629,7 @@ def calendar_view(request):
             alt_z2_min = float(alt.get("2", {}).get("duration_s", 0) or 0) / 60.0
             alt_z3_min = float(alt.get("3", {}).get("duration_s", 0) or 0) / 60.0
 
-            for z in ("1", "2", "3", "4", "5", "6"):
+            for z in ("0", "1", "2", "3", "4", "5", "6"):
                 vals = zones.get(z) or {"distance_m": 0, "duration_s": 0}
                 z_m[z] = float(vals.get("distance_m") or 0)
                 z_time_s[z] = float(vals.get("duration_s") or 0)
@@ -637,6 +641,10 @@ def calendar_view(request):
                 vals = t_totals.get(t) or {"distance_m": 0, "duration_s": 0}
                 t_m[t] = float(vals.get("distance_m") or 0)
 
+        if not split_running_zones:
+            z_m["1"] += z_m["0"]
+            z_time_s["1"] += z_time_s["0"]
+            z_m["0"] = z_time_s["0"] = 0
         tot_m = sum(z_m.values()) + race_m
         total_time_s = sum(z_time_s.values()) + race_time_s
 
@@ -644,6 +652,7 @@ def calendar_view(request):
             return f"{int(round(float(t_s) / 60.0))}'"
 
         sum_pct_tooltip = (
+            (f"Z0: {_fmt_min(z_time_s['0'])}/{_pct(z_time_s['0'], total_time_s)}\n" if z_time_s["0"] else "") +
             f"Z1: {_fmt_min(z_time_s['1'])}/{_pct(z_time_s['1'], total_time_s)}\n"
             f"Z2: {_fmt_min(z_time_s['2'])}/{_pct(z_time_s['2'], total_time_s)}\n"
             f"Z3: {_fmt_min(z_time_s['3'])}/{_pct(z_time_s['3'], total_time_s)}\n"
@@ -655,7 +664,7 @@ def calendar_view(request):
         if show_evaluated_totals:
             sum_pct_tooltip = "Evaluated / weekly total\n" + sum_pct_tooltip
 
-        has_z = {z: (z_m[z] > 0) for z in ("1", "2", "3", "4", "5", "6")}
+        has_z = {z: (z_m[z] > 0) for z in ("0", "1", "2", "3", "4", "5", "6")}
         has_race = (race_m > 0)
         has_t = {t: (t_m[t] > 0) for t in ("10000", "5000", "3000", "1500", "1000", "800", "600", "TM", "THM", "T4")}
 
@@ -678,6 +687,8 @@ def calendar_view(request):
             "week_phase_is_override": is_phase_override,
             "week_phase_label": phase_label.get(effective_phase, ""),
             "sum_tot_km": _format_km(tot_m),
+            "sum_z0_km": _km_str_with_small(z_m["0"]),
+            "has_z0": has_z["0"],
             "sum_z1_km": _km_str_with_small(z_m["1"]),
             "sum_z2_km": _km_str_with_small(z_m["2"]),
             "sum_z3_km": _km_str_with_small(z_m["3"]),
@@ -899,6 +910,7 @@ class _VirtualSegment:
 
 class _VirtualSlot:
     def __init__(self, segments, plan_id=None, source="planned", watch_loads=None, watch_main_reps=None, slot_id=None, segment_order=None):
+        self.running_zero_zone = False
         self.segment_order = segment_order or []
         self.segments = _VirtualSegmentList(segments)
         self.plan_id = plan_id
@@ -964,6 +976,7 @@ def _clone_slot_for_display(slot):
         slot_id=getattr(slot, "id", None),
         segment_order=getattr(slot, "segment_order", []),
     )
+    clone.running_zero_zone = getattr(slot, "running_zero_zone", False)
     clone.watch_plan_snapshot = getattr(slot, "watch_plan_snapshot", None)
     clone.main_pace_adjustments = getattr(slot, "main_pace_adjustments", {})
     clone.watch_training_snapshot = getattr(slot, "watch_training_snapshot", None)
@@ -1029,7 +1042,7 @@ def _virtual_segment_from_text(seg_type, text):
         return _VirtualSegment(
             text=text,
             type=seg_type,
-            zone="6" if seg_type == "SPR" else str(parsed.zone or ""),
+            zone="6" if seg_type == "SPR" else str(parsed.zone) if parsed.zone is not None else "",
             special=getattr(parsed, "special", "") or "",
             t_type=getattr(parsed, "t_type", "") or "",
             reps=getattr(parsed, "reps", 1) or 1,
@@ -1040,7 +1053,7 @@ def _virtual_segment_from_text(seg_type, text):
     return _VirtualSegment(text=text, type=seg_type)
 
 
-def _virtual_slot_from_base_training(text):
+def _virtual_slot_from_base_training(text, running_zero_zone=False):
     values = _parse_base_training_text(text)
     order = ("WU", "MOB", "SPR", "CORE", "CORE2", "ALT", "CD")
     segments = []
@@ -1057,7 +1070,15 @@ def _virtual_slot_from_base_training(text):
         else:
             parts = [value]
         segments.extend(_virtual_segment_from_text(seg_type, part) for part in parts)
-    return _VirtualSlot(segments) if segments else None
+    if not segments:
+        return None
+    if running_zero_zone:
+        for seg in segments:
+            if seg.type in {"WU", "CD"} and not re.search(r"\bz\s*[0-6]\b", seg.text, re.I):
+                seg.zone = "0"
+    slot = _VirtualSlot(segments)
+    slot.running_zero_zone = running_zero_zone
+    return slot
 
 
 def _race_entry_count(entry):
@@ -1300,7 +1321,9 @@ def flex_planner_view(request):
         visible_athletes = accessible_athletes
         visible_athlete_ids = {a.id for a in visible_athletes}
 
+    split_zones = bool(CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()) if is_trainer else False
     for athlete in visible_athletes:
+        athlete.display_split_z0_z1 = split_zones if is_trainer else athlete.split_z0_z1
         athlete.individual_plans_name = athlete.name
     if coach_settings.individual_plans_first_names_only:
         first_names = {athlete.id: athlete.name.strip().partition(" ")[0] for athlete in visible_athletes}
@@ -1602,7 +1625,7 @@ def flex_planner_view(request):
                             is_override = assigned_override is not None
                             no_plan = False
                         elif base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                            slot = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                            slot = _virtual_slot_from_base_training(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
                             plan = flex_plan or plan
                             no_plan = False
 
@@ -1645,7 +1668,7 @@ def flex_planner_view(request):
                     if not slot and not flex_blocks_base:
                         if base_planning_slot:
                             if base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                                slot = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                                slot = _virtual_slot_from_base_training(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
                             elif base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER and base_planning_slot.trainer_plan_id:
                                 slot = trainer_slot_lookup.get((base_planning_slot.trainer_plan_id, day, slot_index))
                                 if not slot:
@@ -1761,6 +1784,7 @@ def flex_planner_view(request):
             athlete_rows.append({
                 "athlete": athlete,
                 "zone_speeds_json": json.dumps(athlete.get_zone_speed_mps() or {}),
+                "split_z0_z1": athlete.display_split_z0_z1,
                 "pause_mode": getattr(athlete, "pause_mode", None) or coach_settings.pause_mode,
                 "am_cells": am_cells,
                 "pm_cells": pm_cells,
@@ -1859,7 +1883,7 @@ def _t_type_from_text(text: str) -> str:
 
 
 def _zone_from_text(text: str, default: str = "1") -> str:
-    match = re.search(r"\bz\s*([1-6])\b", text or "", re.IGNORECASE)
+    match = re.search(r"\bz\s*([0-6])\b", text or "", re.IGNORECASE)
     if match:
         return match.group(1)
 
@@ -2094,7 +2118,7 @@ def _zone_speed_mps(athlete, label):
 
 
 def _build_zones_times_rows(athlete):
-    labels = ["Z1", "Z2", "Z3", "Z4", "Z5", "TM", "THM", "T10", "T5", "T3", "T15", "T1", "T8", "T6", "T4"]
+    labels = ["Z0", "Z1", "Z2", "Z3", "Z4", "Z5", "TM", "THM", "T10", "T5", "T3", "T15", "T1", "T8", "T6", "T4"]
     t_distances = {
         "TM": 42195,
         "THM": 21097.5,
@@ -2190,7 +2214,7 @@ def _segment_zone_labels(seg):
     text = getattr(seg, "text", "") or ""
     labels = []
 
-    for zone in re.findall(r"\bz\s*([1-6])\b", text, re.IGNORECASE):
+    for zone in re.findall(r"\bz\s*([0-6])\b", text, re.IGNORECASE):
         zone = str(zone)
         if zone not in labels:
             labels.append(zone)
@@ -2225,11 +2249,11 @@ def _segment_compound_rep_parts(seg):
             return []
 
         progressive_match = re.search(
-            r"\bz\s*([1-6])\s*>\s*z?\s*([1-6])\b",
+            r"\bz\s*([0-6])\s*>\s*z?\s*([0-6])\b",
             part,
             re.IGNORECASE,
         )
-        zone_match = re.search(r"\bz\s*([1-6])\b", part, re.IGNORECASE)
+        zone_match = re.search(r"\bz\s*([0-6])\b", part, re.IGNORECASE)
         zones = []
         if progressive_match:
             start_zone = int(progressive_match.group(1))
@@ -2568,7 +2592,7 @@ def _segment_hr_label(athlete, seg):
     text = getattr(seg, "text", "") or ""
     zone_labels = _segment_zone_labels(seg)
     progressive_match = re.search(
-        r"\bz\s*([1-6])\s*>\s*z?\s*([1-6])\b",
+        r"\bz\s*([0-6])\s*>\s*z?\s*([0-6])\b",
         text,
         re.IGNORECASE,
     )
@@ -2583,14 +2607,16 @@ def _segment_hr_label(athlete, seg):
         if fallback_zone:
             zone_labels.append(fallback_zone)
 
-    configured = getattr(athlete, "zone_hr_bpm", {})
+    configured = dict(getattr(athlete, "zone_hr_bpm", {}) or {})
+    from core.zones import z0_hr_limit
+    configured.setdefault("0", z0_hr_limit(configured))
     if not isinstance(configured, dict):
         return ""
 
     labels = []
     for zone in zone_labels:
         zone = str(zone).strip()
-        if zone not in {"1", "2", "3", "4", "5"}:
+        if zone not in {"0", "1", "2", "3", "4", "5"}:
             continue
         raw_value = configured.get(zone, configured.get(f"Z{zone}"))
         if raw_value is None:
@@ -2598,8 +2624,13 @@ def _segment_hr_label(athlete, seg):
         value = str(raw_value).strip()
         if not value:
             continue
-        if zone == "1" and value.isdigit():
-            value = f"<{value}"
+        if value.isdigit() and zone in {"0", "1"}:
+            if zone == "0":
+                value = f"≤{value}"
+            elif getattr(athlete, "display_split_z0_z1", False) and str(configured.get("0", "")).isdigit():
+                value = f"{int(configured['0']) + 1}-{value}"
+            else:
+                value = f"<{value}"
         label = f"HR{value}"
         if label not in labels:
             labels.append(label)
@@ -2805,6 +2836,13 @@ def _annotate_slot_segment_display_times(slot, athlete, *, day=None):
         seg.display_text = display_pause_times(
             single_rep_display or (f"{text} ({display_labels})" if text and display_labels else text)
         )
+        seg.display_zone = seg.zone
+        seg.display_split_zones = getattr(athlete, "display_split_z0_z1", False)
+        if seg.type != "ALT" and not seg.display_split_zones:
+            if seg.zone == "0":
+                seg.display_zone = "1"
+            seg.display_text = re.sub(r"\b[zZ]\s*0\b", "Z1", seg.display_text)
+
     return slot
 
 
@@ -2884,7 +2922,7 @@ def _ayc_zone_range_keys(start_zone, end_zone):
         end = int(end_zone)
     except (TypeError, ValueError):
         return []
-    if start == end or start < 1 or start > 6 or end < 1 or end > 6:
+    if start == end or start < 0 or start > 6 or end < 0 or end > 6:
         return []
     step = 1 if end > start else -1
     return [str(zone) for zone in range(start, end + step, step)]
@@ -2989,7 +3027,7 @@ def _ayc_compound_loads(text, fallback_zone):
         dm = re.search(r"(\d+(?:[.,]\d+)?)\s*(km|k|m)\b", part, re.I)
         if not dm:
             return None
-        zm = re.search(r"\bz\s*([1-6])\b", part, re.I)
+        zm = re.search(r"\bz\s*([0-6])\b", part, re.I)
         part_t_key = _ayc_t_key(part)
         t_key = part_t_key or ("" if zm else _ayc_t_key(s))
         loads.append({
@@ -3001,12 +3039,12 @@ def _ayc_compound_loads(text, fallback_zone):
     return loads
 
 
-def _ayc_pause_distance_m(text, reps, athlete=None, pause_mode=None):
+def _ayc_pause_distance_m(text, reps, athlete=None, pause_mode=None, zone="1"):
     """Return active-pause distance in Z1 for one training segment."""
     return active_pause_distance_m(
         text,
         reps,
-        _zone_speed_mps(athlete, "Z1"),
+        _zone_speed_mps(athlete, "Z" + zone),
         pause_mode,
     )
 
@@ -3015,6 +3053,7 @@ def _ayc_slot_loads_for_totals(slot, athlete=None, pause_mode=None):
     if not slot:
         return []
 
+    pause_zone = "0" if getattr(slot, "running_zero_zone", False) else "1"
     watch_source = str(getattr(slot, "source", "") or "") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}
     actual_segment_types = set()
     if watch_source:
@@ -3084,7 +3123,9 @@ def _ayc_slot_loads_for_totals(slot, athlete=None, pause_mode=None):
             if len(main_parts) > 1:
                 for main_part in main_parts:
                     part_segment = _virtual_segment_from_text(seg_type, main_part)
-                    loads.extend(_ayc_slot_loads_for_totals(_VirtualSlot([part_segment]), athlete, pause_mode))
+                    part_slot = _VirtualSlot([part_segment])
+                    part_slot.running_zero_zone = getattr(slot, "running_zero_zone", False)
+                    loads.extend(_ayc_slot_loads_for_totals(part_slot, athlete, pause_mode))
                 continue
         special = (getattr(seg, "special", "") or "").upper()
         is_race = special in ("RACE", "IMPORTANT_RACE", "RACE_PENDING", "RACE_TARGET_PENDING") or bool(re.search(r"race", text, re.I))
@@ -3100,10 +3141,10 @@ def _ayc_slot_loads_for_totals(slot, athlete=None, pause_mode=None):
             text,
             getattr(seg, "reps", 1),
             athlete=athlete,
-            pause_mode=pause_mode,
+            pause_mode=pause_mode, zone=pause_zone,
         )
         if pause_m > 0:
-            loads.append({"zone": "1", "meters": pause_m, "t_key": "", "race": False})
+            loads.append({"zone": pause_zone, "meters": pause_m, "t_key": "", "race": False})
 
         compound = _ayc_compound_loads(text, fallback_zone)
         if compound:
@@ -3134,7 +3175,7 @@ def _ayc_slot_loads_for_totals(slot, athlete=None, pause_mode=None):
         if not meters:
             continue
 
-        progressive = re.search(r"\bz\s*([1-6])\s*(?:>|-)\s*z?\s*([1-6])\b", text, re.I)
+        progressive = re.search(r"\bz\s*([0-6])\s*(?:>|-)\s*z?\s*([0-6])\b", text, re.I)
         t_range = _ayc_progressive_t_keys(text)
         data_t_key = _ayc_normalize_t_key(getattr(seg, "t_type", "") or "")
         t_key = data_t_key or _ayc_t_key(text)
@@ -3179,11 +3220,13 @@ def _ayc_slot_session_km(slot, athlete=None, pause_mode=None):
 
 def _ayc_slot_session_zones(slot, athlete=None, pause_mode=None):
     """Return non-zero running distance per zone for the session header."""
-    totals = {str(zone): 0.0 for zone in range(1, 7)}
+    totals = {str(zone): 0.0 for zone in range(0, 7)}
     for load in _ayc_slot_loads_for_totals(slot, athlete, pause_mode):
         if load.get("kind") == "alt":
             continue
         zone = str(load.get("zone") or "")
+        if zone == "0" and not getattr(athlete, "display_split_z0_z1", False):
+            zone = "1"
         if zone not in totals:
             continue
         try:
@@ -3444,13 +3487,13 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
         strength_photo_ids.append(str(photo.pk))
 
     fields = [
-        ("WU", request.POST.get("wu_text", ""), "1"),
+        ("WU", request.POST.get("wu_text", ""), "0"),
         ("MOB", request.POST.get("mob_text", ""), "1"),
         ("SPR", request.POST.get("sprint_text", ""), "6"),
         ("CORE", request.POST.get("core_text", ""), "1"),
         ("CORE2", request.POST.get("core2_text", ""), "1"),
         ("ALT", request.POST.get("alt_text", ""), "1"),
-        ("CD", request.POST.get("cd_text", ""), "1"),
+        ("CD", request.POST.get("cd_text", ""), "0"),
     ]
     selected_standard_strength = None
     standard_strength_id = (request.POST.get("standard_strength_id") or "").strip()
@@ -3540,7 +3583,7 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
                     seg.parse_message = source_parse.message
                     if hasattr(seg, "t_type"):
                         seg.t_type = source_parse.t_type or ""
-                    seg.zone = str(source_parse.zone or "")
+                    seg.zone = str(source_parse.zone) if source_parse.zone is not None else ""
                     seg.reps = int(source_parse.reps or 1)
                     seg.distance_m = source_parse.rep_distance_m if source_parse.rep_distance_m is not None else source_parse.distance_m
                     seg.duration_s = source_parse.duration_s
@@ -3596,7 +3639,7 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
 
         parse_text = raw_text
         if segment_type == "SPR":
-            parse_text = f"{raw_text} Z6" if not re.search(r"\bz\s*[1-6]\b", raw_text, re.IGNORECASE) else raw_text
+            parse_text = f"{raw_text} Z6" if not re.search(r"\bz\s*[0-6]\b", raw_text, re.IGNORECASE) else raw_text
 
         parsed = parse_segment_text(
             parse_text,
@@ -3616,15 +3659,15 @@ def _save_athlete_slot_override(request, athlete, d, slot_index, slot_text):
 
         if parsed and parsed.ok:
             _apply_parse_to_segment(seg, parsed)
-            if segment_type in {"WU", "CD"} and not seg.zone:
-                seg.zone = default_zone
+            if segment_type in {"WU", "CD"}:
+                seg.zone = _zone_from_text(raw_text, "0")
             if segment_type == "SPR":
                 seg.zone = "6"
                 seg.norm_distance_m = None if seg.duration_s is not None else _compute_norm_distance_m(seg)
             seg.parsed_at = now
             seg.save()
         else:
-            seg.zone = _zone_from_text(raw_text, default_zone)
+            seg.zone = _zone_from_text(raw_text, "0" if segment_type in {"WU", "CD"} else default_zone)
             seg.t_type = _t_type_from_text(raw_text)
             seg.parse_ok = False
             seg.parsed_at = now
@@ -4055,6 +4098,8 @@ def athlete_year_calendar_view(request):
             selected_athlete_id = ""
 
     athlete_self_view = bool(selected_athlete and not is_ayc_coach)
+    if selected_athlete:
+        selected_athlete.display_split_z0_z1 = selected_athlete.split_z0_z1 if athlete_self_view else CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()
     coach_pause_mode = (
         CoachSettings.objects.filter(user_id=selected_athlete.owner_id).values_list("pause_mode", flat=True).first()
         if selected_athlete and selected_athlete.owner_id
@@ -4558,7 +4603,7 @@ def athlete_year_calendar_view(request):
                 base_planning_slot = _base_planning_slot_for_day(base_blocks_by_athlete, selected_athlete.id, day, 1)
                 if base_planning_slot:
                     if base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                        slot1 = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                        slot1 = _virtual_slot_from_base_training(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
                     elif base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER and base_planning_slot.trainer_plan_id:
                         trainer_override = slot_lookup.get(
                             (base_planning_slot.trainer_plan_id, selected_athlete.id, day, 1)
@@ -4586,7 +4631,7 @@ def athlete_year_calendar_view(request):
                 base_planning_slot = _base_planning_slot_for_day(base_blocks_by_athlete, selected_athlete.id, day, 2)
                 if base_planning_slot:
                     if base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                        slot2 = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                        slot2 = _virtual_slot_from_base_training(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
                     elif base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER and base_planning_slot.trainer_plan_id:
                         trainer_override = slot_lookup.get(
                             (base_planning_slot.trainer_plan_id, selected_athlete.id, day, 2)
@@ -4717,8 +4762,8 @@ def athlete_year_calendar_view(request):
 
         week_phase_style, week_phase = ayc_week_training_style([week_start + timedelta(days=i) for i in range(7)])
 
-        z_m = {str(i): 0.0 for i in range(1, 7)}
-        z_time_s = {str(i): 0.0 for i in range(1, 7)}
+        z_m = {str(i): 0.0 for i in range(0, 7)}
+        z_time_s = {str(i): 0.0 for i in range(0, 7)}
         race_m = 0.0
         race_time_s = 0.0
         t_m = {
@@ -4802,6 +4847,11 @@ def athlete_year_calendar_view(request):
                         if evaluated:
                             evaluated_t[t_key] += meters
 
+        if not getattr(selected_athlete, "display_split_z0_z1", False):
+            z_m["1"] += z_m["0"]
+            z_time_s["1"] += z_time_s["0"]
+            evaluated_z["1"] += evaluated_z["0"]
+            z_m["0"] = z_time_s["0"] = evaluated_z["0"] = 0
         tot_m = sum(z_m.values()) + race_m
         total_time_s = sum(z_time_s.values()) + race_time_s
 
@@ -4809,6 +4859,7 @@ def athlete_year_calendar_view(request):
             return f"{int(round(float(t_s) / 60.0))}'"
 
         sum_pct_tooltip = (
+            (f"Z0: {_fmt_min(z_time_s['0'])}/{_pct(z_time_s['0'], total_time_s)}\n" if z_time_s["0"] else "") +
             f"Z1: {_fmt_min(z_time_s['1'])}/{_pct(z_time_s['1'], total_time_s)}\n"
             f"Z2: {_fmt_min(z_time_s['2'])}/{_pct(z_time_s['2'], total_time_s)}\n"
             f"Z3: {_fmt_min(z_time_s['3'])}/{_pct(z_time_s['3'], total_time_s)}\n"
@@ -4818,7 +4869,7 @@ def athlete_year_calendar_view(request):
             f"Race: {_fmt_min(race_time_s)}/{_pct(race_time_s, total_time_s)}"
         )
 
-        has_z = {z: (z_m[z] > 0) for z in ("1", "2", "3", "4", "5", "6")}
+        has_z = {z: (z_m[z] > 0) for z in ("0", "1", "2", "3", "4", "5", "6")}
         has_race = (race_m > 0)
         has_t = {t: (t_m[t] > 0) for t in ("10000", "5000", "3000", "1500", "1000", "800", "600", "TM", "THM", "T4")}
         has_alt = any(value > 0 for value in (
@@ -4866,7 +4917,7 @@ def athlete_year_calendar_view(request):
                         "label": label,
                         "training": cell["slot"],
                         "km": f"{cell['session_km']} km" if cell["session_km"] else "",
-                        "zones": [zone for zone in cell["session_zones"] if zone["zone"] != "1"],
+                        "zones": [zone for zone in cell["session_zones"] if zone["zone"] != "1" or getattr(selected_athlete, "display_split_z0_z1", False)],
                         "alt_zones": cell["session_alt_zones"],
                         "status": (
                             _flex_check_payload(cell["check"])
@@ -4901,6 +4952,8 @@ def athlete_year_calendar_view(request):
                 **{f"t{key.lower()}": _km_str_with_small(meters) for key, meters in evaluated_t.items()},
             },
             "evaluated_alt": {f"z{zone}": minutes for zone, minutes in evaluated_alt.items()},
+            "sum_z0_km": _km_str_with_small(z_m["0"]),
+            "has_z0": has_z["0"],
             "sum_z1_km": _km_str_with_small(z_m["1"]),
             "sum_z2_km": _km_str_with_small(z_m["2"]),
             "sum_z3_km": _km_str_with_small(z_m["3"]),

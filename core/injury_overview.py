@@ -37,7 +37,7 @@ def training_for_session(athlete, day, index, *, prefer_recorded=False):
         base = _base_planning_slot_for_slot_reset(athlete, day, index)
         if base:
             if base.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                slot = _virtual_slot_from_base_training(base.training_text)
+                slot = _virtual_slot_from_base_training(base.training_text, base.running_zero_zone)
             elif base.mode == AthleteBasePlanningSlot.MODE_TRAINER and base.trainer_plan_id:
                 candidates = TrainingSlot.objects.filter(plan_id=base.trainer_plan_id, date=day, slot_index=index)
                 slot = candidates.filter(athlete=athlete).first()

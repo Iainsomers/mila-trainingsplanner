@@ -427,8 +427,8 @@ class GarminFMappingTests(SimpleTestCase):
         part["watch_loads"][5].update(pace_zone="Z2", hr_zone="Z4")
         _, speed = checked_mapping(part, template, mapping, recovery)
         _, hr = checked_mapping(part, template, mapping, recovery, zone_basis="hr")
-        self.assertEqual([lap["zone"] for lap in speed], ["1", "2", "1", "2", "1", "3", "1"])
-        self.assertEqual([lap["zone"] for lap in hr], ["1", "3", "2", "2", "1", "3", "1"])
+        self.assertEqual([lap["zone"] for lap in speed], ["1", "2", "0", "2", "0", "3", "1"])
+        self.assertEqual([lap["zone"] for lap in hr], ["1", "3", "0", "2", "0", "3", "1"])
 
     def test_finds_ten_measured_main_laps_among_recoveries(self):
         distances = [2319.32] + [value for rep in range(10) for value in (581 + rep, 100)] + [1517.54]
@@ -453,7 +453,7 @@ class GarminFMappingTests(SimpleTestCase):
         fields,loads = checked_mapping(part,template,mapping,recovery)
         self.assertEqual(fields,dict(wu=template["wu"],main="2*1000m z2 // 500m z3",cd=template["cd"]))
         self.assertEqual([(l["meters"],l["seconds"]) for l in loads],[(l["meters"],l["seconds"]) for l in original["watch_loads"]])
-        self.assertEqual([l["zone"] for l in loads],["1","2","1","2","1","3","1"])
+        self.assertEqual([l["zone"] for l in loads],["1","2","0","2","0","3","1"])
         self.assertEqual(part,original)
         self.assertEqual(align_watch_loads(loads,"99999m z1",""),loads)
         self.assertEqual([l["f_field"] for l in loads],["wu","main1","recovery","main1","recovery","main2","cd"])
@@ -1325,7 +1325,7 @@ class GarminFEndpointTests(TestCase):
         self.assertTrue(data["ok"],data)
         fields=data["fields"]
         self.assertEqual((fields["wu"], fields["cd"]), ("1000m", "1000m"))
-        self.assertEqual([lap["zone"] for lap in data["watch_loads"] if lap["f_field"] in {"wu", "cd"}], ["1", "1"])
+        self.assertEqual([lap["zone"] for lap in data["watch_loads"] if lap["f_field"] in {"wu", "cd"}], ["0", "0"])
         url=reverse("slot_modal",args=[2026,11,14,1])+"?"+urlencode(dict(athlete=self.athlete.pk,source="athlete_year"))
         payload=dict(watch_origin="watch_f",watch_validation=data["validation"],watch_loads=json.dumps(data["watch_loads"]),
                      wu_text=fields["wu"],core_text=fields["main"],cd_text=fields["cd"])

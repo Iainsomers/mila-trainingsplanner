@@ -12,7 +12,7 @@ WATCH_SOURCES = {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f
 def requested_mixed_distance_sets(text):
     """Read an explicit mixed-distance set without interpreting prose."""
     grouped = re.fullmatch(
-        r"\s*(\d+)\s*[×x*]\s*\(([^()]+)\)(?:\s+Z[1-5](?:\s*>\s*Z[1-5])?)?"
+        r"\s*(\d+)\s*[×x*]\s*\(([^()]+)\)(?:\s+Z[0-5](?:\s*>\s*Z[0-5])?)?"
         r"(?:\s+p\d+)?(?:\s+sp\d+)?\s*", str(text or ""), re.I,
     )
     if not grouped:
@@ -94,7 +94,7 @@ def match_repeating_distance_sets(main, loads):
         if max(pattern) <= 250:
             _, loads = _short_set_tail(loads)
     else:
-        items = [re.fullmatch(r"(?:1\s*[×x*]\s*)?(\d+)\s*m\s+Z[1-5](?:>Z[1-5])?(?:\s+\([^()]+\))?(?:\s+p\d+)?", item, re.I)
+        items = [re.fullmatch(r"(?:1\s*[×x*]\s*)?(\d+)\s*m\s+Z[0-5](?:>Z[0-5])?(?:\s+\([^()]+\))?(?:\s+p\d+)?", item, re.I)
                  for item in split_main_segments(main)]
         if not items or not all(items):
             return None
@@ -144,7 +144,7 @@ def match_repeating_distance_sets(main, loads):
     if len(work) != len(distances) or any(meters > 600 for meters, _ in pending):
         return None
 
-    zones = sorted({str(load.get("zone")) for load in work} & set("12345"))
+    zones = sorted({str(load.get("zone")) for load in work} & set("012345"))
     if not zones:
         return None
     zone = f"Z{zones[0]}" + (f">Z{zones[-1]}" if len(zones) > 1 else "")
@@ -170,7 +170,7 @@ def align_watch_loads(loads, wu_text="", cd_text=""):
     if any(load.get("f_field") for load in result):
         return result  # F boundaries are explicitly checked, never inferred again.
     for kind, text, reverse in (("WU", wu_text, False), ("CD", cd_text, True)):
-        match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*m(?:\s+z[1-6])?(?:\s*\([^)]*\))?\s*", str(text), re.I)
+        match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*m(?:\s+z[0-6])?(?:\s*\([^)]*\))?\s*", str(text), re.I)
         if not match:
             if not str(text).strip():
                 for load in result:
@@ -221,7 +221,7 @@ def preserve_long_main_laps(fields, loads):
         if meters >= 1000:
             nominal = int((meters + 25) // 50 * 50)
             zone = str(load.get("zone") or "")
-            additions.append(f"{nominal} m" + (f" Z{zone}" if zone in {"1", "2", "3", "4", "5", "6"} else ""))
+            additions.append(f"{nominal} m" + (f" Z{zone}" if zone in {"0", "1", "2", "3", "4", "5", "6"} else ""))
         elif meters >= 25 and seconds > 0 and meters / seconds >= 2.5:
             break
     if additions:
@@ -290,7 +290,7 @@ def structured_segment_loads(segment, raw_loads):
         if nested:
             text = str(int(nested[1])*int(nested[2])) + '×' + text[nested.end():]
         distance = re.match(r"^\s*(\d+)\s*[x×*]\s*(\d+)\s*m\b", text, re.I)
-        continuous = re.fullmatch(r"\s*(\d+)\s*m(?:\s+Z[1-5](?:>Z[1-5])?)?\s*", text, re.I)
+        continuous = re.fullmatch(r"\s*(\d+)\s*m(?:\s+Z[0-5](?:>Z[0-5])?)?\s*", text, re.I)
         timed = re.match(r"^\s*(\d+)\s*[x×*]\s*(\d+)\s*['′]", text)
         matches = (distance and int(distance[1]) == len(reps) and int(distance[2]) == first["ai_nominal_m"]
                    or continuous and len(reps) == 1 and int(continuous[1]) == first["ai_nominal_m"]
@@ -357,7 +357,7 @@ def structured_segment_loads(segment, raw_loads):
         if continuous:
             total = int(continuous.split("Main: ")[1].split(" m")[0])
             text = str(getattr(segment, "text", "") or "")
-            if re.fullmatch(rf"\s*{total}\s*m(?:\s+Z[1-5])?\s*", text, re.IGNORECASE):
+            if re.fullmatch(rf"\s*{total}\s*m(?:\s+Z[0-5])?\s*", text, re.IGNORECASE):
                 return [{"matched_rep": True, "meters": sum(lap["distanceMeters"] for lap in laps),
                          "seconds": sum(lap["durationMillis"] for lap in laps) / 1000,
                          "average_hr": _block_average_hr(loads), "hr_tail": tail_hr(loads),
@@ -418,7 +418,7 @@ def processed_main_reps(slot):
                         if load.get("f_zone_overwritten"):
                             counted = str(load.get("zone"))
                             other = str(load.get("f_comparison_zone") or load.get("pace_zone") or "").removeprefix("Z")
-                            if other in set("1234567") and other != counted:
+                            if other in set("01234567") and other != counted:
                                 comparison_zones.setdefault(counted, set()).add(other)
                     output.append({
                         "rep": len(output) + 1,
@@ -430,9 +430,9 @@ def processed_main_reps(slot):
                         "average_hr": _block_average_hr(block),
                         "average_hr_last_15": block[-1].get("average_hr_last_15"),
                         "hr_tail": tail_hr(block),
-                        "counted_zones": sorted({str(load.get("zone")) for load in block} & set("1234567")),
+                        "counted_zones": sorted({str(load.get("zone")) for load in block} & set("01234567")),
                         "overwritten_zones": sorted({str(load.get("zone")) for load in block
-                                                     if load.get("f_zone_overwritten")} & set("1234567")),
+                                                     if load.get("f_zone_overwritten")} & set("01234567")),
                         "comparison_zones": {zone: sorted(values) for zone, values in comparison_zones.items()},
                     })
                 return output
@@ -518,8 +518,8 @@ def processed_main_reps(slot):
         if distance <= 0:
             continue
 
-        expected_zones = set(re.findall(r"\bz\s*([1-6])\b", str(getattr(segment, "text", "") or ""), re.IGNORECASE))
-        for first, last in re.findall(r"\bz\s*([1-6])\s*(?:>|-)\s*z?\s*([1-6])\b", str(getattr(segment, "text", "") or ""), re.IGNORECASE):
+        expected_zones = set(re.findall(r"\bz\s*([0-6])\b", str(getattr(segment, "text", "") or ""), re.IGNORECASE))
+        for first, last in re.findall(r"\bz\s*([0-6])\s*(?:>|-)\s*z?\s*([0-6])\b", str(getattr(segment, "text", "") or ""), re.IGNORECASE):
             expected_zones.update(str(zone) for zone in range(min(int(first), int(last)), max(int(first), int(last)) + 1))
         segment_zone = str(getattr(segment, "zone", "") or "").strip()
         if segment_zone:

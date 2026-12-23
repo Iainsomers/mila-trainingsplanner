@@ -766,3 +766,6 @@ Model F bewaart de laatst succesvol gecontroleerde preview per gebruiker, atleet
 
 
 Individual Plans heeft een compacte Reset choices-knop boven de atletenkeuze. Deze deselecteert alle atleten en behoudt de week, periode en groep.
+
+
+Running Z0 is available in Athlete Info, training notation, Diary, Individual Plans, Stats and Model F. Coaches and athletes have separate Show Z0 and Z1 separately preferences, both default off. Automatic running WU/CD and active recovery default to Z0. Alternative remains Z1–Z6.

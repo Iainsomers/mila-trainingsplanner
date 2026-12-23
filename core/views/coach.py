@@ -1,3 +1,4 @@
+from core.zones import z0_hr_limit
 from datetime import date, datetime, time, timedelta
 import calendar as py_calendar
 import base64
@@ -3061,7 +3062,10 @@ def _watch_zone_totals_summary(athlete, splits):
         if duration_s <= 0 or distance_m <= 0:
             continue
         speed = _watch_split_display_speed(split, duration_s, distance_m)
-        z_label = _closest_watch_label(speed, z_refs)
+        from core.views.polar_raw import lap_zone_paces
+        z_label, _ = lap_zone_paces(distance_m, distance_m / speed * 1000, athlete) if speed > 0 else ("", "")
+        if z_label == "Z0" and not getattr(athlete, "display_split_z0_z1", getattr(athlete, "split_z0_z1", False)):
+            z_label = "Z1"
         t_label = _threshold_watch_label(speed, t_refs)
         if z_label:
             z_totals[z_label] = z_totals.get(z_label, 0.0) + distance_m
@@ -3070,7 +3074,7 @@ def _watch_zone_totals_summary(athlete, splits):
 
     lines = []
     if z_totals:
-        zone_order = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6"]
+        zone_order = ["Z0", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6"]
         lines.append(", ".join(f"{label} {_km_label(z_totals[label])}" for label in zone_order if z_totals.get(label)))
     if t_totals:
         t_order = ["TM", "THM", "T10", "T5", "T3", "T15", "T1", "T8", "T6", "T4"]
@@ -6332,7 +6336,7 @@ def garmin_type_d_ayc_view(request):
 def _watch_c_merge_half_laps_from_raw(main_text, raw_laps):
     """Merge a measured half-lap pattern without relying on pace-zone labels."""
     pattern = re.compile(
-        r"^(\d+)\s*[x×]\s*(\d+)\s*m\s+(Z[1-5](?:>Z[1-5])?)"
+        r"^(\d+)\s*[x×]\s*(\d+)\s*m\s+(Z[0-5](?:>Z[0-5])?)"
         r"(?:\s+\([^)]*\))?(?:\s+p\d+)?$",
         re.IGNORECASE,
     )
@@ -6429,7 +6433,7 @@ def _watch_c_order_main_by_laps(main_text, watch_loads, cd_text=""):
         return mixed[0]
     segments = [segment.strip() for segment in str(main_text or "").split("+")]
     segment_pattern = re.compile(
-        r"^(?:(\d+)\s*[x×]\s*)?(\d+)\s*m\s+(Z[1-5](?:>Z[1-5])?)"
+        r"^(?:(\d+)\s*[x×]\s*)?(\d+)\s*m\s+(Z[0-5](?:>Z[0-5])?)"
         r"(?:\s+(\([^)]*\)))?(?:\s+(p\d+))?$",
         re.IGNORECASE,
     )
@@ -6448,7 +6452,7 @@ def _watch_c_order_main_by_laps(main_text, watch_loads, cd_text=""):
             "recovery": match.group(5) or "",
         })
     def zone_numbers(zone_label):
-        return [int(value) for value in re.findall(r"Z([1-5])", zone_label)]
+        return [int(value) for value in re.findall(r"Z([0-5])", zone_label)]
 
     def load_matches(item, load, *, allow_zone_mismatch=False):
         try:
@@ -6473,7 +6477,7 @@ def _watch_c_order_main_by_laps(main_text, watch_loads, cd_text=""):
     if str(cd_text or "").strip():
         retained = []
         for item in parsed:
-            if zone_numbers(item["zone"]) != [1]:
+            if zone_numbers(item["zone"]) not in ([0], [1]):
                 retained.append(item)
                 continue
             cd_matches = [
@@ -6574,7 +6578,7 @@ def _watch_c_merge_same_distance_sequence(main_text, watch_loads):
         # 500 m laps, then record an easy recovery lap. Model B sees 24 × 500 m;
         # the repeated 500,500,easy pattern is stronger evidence for 12 × 1000 m.
         single_pattern = re.compile(
-            r"^(?:(\d+)\s*[x×]\s*)?(\d+)\s*m\s+(Z[1-5](?:>Z[1-5])?)"
+            r"^(?:(\d+)\s*[x×]\s*)?(\d+)\s*m\s+(Z[0-5](?:>Z[0-5])?)"
             r"(?:\s+\([^)]*\))?(?:\s+p\d+)?$",
             re.IGNORECASE,
         )
@@ -6599,7 +6603,7 @@ def _watch_c_merge_same_distance_sequence(main_text, watch_loads):
                 continue
             if (
                 str(load.get("segment") or "CORE").upper() not in {"WU", "CD"}
-                and 1 <= zone <= 6
+                and 0 <= zone <= 6
                 and seconds > 0
                 and index > 0
                 and abs(distance - lap_distance) <= max(75, lap_distance * 0.12)
@@ -6661,7 +6665,7 @@ def _watch_c_merge_same_distance_sequence(main_text, watch_loads):
         return ""
     parsed_segments = []
     segment_pattern = re.compile(
-        r"^(?:(\d+)\s*[x×]\s*)?(\d+)\s*m\s+(Z[1-5](?:>Z[1-5])?)"
+        r"^(?:(\d+)\s*[x×]\s*)?(\d+)\s*m\s+(Z[0-5](?:>Z[0-5])?)"
         r"(?:\s+\([^)]*\))?(?:\s+p\d+)?$",
         re.IGNORECASE,
     )
@@ -8553,6 +8557,7 @@ def _copy_base_block_slots(source_block, target_block):
             mode=source_slot.mode,
             trainer_plan=source_slot.trainer_plan,
             training_text=source_slot.training_text,
+            running_zero_zone=source_slot.running_zero_zone,
         )
     _ensure_base_block_slots(target_block)
 
@@ -8630,22 +8635,26 @@ def _base_pill_class(text: str):
         return "base-pill-z3"
     if "z2" in s or "z 2" in s or "tm" in s:
         return "base-pill-z2"
+    if re.search(r"\bz\s*0\b", s):
+        return "base-pill-z0"
     return "base-pill-z1"
 
 
-def _decorate_base_slot(slot):
+def _decorate_base_slot(slot, split_zones=False):
     if not slot:
         return slot
     parts = _base_training_display_parts(getattr(slot, "training_text", ""))
     for part in parts:
-        part["pill_class"] = _base_pill_class(part["text"])
+        display = part["text"] if split_zones else re.sub(r"\bz\s*0\b", "Z1", part["text"], flags=re.I)
+        part["text"] = display
+        part["pill_class"] = _base_pill_class(display)
     slot.display_parts = parts
     return slot
 
 
-def _base_planning_rows(block):
+def _base_planning_rows(block, split_zones=False):
     slots = {
-        (slot.weekday, slot.slot_index): _decorate_base_slot(slot)
+        (slot.weekday, slot.slot_index): _decorate_base_slot(slot, split_zones)
         for slot in block.slots.all()
     }
     day_labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -8861,7 +8870,10 @@ def athlete_base_planning_view(request):
                             mode = AthleteBasePlanningSlot.MODE_REST
 
                         slot.mode = mode
-                        slot.training_text = (request.POST.get(f"{prefix}_training_text") or "").strip() if mode == AthleteBasePlanningSlot.MODE_TRAINING else ""
+                        new_text = (request.POST.get(f"{prefix}_training_text") or "").strip() if mode == AthleteBasePlanningSlot.MODE_TRAINING else ""
+                        if slot.training_text != new_text:
+                            slot.running_zero_zone = True
+                        slot.training_text = new_text
 
                         trainer_plan_id = (request.POST.get(f"{prefix}_trainer_plan") or "").strip()
                         if mode == AthleteBasePlanningSlot.MODE_TRAINER and trainer_plan_id.isdigit():
@@ -9047,9 +9059,12 @@ def athlete_base_planning_view(request):
                 trainer_plan = _base_planning_trainer_plans_for_request(request, selected_athlete).filter(id=int(trainer_plan_id)).first()
 
             slot.mode = mode
-            slot.training_text = (request.POST.get("training_text") or "").strip() if mode == AthleteBasePlanningSlot.MODE_TRAINING else ""
+            new_text = (request.POST.get("training_text") or "").strip() if mode == AthleteBasePlanningSlot.MODE_TRAINING else ""
+            if slot.training_text != new_text:
+                slot.running_zero_zone = True
+            slot.training_text = new_text
             slot.trainer_plan = trainer_plan
-            slot.save(update_fields=["mode", "training_text", "trainer_plan"])
+            slot.save(update_fields=["mode", "training_text", "trainer_plan", "running_zero_zone"])
             if request.headers.get("X-Requested-With") != "XMLHttpRequest":
                 return redirect(f"{reverse('athlete_base_planning')}?athlete={selected_athlete.id}{redirect_suffix}")
             return JsonResponse({"ok": True, "slot_id": slot.id, "slot_map": slot_id_map})
@@ -9084,7 +9099,7 @@ def athlete_base_planning_view(request):
             _ensure_base_block_slots(block)
         blocks = []
         for block in block_qs:
-            rows = _base_planning_rows(block)
+            rows = _base_planning_rows(block, selected_athlete.split_z0_z1 if not (request.user.is_staff or request.user.is_superuser) else CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists())
             training_count = sum(
                 1
                 for row in rows
@@ -10824,6 +10839,7 @@ def settings_view(request):
             return HttpResponse("Only the coach can change these settings.", status=403)
         coach_settings.detailed_camps_enabled = (request.POST.get("detailed_camps_enabled") == "on")
         coach_settings.zone_adjustments_enabled = request.POST.get("zone_adjustments_enabled") == "on"
+        coach_settings.split_z0_z1 = request.POST.get("split_z0_z1") == "on"
         coach_settings.individual_plans_first_names_only = request.POST.get("individual_plans_first_names_only") == "on"
         coach_settings.focus_points_enabled = (request.POST.get("focus_points_enabled") == "on")
         coach_settings.live_sharing_training_schedules = (request.POST.get("live_sharing_training_schedules") == "on")
@@ -10844,7 +10860,7 @@ def settings_view(request):
             "evaluation_sharing_enabled",
             "detailed_camps_enabled",
             "zone_adjustments_enabled",
-            "individual_plans_first_names_only",
+            "individual_plans_first_names_only", "split_z0_z1",
             "focus_points_enabled",
             "live_sharing_training_schedules",
             "see_session_km",
@@ -10894,6 +10910,7 @@ def settings_view(request):
         "detailed_camps_enabled": coach_settings.detailed_camps_enabled,
         "zone_adjustments_enabled": coach_settings.zone_adjustments_enabled,
         "individual_plans_first_names_only": coach_settings.individual_plans_first_names_only,
+        "split_z0_z1": coach_settings.split_z0_z1,
         "focus_points_enabled": coach_settings.focus_points_enabled,
         "live_sharing_training_schedules": coach_settings.live_sharing_training_schedules,
         "see_session_km": coach_settings.see_session_km,
@@ -10911,7 +10928,7 @@ def _autosave_coach_setting(request):
     value = request.POST.get("value", "").strip()
     toggles = {
         "detailed_camps_enabled", "focus_points_enabled", "live_sharing_training_schedules",
-        "zone_adjustments_enabled", "individual_plans_first_names_only",
+        "zone_adjustments_enabled", "individual_plans_first_names_only", "split_z0_z1",
         "see_session_km", "evaluations_enabled", "under_dev_enabled",
         "training_evaluation_pain_enabled", "evaluation_sharing_enabled",
     }
@@ -11593,6 +11610,8 @@ def coach_athlete_create_view(request):
         "auto_wu_m": 0,
         "auto_cd_m": 0,
         "alternative_hr_correction": 10,
+        "z0_hr": "",
+        "split_z0_z1": False,
         "z1_hr": "",
         "z2_hr": "",
         "z3_hr": "",
@@ -11645,12 +11664,12 @@ def coach_athlete_create_view(request):
         form["auto_wu_m"] = (request.POST.get("auto_wu_m") or "0").strip()
         form["auto_cd_m"] = (request.POST.get("auto_cd_m") or "0").strip()
         form["alternative_hr_correction"] = (request.POST.get("alternative_hr_correction") or "10").strip()
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_hr"] = (request.POST.get(f"z{z}_hr") or "").strip()
         form["lactate_lt1"] = (request.POST.get("lactate_lt1") or "").strip()[:80]
         form["lactate_lt2"] = (request.POST.get("lactate_lt2") or "").strip()[:80]
 
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_pace"] = (request.POST.get(f"z{z}_pace") or "").strip()
 
         if not form["name"]:
@@ -11697,10 +11716,12 @@ def coach_athlete_create_view(request):
             errors.append("Alternative HR correction must be 0 or higher.")
 
         zone_hr_bpm = {}
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             raw_hr = (form[f"z{z}_hr"] or "").strip()
             if raw_hr:
                 zone_hr_bpm[z] = raw_hr
+        if "0" not in zone_hr_bpm and z0_hr_limit(zone_hr_bpm):
+            zone_hr_bpm["0"] = z0_hr_limit(zone_hr_bpm)
 
         try:
             pr_600_s = _parse_pr_time_to_seconds(form["pr_600"]) if form["pr_600"] else None
@@ -11812,7 +11833,7 @@ def coach_athlete_create_view(request):
         )
         errors.extend(z_errors)
 
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_pace"] = normalized_input.get(z, form[f"z{z}_pace"])
             form[f"z{z}_other"] = other_under.get(z, form.get(f"z{z}_other", "—"))
 
@@ -11826,6 +11847,7 @@ def coach_athlete_create_view(request):
                 zone_method=form["zone_method"],
                 zone_speed_mps=zone_speed_mps,
                 zone_hr_bpm=zone_hr_bpm,
+                split_z0_z1=bool(request.POST.get("split_z0_z1")),
                 lactate_lt1=form["lactate_lt1"],
                 lactate_lt2=form["lactate_lt2"],
                 view_weeks_ahead=view_weeks_ahead,
@@ -11975,6 +11997,8 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         "auto_wu_m": getattr(athlete, "auto_wu_m", 0),
         "auto_cd_m": getattr(athlete, "auto_cd_m", 0),
         "alternative_hr_correction": getattr(athlete, "alternative_hr_correction", 10),
+        "z0_hr": (athlete.zone_hr_bpm or {}).get("0", z0_hr_limit(athlete.zone_hr_bpm)),
+        "split_z0_z1": athlete.split_z0_z1,
         "z1_hr": (getattr(athlete, "zone_hr_bpm", {}) or {}).get("1", ""),
         "z2_hr": (getattr(athlete, "zone_hr_bpm", {}) or {}).get("2", ""),
         "z3_hr": (getattr(athlete, "zone_hr_bpm", {}) or {}).get("3", ""),
@@ -12015,6 +12039,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         form["target_t4"] = (request.POST.get("target_t4") or "").strip()
         form["is_private"] = (request.POST.get("is_private") == "on")
         form["see_session_km"] = (request.POST.get("see_session_km") == "on")
+        form["split_z0_z1"] = request.POST.get("split_z0_z1") == "on"
         form["see_session_zones"] = (request.POST.get("see_session_zones") == "on")
         form["see_whole_training_in_week"] = request.POST.get("see_whole_training_in_week") == "on"
         form["start_on_ayc"] = (request.POST.get("start_on_ayc") == "on")
@@ -12068,12 +12093,12 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         form["auto_wu_m"] = (request.POST.get("auto_wu_m") or "0").strip()
         form["auto_cd_m"] = (request.POST.get("auto_cd_m") or "0").strip()
         form["alternative_hr_correction"] = (request.POST.get("alternative_hr_correction") or "10").strip()
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_hr"] = (request.POST.get(f"z{z}_hr") or "").strip()
         form["lactate_lt1"] = (request.POST.get("lactate_lt1") or "").strip()[:80]
         form["lactate_lt2"] = (request.POST.get("lactate_lt2") or "").strip()[:80]
 
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_pace"] = (request.POST.get(f"z{z}_pace") or "").strip()
 
         if not form["name"]:
@@ -12120,10 +12145,12 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             errors.append("Alternative HR correction must be 0 or higher.")
 
         zone_hr_bpm = {}
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             raw_hr = (form[f"z{z}_hr"] or "").strip()
             if raw_hr:
                 zone_hr_bpm[z] = raw_hr
+        if "0" not in zone_hr_bpm and z0_hr_limit(zone_hr_bpm):
+            zone_hr_bpm["0"] = z0_hr_limit(zone_hr_bpm)
 
         try:
             pr_600_s = _parse_pr_time_to_seconds(form["pr_600"]) if form["pr_600"] else None
@@ -12235,7 +12262,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         )
         errors.extend(z_errors)
 
-        for z in ("1", "2", "3", "4", "5"):
+        for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_pace"] = normalized_input.get(z, form[f"z{z}_pace"])
             form[f"z{z}_other"] = other_under.get(z, form.get(f"z{z}_other", "—"))
 
@@ -12252,6 +12279,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             athlete.view_weeks_ahead = view_weeks_ahead
             athlete.training_reports_enabled = form["training_reports_enabled"]
             athlete.see_session_km = form["see_session_km"]
+            athlete.split_z0_z1 = form["split_z0_z1"]
             athlete.see_session_zones = form["see_session_zones"]
             athlete.see_whole_training_in_week = form["see_whole_training_in_week"]
             athlete.start_on_ayc = form["start_on_ayc"]
@@ -12757,7 +12785,7 @@ def _effective_week_distance_m(
             base_blocks_fallback = False
             if base_planning_slot and not is_personal_override:
                 if base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                    slot = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                    slot = _virtual_slot_from_base_training(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
                     source_label = "Base Planning · Training"
                 elif (
                     base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER
@@ -12789,7 +12817,7 @@ def _effective_week_distance_m(
 
             if not slot and not base_blocks_fallback and base_planning_slot:
                 if base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                    slot = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                    slot = _virtual_slot_from_base_training(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
                     source_label = "Base Planning · Training fallback"
                 elif (
                     base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER
@@ -12839,7 +12867,7 @@ def _effective_week_distance_m(
                     totals[target_week] += meters
                     if zone_totals is not None:
                         zone = str(load.get("zone") or "")
-                        zone = zone if zone in {"1", "2", "3", "4", "5", "6"} else "other"
+                        zone = zone if zone in {"0", "1", "2", "3", "4", "5", "6"} else "other"
                         bucket = zone_totals.setdefault(target_week, {})
                         bucket[zone] = bucket.get(zone, 0.0) + meters
     return totals
@@ -12883,6 +12911,7 @@ STATS_OVERVIEW_METRICS = (
     ("current_alt_min", "Total ALT min current week", "min"),
     ("previous_alt_min", "Total ALT min previous week", "min"),
     ("last_4_weeks_km", "Total km last 4 weeks", "km"),
+    ("last_4_weeks_z0_km", "Total km Z0 last 4 weeks", "km"),
     ("last_4_weeks_z1_km", "Total km Z1 last 4 weeks", "km"),
     ("last_4_weeks_z2_km", "Total km Z2 last 4 weeks", "km"),
     ("last_4_weeks_z3_km", "Total km Z3 last 4 weeks", "km"),
@@ -12933,6 +12962,8 @@ def trainer_stats_view(request):
     selected_columns = _clean_stats_overview_columns(preference_settings.stats_overview_columns or [])
     if not selected_columns:
         selected_columns = list(STATS_OVERVIEW_DEFAULT_COLUMNS)
+    if not preference_settings.split_z0_z1:
+        selected_columns = _clean_stats_overview_columns(["last_4_weeks_z1_km" if key == "last_4_weeks_z0_km" else key for key in selected_columns])
     column_slots = selected_columns + [""] * (4 - len(selected_columns))
     sort_mode = (
         request.GET.get("sort") or preference_settings.stats_overview_sort or "name"
@@ -12968,7 +12999,12 @@ def trainer_stats_view(request):
             "last_4_weeks_km": sum(week["km"] for week in last_four),
             "acwr": current["km"] / chronic_average if chronic_average > 0 else None,
         }
-        for zone in range(1, 7):
+        split_zones = CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()
+        if not split_zones:
+            for week in last_four:
+                if "0" in week["zone_km"]:
+                    week["zone_km"]["1"] = week["zone_km"].get("1", 0) + week["zone_km"].pop("0")
+        for zone in range(0, 7):
             values[f"last_4_weeks_z{zone}_km"] = sum(
                 week["zone_km"].get(str(zone), 0.0) for week in last_four
             )
@@ -13010,7 +13046,8 @@ def trainer_stats_view(request):
         "rows": rows,
         "sort_mode": sort_mode,
         "sort_name_url": stats_sort_url("name"),
-        "metric_options": STATS_OVERVIEW_METRIC_MAP.values(),
+        "metric_options": [value for key, value in STATS_OVERVIEW_METRIC_MAP.items()
+                           if preference_settings.split_z0_z1 or key != "last_4_weeks_z0_km"],
         "column_slots": column_slots,
         "selected_columns": [STATS_OVERVIEW_METRIC_MAP[key] for key in selected_columns],
         "previous_week_start": previous_week_start,
@@ -13091,9 +13128,14 @@ def trainer_athlete_stats_view(request, athlete_id, vitals=False):
         flex_owner_id=owner_id,
         diagnostics=stats_diagnostics,
     )
+    split_zones = athlete.split_z0_z1 if athlete_self_stats else CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()
+    if not split_zones:
+        for week in history_weeks:
+            if "0" in week["zone_km"]:
+                week["zone_km"]["1"] = week["zone_km"].get("1", 0) + week["zone_km"].pop("0")
     weeks = history_weeks[4:]
     for index, week in enumerate(history_weeks):
-        week["aerobic_km"] = sum(week["zone_km"].get(str(zone), 0.0) for zone in range(1, 4))
+        week["aerobic_km"] = sum(week["zone_km"].get(str(zone), 0.0) for zone in range(0, 4))
         week["anaerobic_km"] = sum(week["zone_km"].get(str(zone), 0.0) for zone in range(4, 7))
         for key, source_key in (
             ("acwr_total", "km"),
@@ -13210,6 +13252,8 @@ def trainer_athlete_stats_view(request, athlete_id, vitals=False):
         (f"z{zone}", f"Z{zone}", color, f"zone_{zone}", False)
         for zone, color in enumerate(zone_colors, 1)
     ]
+    if split_zones:
+        km_definitions.insert(1, ("z0", "Z0", "#b3b3aa", "zone_0", False))
     for series_id, label, color, value_key, checked in km_definitions:
         if value_key.startswith("zone_"):
             zone = value_key.split("_", 1)[1]
@@ -13256,7 +13300,7 @@ def trainer_athlete_stats_view(request, athlete_id, vitals=False):
     acwr_series = []
     for series_id, label, color, value_key, checked in (
         ("acwr-total", "ACWR total", "#111111", "acwr_total", True),
-        ("acwr-aerobic", "ACWR aerobic Z1–Z3", "#dc3545", "acwr_aerobic", False),
+        ("acwr-aerobic", "ACWR aerobic Z0–Z3" if split_zones else "ACWR aerobic Z1–Z3", "#dc3545", "acwr_aerobic", False),
         ("acwr-anaerobic", "ACWR anaerobic Z4–Z6", "#198754", "acwr_anaerobic", False),
     ):
         paths, points = chart_paths(value_key, axis_max_acwr, axis_min_acwr)
@@ -13648,11 +13692,12 @@ def daily_overview_view(request):
             base_planning_slot = _base_planning_slot_for_day(base_blocks_by_athlete, athlete.id, d, slot_index)
             if base_planning_slot:
                 if base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                    slot = _virtual_slot_from_base_training(base_planning_slot.training_text)
+                    slot = _virtual_slot_from_base_training(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
                 elif base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER and base_planning_slot.trainer_plan_id:
                     slot = trainer_slot_lookup.get((base_planning_slot.trainer_plan_id, d, slot_index))
 
         slot = _clone_slot_for_display(slot)
+        athlete.display_split_z0_z1 = CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()
         _annotate_slot_segment_display_times(slot, athlete, day=d)
         return None if _slot_is_visually_empty(slot) else slot
 
@@ -14361,7 +14406,7 @@ def daily_overview_other_view(request):
             )
             if base_slot:
                 if base_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-                    slot = _virtual_slot_from_base_training(base_slot.training_text)
+                    slot = _virtual_slot_from_base_training(base_slot.training_text, base_slot.running_zero_zone)
                 elif base_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER:
                     slot = trainer_slot_lookup.get((base_slot.trainer_plan_id, day, slot_index))
         return slot

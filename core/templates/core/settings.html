@@ -18,6 +18,10 @@
         <input class="form-check-input" type="checkbox" role="switch" id="individual-plans-first-names-only" name="individual_plans_first_names_only" {% if individual_plans_first_names_only %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
         <label class="form-check-label" for="individual-plans-first-names-only">First names only</label>
       </div>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="split-z0-z1" name="split_z0_z1" {% if split_z0_z1 %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
+        <label class="form-check-label" for="split-z0-z1">Show Z0 and Z1 separately</label>
+      </div>
       <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" role="switch" id="zone-adjustments-enabled" name="zone_adjustments_enabled" {% if zone_adjustments_enabled %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
         <label class="form-check-label" for="zone-adjustments-enabled">Temporary zone adjustments</label>

@@ -364,7 +364,7 @@ def _virtual_segment_from_base_text(seg_type, text):
         return _VirtualSegment(
             text=text,
             type=seg_type,
-            zone="6" if seg_type == "SPR" else str(parsed.zone or ""),
+            zone="6" if seg_type == "SPR" else str(parsed.zone) if parsed.zone is not None else "",
             special=getattr(parsed, "special", "") or "",
             t_type=getattr(parsed, "t_type", "") or "",
             reps=getattr(parsed, "reps", 1) or 1,
@@ -375,7 +375,7 @@ def _virtual_segment_from_base_text(seg_type, text):
     return _VirtualSegment(text=text, type=seg_type)
 
 
-def _virtual_slot_from_base_training_for_slot_reset(text):
+def _virtual_slot_from_base_training_for_slot_reset(text, running_zero_zone=False):
     values = {"WU": "", "MOB": "", "SPR": "", "CORE": "", "CORE2": "", "ALT": "", "CD": ""}
     raw = (text or "").strip()
     if not raw:
@@ -400,7 +400,15 @@ def _virtual_slot_from_base_training_for_slot_reset(text):
         if values.get(seg_type)
         for part in (split_main_segments(values[seg_type], split_hyphens=False) if seg_type == "SPR" else [values[seg_type]])
     ]
-    return _VirtualSlot(segments) if segments else None
+    if not segments:
+        return None
+    if running_zero_zone:
+        for seg in segments:
+            if seg.type in {"WU", "CD"} and not re.search(r"\bz\s*[0-6]\b", seg.text, re.I):
+                seg.zone = "0"
+    slot = _VirtualSlot(segments)
+    slot.running_zero_zone = running_zero_zone
+    return slot
 
 
 def _virtual_slot_from_modal_prefill(request):
@@ -495,13 +503,13 @@ def _fallback_slot_after_flex_reset(athlete, day, slot_index):
         return None
 
     if base_planning_slot.mode == AthleteBasePlanningSlot.MODE_TRAINING:
-        return _virtual_slot_from_base_training_for_slot_reset(base_planning_slot.training_text)
+        return _virtual_slot_from_base_training_for_slot_reset(base_planning_slot.training_text, base_planning_slot.running_zero_zone)
 
     return None
 
 
-_CORE_ZONE_RANGE_RE = re.compile(r"^(.*?)(?:\s+|\b)z\s*([1-6])\s*(?:-|>)\s*z\s*([1-6])\s*$", re.IGNORECASE)
-_CORE_T_RANGE_RE = re.compile(r"^(.*?)(?:\s+|\b)(?:T\s*)?(TM|THM|T4|8|15|3|5|10|1|6|600|800|1000|1500|3000|5000|10000)(?:\s+z\s*([1-6]))?\s*(?:-|>)\s*(?:T\s*)?(TM|THM|T4|8|15|3|5|10|1|6|600|800|1000|1500|3000|5000|10000)(?:\s+z\s*([1-6]))?\s*$", re.IGNORECASE)
+_CORE_ZONE_RANGE_RE = re.compile(r"^(.*?)(?:\s+|\b)z\s*([0-6])\s*(?:-|>)\s*z\s*([0-6])\s*$", re.IGNORECASE)
+_CORE_T_RANGE_RE = re.compile(r"^(.*?)(?:\s+|\b)(?:T\s*)?(TM|THM|T4|8|15|3|5|10|1|6|600|800|1000|1500|3000|5000|10000)(?:\s+z\s*([0-6]))?\s*(?:-|>)\s*(?:T\s*)?(TM|THM|T4|8|15|3|5|10|1|6|600|800|1000|1500|3000|5000|10000)(?:\s+z\s*([0-6]))?\s*$", re.IGNORECASE)
 
 
 def _format_distance_text(distance_m: int) -> str:
@@ -1660,7 +1668,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         try:
             values = json.loads(request.POST["main_pace_adjustments"])
             if not isinstance(values, dict) or any(
-                zone not in "123456" or len(zone) != 1 or type(value) is not int or abs(value) > 900
+                zone not in "0123456" or len(zone) != 1 or type(value) is not int or abs(value) > 900
                 or (zone in pace_ranges and pace_ranges[zone][0] + value <= 0)
                 for zone, value in values.items()
             ):
@@ -1944,7 +1952,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         if alternative_only or append_running or strength_only:
             # Preserve measured running data and version history when inheriting
             # a complete workout into a personal override.
-            for field in ('source', 'watch_loads', 'watch_main_reps', 'watch_plan_snapshot', 'watch_training_snapshot'):
+            for field in ('source', 'watch_loads', 'watch_main_reps', 'watch_plan_snapshot', 'watch_training_snapshot', 'running_zero_zone'):
                 if hasattr(watch_preserve_source, field):
                     setattr(slot, field, getattr(watch_preserve_source, field))
             slot.save()
@@ -2305,6 +2313,12 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         )
 
     now = timezone.now()
+    if not alternative_only and not strength_only:
+        old_running = (wu_seg.text if wu_seg else "", " // ".join(seg.text for seg in sprint_segs),
+                       slot.core_text(), cd_seg.text if cd_seg else "")
+        if old_running != (wu_text, sprint_text, core_text, cd_text) and not slot.running_zero_zone:
+            slot.running_zero_zone = True
+            slot.save(update_fields=["running_zero_zone"])
 
     if original_watch_plan is not None and slot.watch_plan_snapshot is None:
         slot.watch_plan_snapshot = original_watch_plan
@@ -2327,6 +2341,13 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         existing_loads = getattr(visible_slot, "watch_loads", [])
         watch_loads = list(existing_loads) if isinstance(existing_loads, list) else []
     if not alternative_only:
+        new_recording = request.POST.get("watch_origin") in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"}
+        if new_recording and watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d"}:
+            for load in watch_loads:
+                if load.get("zone_source") == "user":
+                    continue
+                if load.get("segment") == "RECOVERY" or (load.get("segment") == "CORE" and load.get("work_rep") is False):
+                    load["zone"] = "0"
         if append_running:
             from core.garmin_e_combine import append_watch_loads
             watch_loads = append_watch_loads(
@@ -2334,9 +2355,11 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                  if not watch_sprint or (load.get("segment") != "SPR" and load.get("recording_role") != "sprint")],
                 [load for load in watch_loads if load.get("segment", "CORE") not in {"WU", "CD"}],
             )
+        if new_recording:
+            slot.running_zero_zone = True
         slot.source = watch_origin if watch_origin in {"watch_a", "watch_b", "watch_c", "watch_d", "watch_e", "watch_f"} else "planned"
         slot.watch_loads = watch_loads
-        slot.save(update_fields=["source", "watch_loads", "updated_at"])
+        slot.save(update_fields=["source", "watch_loads", "running_zero_zone", "updated_at"])
 
     # Save WU
     if not alternative_only and wu_text:
@@ -2346,8 +2369,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         else:
             wu_seg = slot.segments.create(type="WU", text=wu_text, order=0)
         _apply_parse_to_segment(wu_seg, wu_parse)
-        if not wu_seg.zone:
-            wu_seg.zone = "1"
+        if not re.search(r"\bz\s*[0-6]\b", wu_text, re.I):
+            wu_seg.zone = str(wu_parse.zone) if wu_parse and re.search(r"\bz\s*[0-6]\b", wu_text, re.I) else ("0" if slot.running_zero_zone else "1")
         wu_seg.parsed_at = now
         wu_seg.save()
     else:
@@ -2421,7 +2444,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
                 seg.parse_message = source_parse.message
                 if hasattr(seg, "t_type"):
                     seg.t_type = source_parse.t_type or ""
-                seg.zone = str(source_parse.zone or "")
+                seg.zone = str(source_parse.zone) if source_parse.zone is not None else ""
                 seg.reps = int(source_parse.reps or 1)
                 seg.distance_m = source_parse.rep_distance_m if source_parse.rep_distance_m is not None else source_parse.distance_m
                 seg.duration_s = source_parse.duration_s
@@ -2464,7 +2487,7 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         alt_seg.distance_m = None
         alt_seg.norm_distance_m = None
         alt_seg.special = ""
-        alt_seg.zone = str(parsed.zone or "")
+        alt_seg.zone = str(parsed.zone) if parsed.zone is not None else ""
         alt_seg.duration_s = int(parsed.duration_s) if parsed.duration_s else None
         if watch_origin in {"watch_e", "watch_f"}:
             measured = next((load.get("alt_laps") for load in watch_loads
@@ -2507,8 +2530,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         else:
             cd_seg = slot.segments.create(type="CD", text=cd_text, order=next_followup_order + 1)
         _apply_parse_to_segment(cd_seg, cd_parse)
-        if not cd_seg.zone:
-            cd_seg.zone = "1"
+        if not re.search(r"\bz\s*[0-6]\b", cd_text, re.I):
+            cd_seg.zone = str(cd_parse.zone) if cd_parse and re.search(r"\bz\s*[0-6]\b", cd_text, re.I) else ("0" if slot.running_zero_zone else "1")
         cd_seg.parsed_at = now
         cd_seg.save()
     else:

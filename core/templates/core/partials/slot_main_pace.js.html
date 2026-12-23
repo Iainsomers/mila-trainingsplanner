@@ -34,7 +34,7 @@ window.milaInitMainPace = function(modal) {
     const values = JSON.parse(hidden.value);
     const main = form.elements.core_text.value;
     const zones = new Set();
-    for (const match of main.matchAll(/\bz\s*([1-6])(?:\s*>\s*z?\s*([1-6]))?\b/gi)) {
+    for (const match of main.matchAll(/\bz\s*([0-6])(?:\s*>\s*z?\s*([0-6]))?\b/gi)) {
       const first = Number(match[1]);
       const last = Number(match[2] || first);
       for (let zone = Math.min(first, last); zone <= Math.max(first, last); zone++) zones.add(zone);

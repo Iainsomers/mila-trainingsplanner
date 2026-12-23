@@ -613,3 +613,6 @@ Bij heropening met een eerder gecontroleerde Model F-preview verschijnt Previous
 
 
 Reset choices staat compact naast de groepsnaam in Individual Plans, ook binnen de mobiele filters.
+
+
+Z0 pills use #fcfcf7 and Z1 pills use #edede3. Athlete Info exposes the additional pace and HR limit and the Z1 range. Show Z0 and Z1 separately is a separate athlete and coach preference; when off, running summaries combine both as Z1.

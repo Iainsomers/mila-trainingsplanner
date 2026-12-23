@@ -92,19 +92,19 @@ def combine_sessions(results, selection):
 def targets(text, depth=0):
     if depth > 3 or len(text) > 500:
         raise ValueError("The training text is too long or contains too many levels of nesting.")
-    mixed = re.fullmatch(r"\s*(?:(\d+)\s*[x×*]\s*)?\((.*)\)\s*(z[1-6](?:\s*[>-]\s*z?[1-6])?)?\s*", text, re.I)
+    mixed = re.fullmatch(r"\s*(?:(\d+)\s*[x×*]\s*)?\((.*)\)\s*(z[0-6](?:\s*[>-]\s*z?[0-6])?)?\s*", text, re.I)
     if mixed:
         atoms = re.split(r"\s*(?:-|–|\+)\s*(?=\d)", mixed[2])
         if len(atoms) > 1:
             result = []
             for atom in atoms:
-                result.extend(targets(atom + (" " + mixed[3] if mixed[3] and not re.search(r"z[1-6]", atom, re.I) else ""), depth+1))
+                result.extend(targets(atom + (" " + mixed[3] if mixed[3] and not re.search(r"z[0-6]", atom, re.I) else ""), depth+1))
             count = int(mixed[1] or 1)
             if not 1 <= count <= 100 or len(result) * count > 200:
                 raise ValueError("Use at most 200 reps per segment.")
             return result * count
     parsed = parse_segment_text(text)
-    if not parsed.ok or parsed.special or not parsed.zone:
+    if not parsed.ok or parsed.special or parsed.zone is None:
         raise ValueError("Enter a distance or duration and a zone, for example 6*1000m Z2.")
     count = int(parsed.reps or 1)
     if not 1 <= count <= 200:
@@ -114,7 +114,7 @@ def targets(text, depth=0):
     if not meters and not seconds:
         raise ValueError("Enter a distance or duration.")
     # A range is a user presentation label; retain each measured lap zone.
-    zone = None if re.search(r"z\s*[1-6]\s*(?:>|-)\s*z?\s*[1-6]", text, re.I) else str(parsed.zone)
+    zone = None if re.search(r"z\s*[0-6]\s*(?:>|-)\s*z?\s*[0-6]", text, re.I) else str(parsed.zone)
     return [(meters, seconds, zone)] * count
 
 
@@ -122,14 +122,12 @@ def segment_targets(key, text):
     if not text:
         return []
     if key not in {"wu", "cd"}:
-        if key == "sprint" and not re.search(r"\bz\s*[1-6]\b", text, re.I):
+        if key == "sprint" and not re.search(r"\bz\s*[0-6]\b", text, re.I):
             text += " Z6"
         return targets(text)
-    if not re.search(r"\bz\s*[1-6]\b", text, re.I):
-        text += " Z1"
+    if not re.search(r"\bz\s*[0-6]\b", text, re.I):
+        text += " Z0"
     reps = targets(text)
-    if any(zone != "1" for _, _, zone in reps):
-        raise ValueError("WU and CD count as Z1. Enter just the distance or duration.")
     return reps
 
 
@@ -1117,7 +1115,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
     def measured_zone(lap):
         labels = (lap.get("hr_zone"), lap.get("pace_zone")) if zone_basis == "hr" else (lap.get("pace_zone"),)
         for label in labels:
-            if label in ("Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"):
+            if label in ("Z0", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"):
                 return label[1:]
         return str(lap.get("zone") or "1")
     def claim(ids, label):
@@ -1173,10 +1171,10 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
         ]
         explicitly_reviewed = trust_recovery and i in recovery
         inferred_recovery = trust_recovery and bool(recovery) and first_assigned < i < last_assigned
-        reviewed_recovery = (ignore_distance_deviation or (trust_recovery and bool(recovery))) and lap.get("pace_zone") in {"Z1", "Z2"}
+        reviewed_recovery = (ignore_distance_deviation or (trust_recovery and bool(recovery))) and lap.get("pace_zone") in {"Z0", "Z1", "Z2"}
         if high_zones and not explicitly_reviewed and not inferred_recovery and not reviewed_recovery and (i not in interval_recovery or lap.get("pace_zone") in {"Z3", "Z4", "Z5", "Z6", "Z7"}):
             raise ValueError(f"Lap {i} cannot count as recovery ({', '.join(high_zones)}). Assign it to a segment.")
-        loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False, zone=measured_zone(lap))
+        loads[i-1].update(f_field="recovery", segment="CORE", work_rep=False, zone="0")
         if i in interval_recovery:
             loads[i-1]["f_interval_recovery"] = True
     fields = {"wu": template["wu"], "main": " // ".join(template[k] for k in MAIN_FIELDS if template.get(k)), "cd": template["cd"]}

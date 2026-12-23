@@ -27,9 +27,9 @@ _STRENGTH_RE = re.compile(r"\bstrength\b", re.IGNORECASE)
 _T_RE = re.compile(r"\b(?:TM|THM|T4|T\s*(10|5|3|15|1|8|6|600|800|1000|1500|3000|5000|10000))\b", re.IGNORECASE)
 
 # --- Zone & reguliere parsing ---
-_ZONE_RE = re.compile(r"Z\s*([1-6])\b", re.IGNORECASE)
+_ZONE_RE = re.compile(r"Z\s*([0-6])\b", re.IGNORECASE)
 _PROGRESSIVE_ZONE_RE = re.compile(
-    r"\bZ\s*([1-6])\s*>\s*Z?\s*([1-6])\b",
+    r"\bZ\s*([0-6])\s*>\s*Z?\s*([0-6])\b",
     re.IGNORECASE,
 )
 

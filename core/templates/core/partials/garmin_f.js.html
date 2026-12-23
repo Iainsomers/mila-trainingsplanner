@@ -615,12 +615,13 @@
         var tbody=element("tbody",table);
         (part.watch_loads||[]).forEach(function(load,i,laps){var r=element("tr",tbody);rows.push(r);var sec=+load.seconds;
           var pace=load.meters?Math.round(sec*1000/load.meters):0;
+          var displayZone=zone=>!part.f_display_split_zones && zone==="Z0" ? "Z1" : zone;
           var values=[i+1,Math.round(+load.meters*100)/100,lapTime(sec),
-            pace?Math.floor(pace/60)+":"+String(pace%60).padStart(2,"0"):"—",load.pace_zone||"—",
-            +load.average_hr>0?Math.round(load.average_hr):"—",+load.hr_tail>0?Math.round(load.hr_tail):"—",load.hr_zone||"—",""];
+            pace?Math.floor(pace/60)+":"+String(pace%60).padStart(2,"0"):"—",displayZone(load.pace_zone)||"—",
+            +load.average_hr>0?Math.round(load.average_hr):"—",+load.hr_tail>0?Math.round(load.hr_tail):"—",displayZone(load.hr_zone)||"—",""];
           values.forEach(function(value,index){var cell=element("td",r,String(value));
             frameLapColumn(cell,index,i===laps.length-1?"bottom":null);
-            if(/^Z[1-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
+            if(/^Z[0-7]$/.test(value)) cell.className="session-zone-"+value.toLowerCase();
           });
         });
         if(part.f_checked_preview){

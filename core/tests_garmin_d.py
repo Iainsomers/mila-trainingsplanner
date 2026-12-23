@@ -52,7 +52,7 @@ class GarminDTests(SimpleTestCase):
         expected=['1','1','1','2','2','2','2','3','3',None,'4','4','5','5',None]
         self.assertEqual([hr_zone(athlete,hr) for hr in values],expected)
         part=apply_garmin_d([{'parts':[{'manual':[{'hr_tail':hr} for hr in values]}]}],athlete)[0]['parts'][0]
-        self.assertEqual([r['hr_zone'] for r in part['manual']],['Z'+z if z else None for z in expected])
+        self.assertEqual([r['hr_zone'] for r in part['manual']],['Z'+z if z else None for z in ['0', '0', '0', *expected[3:]]])
         athlete.zone_hr_bpm['5']=''
         self.assertEqual(hr_zone(athlete,155),'2')
         self.assertIsNone(hr_zone(athlete,186))

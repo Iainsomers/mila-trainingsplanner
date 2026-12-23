@@ -167,6 +167,8 @@ def _expand_standard_alternative(text):
 
 def parse_alternative_text(text):
     from core.parser import ParseResult, parse_segment_text
+    if re.search(r"\bz\s*0\b", text, re.I):
+        return ParseResult(ok=False, message="Alternative zones start at Z1.", raw=text)
     zoned_text = text if re.search(r"\bz\s*[1-6]\b", text, re.I) else f"{text} Z1"
     expanded = _expand_standard_alternative(zoned_text) or expand_time_notation(zoned_text) or _compact_pause_loads(zoned_text)
     if expanded:

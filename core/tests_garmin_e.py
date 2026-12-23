@@ -57,11 +57,11 @@ class GarminEValidationTests(SimpleTestCase):
             with self.subTest(basis=basis):
                 result = checked_proposal(part, proposal, athlete=athlete, zone_basis=basis)
                 self.assertEqual([load["zone"] for load in result["watch_loads"]],
-                                 ["1","1","1","1","2","1","2","2"])
+                                 ["0","1","1","1","2","1","2","2"])
                 slot = SimpleNamespace(source="watch_e",watch_loads=result["watch_loads"],
                                        segments=SimpleNamespace(all=lambda: []))
                 totals = _ayc_slot_loads_for_totals(slot, athlete)
-                self.assertAlmostEqual(sum(load["meters"] for load in totals if load["zone"] == "1"),5006.45)
+                self.assertAlmostEqual(sum(load["meters"] for load in totals if load["zone"] in {"0", "1"}),5006.45)
                 self.assertAlmostEqual(sum(load["meters"] for load in totals if load["zone"] == "2"),2706.02)
                 self.assertAlmostEqual(sum(load["meters"] for load in totals),sum(meters))
         pace = checked_proposal(part,proposal,athlete=athlete,zone_basis="pace")
@@ -109,7 +109,7 @@ class GarminEValidationTests(SimpleTestCase):
                 self.assertEqual(updated["recovery_laps"], proposal["recovery_laps"])
                 self.assertEqual(updated["reps"], proposal["reps"])
                 self.assertEqual([(l["meters"], l["seconds"], l["zone"]) for l in result["watch_loads"]],
-                                 [(l["meters"], l["seconds"], l["zone"]) for l in part["watch_loads"]])
+                                 [(l["meters"], l["seconds"], "0" if index in proposal["recovery_laps"] else l["zone"]) for index, l in enumerate(part["watch_loads"], 1)])
                 self.assertEqual(len(processed_main_reps(SimpleNamespace(source="watch_e",
                     watch_loads=result["watch_loads"], segments=SimpleNamespace(all=lambda: [])))), 6)
         self.assertEqual(part, before)
@@ -295,7 +295,7 @@ class GarminEValidationTests(SimpleTestCase):
         self.assertIn("4×1000 m", result["training_fields"]["main"])
         self.assertEqual(sum(load["work_rep"] for load in result["watch_loads"]), 4)
         self.assertEqual([(load["meters"], load["seconds"], load["zone"]) for load in result["watch_loads"]],
-                         [(load["meters"], load["seconds"], load["zone"]) for load in loads])
+                         [(load["meters"], load["seconds"], "0" if index in [1, *recovery] else load["zone"]) for index, load in enumerate(loads, 1)])
         # Alternation alone is insufficient: recovery nearly as fast as work
         # must still be rejected, even if its absolute zone says Z1.
         invalid = deepcopy(loads)
@@ -371,7 +371,7 @@ class GarminEValidationTests(SimpleTestCase):
         self.assertIn("800 m Z1>Z3", checked["training_fields"]["main"])
         self.assertIn("Explicit zone ranges stated by the user", checked["e_zone_note"])
         self.assertEqual([load["zone"] for load in checked["watch_loads"]],
-                         [load["zone"] for load in loads])
+                         ["0" if index in proposal["warmup_laps"] + proposal["cooldown_laps"] + proposal["recovery_laps"] else load["zone"] for index, load in enumerate(loads, 1)])
 
     def test_explicit_short_sprint_sequence_can_raise_mixed_reps_to_z6(self):
         loads = [{"meters":1000, "seconds":300, "zone":"1", "segment":"WU"}]
@@ -539,7 +539,7 @@ class GarminEValidationTests(SimpleTestCase):
             for rep in reps
         ))
         self.assertTrue(all(
-            checked["watch_loads"][lap - 1]["zone"] == "1"
+            checked["watch_loads"][lap - 1]["zone"] == "0"
             for lap in [1, 2, 3, *recovery, len(loads)]
         ))
 
@@ -600,7 +600,7 @@ class GarminEValidationTests(SimpleTestCase):
         checked = checked_proposal(part, proposal, zone_basis="pace")
 
         self.assertTrue(checked["e_usable"])
-        self.assertEqual(checked["training_fields"]["wu"], "3000 m Z1")
+        self.assertEqual(checked["training_fields"]["wu"], "3000 m Z0")
         self.assertIn("2×(1750 m Z2 - 850 m Z3)", checked["training_fields"]["main"])
         self.assertIn("3×850 m Z3>Z4", checked["training_fields"]["main"])
         self.assertNotIn("4×850", checked["training_fields"]["main"])
@@ -641,7 +641,7 @@ class GarminEValidationTests(SimpleTestCase):
                          [[5], [6], [9], [11], [13], [15], [17], [19], [21], [23], [25], [27], [29], [31]])
         self.assertIn(4, completed["recovery_laps"])
         checked = checked_proposal(part, completed, zone_basis="pace")
-        self.assertEqual(checked["training_fields"]["wu"], "3000 m Z1")
+        self.assertEqual(checked["training_fields"]["wu"], "3000 m Z0")
         self.assertNotIn("3×1000", checked["training_fields"]["main"])
         self.assertTrue(checked["e_usable"])
     def test_compact_alternative_notation_preserves_measured_zone_times(self):
@@ -1740,7 +1740,7 @@ class GarminEEndpointTests(TestCase):
         part = self.chat("Gebruik alleen lap 1 als WU en behoud de rest.").json()["results"][0]["parts"][0]
 
         self.assertTrue(part["e_usable"], part)
-        self.assertEqual(part["training_fields"]["wu"], "1200 m Z1")
+        self.assertEqual(part["training_fields"]["wu"], "1200 m Z0")
         self.assertIn("2×(200 m - 100 m)", part["training_fields"]["main"])
         self.assertIn("updated", part["e_update_note"])
         self.assertEqual(model.call_count, 1)

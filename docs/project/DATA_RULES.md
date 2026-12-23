@@ -559,3 +559,6 @@ Voor een unieke afwisselende afstandsreeks met expliciete startlap en passende W
 
 
 Een bewaarde Model F-preview is gekoppeld aan een fingerprint van de bronrondes, bronvermelding en relevante HR-zones. Bij gewijzigde meetgegevens wordt de oude preview niet hergebruikt; bij heropenen ondertekent de server de geldige preview opnieuw. Alleen succesvolle gecontroleerde voorstellen worden bewaard.
+
+
+Running Z0 uses the athlete's Z1 pace limit plus 90 seconds per kilometre as its default upper speed boundary. Its default HR limit is Z1 minus 10 bpm. Z1 begins one second faster or one bpm higher and ends at the existing Z1 limit. Existing stored lap zones and historical slot pause allocation are retained. For new running slots, active rests use Z0 speed and zone. Combined views sum Z0 and Z1 only for display. ACWR aerobic includes Z0–Z3; Alternative is unaffected.

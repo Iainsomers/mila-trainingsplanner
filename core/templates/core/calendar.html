@@ -33,7 +33,8 @@
     td { word-wrap: break-word; white-space: normal; }
 
     .pill { display: inline-block; padding: 1px 6px; border-radius: 6px; margin-right: 0; }
-    .pill-z1 { background-color: #f8f8f0; }
+    .pill-z0 { background-color: #fcfcf7; }
+    .pill-z1 { background-color: #edede3; }
     .pill-z2 { background-color: #f7c6d0; }
     .pill-z3 { background-color: #f06f5f; }
     .pill-z4 { background-color: #bfe7bf; }
@@ -372,6 +373,7 @@
 
                       <div class="sumline">
                         {% if show_all_zones or w.has_z1 %}
+                          {% if w.has_z0 %}<span class="pill pill-z0">Z0 {{ w.sum_z0_km }}</span>{% endif %}
                           <span class="pill pill-z1">Z1 {{ w.sum_z1_km|default:"—" }}</span>
                         {% endif %}
                         {% if show_all_zones or w.has_z2 %}
@@ -573,7 +575,8 @@
 
                     <div class="sumline">
                       {% if show_all_zones or w.has_z1 %}
-                        <span class="pill pill-z1">Z1 {{ w.sum_z1_km|default:"—" }}</span>
+                        {% if w.has_z0 %}<span class="pill pill-z0">Z0 {{ w.sum_z0_km }}</span>{% endif %}
+                          <span class="pill pill-z1">Z1 {{ w.sum_z1_km|default:"—" }}</span>
                       {% endif %}
                       {% if show_all_zones or w.has_z2 %}
                         <span class="pill pill-z2">Z2 {{ w.sum_z2_km|default:"—" }}</span>
@@ -772,7 +775,8 @@
 
                 <div class="sumline">
                   {% if show_all_zones or w.has_z1 %}
-                    <span class="pill pill-z1">Z1 {{ w.sum_z1_km|default:"—" }}</span>
+                    {% if w.has_z0 %}<span class="pill pill-z0">Z0 {{ w.sum_z0_km }}</span>{% endif %}
+                          <span class="pill pill-z1">Z1 {{ w.sum_z1_km|default:"—" }}</span>
                   {% endif %}
                   {% if show_all_zones or w.has_z2 %}
                     <span class="pill pill-z2">Z2 {{ w.sum_z2_km|default:"—" }}</span>

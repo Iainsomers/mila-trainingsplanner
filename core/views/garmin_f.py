@@ -10,7 +10,7 @@ from django.core import signing
 from django.http import JsonResponse, QueryDict
 from django.views.decorators.http import require_http_methods
 
-from core.models import Athlete, GarminFPreview
+from core.models import Athlete, CoachSettings, GarminFPreview
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
 from core.garmin_f import anchored_main_mapping, anchored_interval_margin, compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
@@ -49,7 +49,7 @@ def continuous_easy_plan_match(plan, template, expected, facts, *, preview):
         reps = expected[key]
     else:
         return None
-    if len(reps) != 1 or reps[0][2] != "1" or not reps[0][0] or not facts:
+    if len(reps) != 1 or reps[0][2] not in {"0", "1"} or not reps[0][0] or not facts:
         return None
     if abs(sum(lap["distance_m"] for lap in facts) - reps[0][0]) > distance_tolerance(reps[0][0]):
         return None
@@ -334,7 +334,7 @@ def garmin_type_f_ayc_view(request):
         for part in session.get("parts", []):
             for load in part.get("watch_loads") or []:
                 load["pace_zone"] = lap_zone_paces(load["meters"], load["seconds"] * 1000, athlete)[0]
-                zone = hr_zone(athlete, load.get("hr_tail"))
+                zone = hr_zone(athlete, load.get("hr_tail"), running=True)
                 load["hr_zone"] = f"Z{zone}" if zone else None
     if request.method == "GET" or action == "combine":
         # Never initialize F from C's inferred training text.
@@ -346,6 +346,8 @@ def garmin_type_f_ayc_view(request):
                 stored = GarminFPreview.objects.filter(user=request.user, athlete=athlete, recording_key=key, measurement_digest=digest).first()
                 if stored:
                     part["f_checked_preview"] = signed_preview(request, athlete, stored.result)
+                part["f_display_split_zones"] = (CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()
+                                                  if request.user.is_staff or request.user.is_superuser else athlete.split_z0_z1)
                 part["f_is_alternative"] = bool((part.get("training_fields") or {}).get("alt"))
                 part["f_auto_suggest"] = (
                     (session["f_ai_allowed"] or (part["f_is_alternative"] and bool(inferred_alternative_sequence(part, athlete)))) and len(session["parts"]) == 1
@@ -424,7 +426,7 @@ def garmin_type_f_ayc_view(request):
         lap = loads[0]
         zone = lap.get("hr_zone") if request.POST.get("zone_basis") == "hr" else None
         zone = zone or lap.get("pace_zone")
-        if zone not in {"Z1", "Z2", "Z3", "Z4", "Z5", "Z6"}:
+        if zone not in {"Z0", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6"}:
             return JsonResponse({"ok": False, "message": "Enter a zone for the Polar recording."})
         template = dict(wu="", main1=f"{round(lap['meters'])}m {zone}", main2="", main3="", cd="")
         mapping, recovery = {"main1": [[1]]}, []

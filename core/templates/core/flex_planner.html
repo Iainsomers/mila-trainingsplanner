@@ -286,7 +286,8 @@
       color: #000;
     }
 
-    .flex-session-zone-z1 { background-color: #f8f8f0; }
+    .flex-session-zone-z0 { background-color: #fcfcf7; }
+    .flex-session-zone-z1 { background-color: #edede3; }
     .flex-session-zone-z2 { background-color: #f7c6d0; }
     .flex-session-zone-z3 { background-color: #f06f5f; }
     .flex-session-zone-z4 { background-color: #bfe7bf; }
@@ -432,7 +433,8 @@
       margin: 0 2px 2px 0;
     }
 
-    .pill-z1 { background-color: #f8f8f0; }
+    .pill-z0 { background-color: #fcfcf7; }
+    .pill-z1 { background-color: #edede3; }
     .pill-z2 { background-color: #f7c6d0; }
     .pill-z3 { background-color: #f06f5f; }
     .pill-z4 { background-color: #bfe7bf; }
@@ -679,7 +681,7 @@
       for (const part of parts) {
         const dm = part.match(/(\d+(?:[.,]\d+)?)\s*(km|k|m)\b/i);
         if (!dm) return null;
-        const zm = part.match(/\bz\s*([1-6])\b/i);
+        const zm = part.match(/\bz\s*([0-6])\b/i);
         const partTKey = flexTKey(part);
         const tKey = partTKey || (zm ? "" : flexTKey(s));
         const meters = reps * flexMetersFromValue(dm[1], dm[2]);
@@ -798,7 +800,7 @@
         const mainParts = flexSplitMainSegments(text);
         if (mainParts.length > 1) {
           return mainParts.flatMap((part) => {
-            const zoneMatch = part.match(/\bz\s*([1-6])\b/i);
+            const zoneMatch = part.match(/\bz\s*([0-6])\b/i);
             const partTKey = flexTKey(part);
             const partElement = {
               textContent: part,
@@ -848,7 +850,7 @@
 
       if (!meters) return pauseLoad ? [pauseLoad] : [];
 
-      const progressive = text.match(/\bz\s*([1-6])\s*(?:>|-)\s*z?\s*([1-6])\b/i);
+      const progressive = text.match(/\bz\s*([0-6])\s*(?:>|-)\s*z?\s*([0-6])\b/i);
       const tRange = flexProgressiveTKeys(text);
       const tKey = dataTKey || flexTKey(text);
 
@@ -884,8 +886,8 @@
         const weekLoads = JSON.parse(firstRow.getAttribute("data-flex-week-loads") || "[]");
         const rowZoneSpeeds = flexZoneSpeedsForRow(firstRow);
 
-        const zMeters = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0};
-        const zSeconds = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0};
+        const zMeters = {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0};
+        const zSeconds = {"0": 0, "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0};
         const tMeters = {"10000": 0, "5000": 0, "3000": 0, "1500": 0, "1000": 0, "800": 0, "600": 0, "TM": 0, "THM": 0, "T4": 0};
         const altSeconds = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0};
         let raceMeters = 0;
@@ -917,6 +919,10 @@
           }
         });
 
+        if(firstRow.getAttribute("data-flex-split-zones") !== "yes") {
+          zMeters["1"] += zMeters["0"]; zSeconds["1"] += zSeconds["0"];
+          zMeters["0"] = zSeconds["0"] = 0;
+        }
         const totalMeters = Object.values(zMeters).reduce((a, b) => a + b, 0) + raceMeters;
         const totalSeconds = Object.values(zSeconds).reduce((a, b) => a + b, 0) + raceSeconds;
         const lines = [];
@@ -924,7 +930,7 @@
         lines.push(`<div class="flex-total-main">Total: ${flexKm(totalMeters)} km</div>`);
 
         let line = "";
-        ["1", "2", "3"].forEach((z) => {
+        ["0", "1", "2", "3"].forEach((z) => {
           if (zMeters[z] > 0) line += flexPill("pill-z" + z, "Z" + z, flexKm(zMeters[z]));
         });
         if (line) lines.push(`<div class="flex-total-line">${line}</div>`);
@@ -1455,7 +1461,7 @@
 
           <tbody>
             {% for row in week.athlete_rows %}
-              <tr class="flex-athlete-row-start" data-flex-week-loads="{{ row.week_loads_json|escape }}" data-flex-zone-speeds="{{ row.zone_speeds_json|escape }}" data-flex-pause-mode="{{ row.pause_mode }}">
+              <tr class="flex-athlete-row-start" data-flex-split-zones="{{ row.split_z0_z1|yesno:'yes,no' }}" data-flex-week-loads="{{ row.week_loads_json|escape }}" data-flex-zone-speeds="{{ row.zone_speeds_json|escape }}" data-flex-pause-mode="{{ row.pause_mode }}">
                 <td class="flex-athlete-col {% if row.week_phase %}phase-{{ row.week_phase }}{% endif %}" rowspan="2" {% if row.week_phase_style %}style="{{ row.week_phase_style }}"{% endif %}>
                   <div class="flex-athlete-name-row">
                     <span>{{ row.athlete.individual_plans_name }}</span>

@@ -244,7 +244,7 @@ def explicit_running_plan(facts, message, *, cooldown_laps=()):
     warmup_ends = []
     distance = 0
     for row in facts:
-        if row["distance_m"] / row["duration_s"] < 2 or row["zone"] not in {"Z1", "Z2", "Z", "ZNA"}:
+        if row["distance_m"] / row["duration_s"] < 2 or row["zone"] not in {"Z0", "Z1", "Z2", "Z", "ZNA"}:
             break
         distance += row["distance_m"]
         if abs(distance - warmup_meters) <= max(30, warmup_meters * .08):
@@ -999,7 +999,7 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
         if any(r["distance_m"]/r["duration_s"] < 2 for r in rows):
             raise ValueError(f"Laps {lap_ids}: a work rep includes a slow recovery or stop.")
         fastest = max(r["distance_m"]/r["duration_s"] for r in rows)
-        if any(r["zone"] in {"Z1","Z2"} and r["distance_m"] <= 600 and r["duration_s"] >= 15
+        if any(r["zone"] in {"Z0","Z1","Z2"} and r["distance_m"] <= 600 and r["duration_s"] >= 15
                and fastest > 1.5*r["distance_m"]/r["duration_s"] for r in rows):
             raise ValueError(f"Laps {lap_ids}: a much slower recovery is merged into a work rep.")
         blocks.append(dict(ids=lap_ids,meters=meters,seconds=seconds,distance=distance,duration=duration))
@@ -1010,8 +1010,8 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
     for i in wu+cd:
         row = facts[i-1]
         explicit = (proposal.get("explicit_lap_zones") or {}).get(str(i))
-        boundary_zone = "Z" + explicit if explicit in {"1", "2"} else row["zone"]
-        if boundary_zone not in {"Z1","Z2","Z","ZNA"} or row["distance_m"]/row["duration_s"] < 2:
+        boundary_zone = "Z" + explicit if explicit in {"0", "1", "2"} else row["zone"]
+        if boundary_zone not in {"Z0","Z1","Z2","Z","ZNA"} or row["distance_m"]/row["duration_s"] < 2:
             raise ValueError(f"Lap {i} is not supported as warmup/cooldown.")
     for i in recovery:
         row = facts[i-1]
@@ -1032,8 +1032,10 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
             load.pop(key,None)
         load.update(segment="WU" if i in wu else "CD" if i in cd else "IGNORE" if i in ignored else "CORE",work_rep=False)
         explicit = (proposal.get("explicit_lap_zones") or {}).get(str(i))
+        if explicit is None and (i in wu or i in cd or i in recovery):
+            load["zone"] = "0"
         if explicit is not None:
-            if str(explicit) not in set("123456"):
+            if str(explicit) not in set("0123456"):
                 raise ValueError("Invalid explicit lap zone.")
             load["zone"] = str(explicit)
             load["zone_source"] = "user"
@@ -1057,7 +1059,7 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
                 if (continuous and zone_basis == "auto"
                         and hr_loads[0]["meters"] < 400 and hr_loads[0]["seconds"] < 50):
                     continue
-                label = hr_zone(athlete, tail_hr(hr_loads))
+                label = hr_zone(athlete, tail_hr(hr_loads), running=True)
                 if label:
                     for load in hr_loads:
                         load["zone"] = label.removeprefix("Z")
@@ -1126,7 +1128,7 @@ def checked_proposal(part, proposal, *, athlete=None, zone_basis="auto", confirm
             raise ValueError("Explicit zone labels must identify a measured work group.")
         target, count, label = item.get("target_meters"), item.get("count"), item.get("label")
         if (type(target) is not int or type(count) is not int or count < 1
-                or not isinstance(label, str) or not re.fullmatch(r"Z[1-6](?:>Z[1-6])?", label)):
+                or not isinstance(label, str) or not re.fullmatch(r"Z[0-6](?:>Z[0-6])?", label)):
             raise ValueError("Explicit zone labels must contain distance, count and a Zx>Zy range.")
         matches = [index for index, ((distance, duration), group) in enumerate(groups)
                    if distance == target and duration is None and len(group) == count

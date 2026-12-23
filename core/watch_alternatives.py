@@ -60,7 +60,7 @@ def _match_time_request(option, requested, requested_blocks):
         asked = requested if index == 0 else requested_time_reps([{"content": requested_text}])
         if timed and asked == (int(timed[1]), int(timed[2])):
             continue
-        distance = re.fullmatch(r"(?:1\s*[×x*]\s*)?(\d+)\s*m(?:\s+z[1-5])?", requested_text, re.I)
+        distance = re.fullmatch(r"(?:1\s*[×x*]\s*)?(\d+)\s*m(?:\s+z[0-5])?", requested_text, re.I)
         if index != 1 or len(blocks) != 2 or not distance or not timed or timed[1] != "1":
             return None
         work = [load for load in option["watch_loads"] if load.get("ai_group") == 1 and load.get("work_rep")]
@@ -82,7 +82,7 @@ def _match_time_request(option, requested, requested_blocks):
 def _valid_time_recovery(lap, neighbors):
     meters, seconds = float(lap['meters']), float(lap['seconds'])
     return (math.isfinite(meters + seconds) and 30 <= seconds <= 600 and 0 <= meters <= 600
-            and str(lap.get('zone')) in {'1', '', 'None'}
+            and str(lap.get('zone')) in {'0', '1', '', 'None'}
             and all(float(work['meters']) / float(work['seconds']) >= 1.4 * meters / seconds
                     for work in neighbors))
 
@@ -91,7 +91,7 @@ def time_request_with_outlier(part, chat_messages):
     """Prepare one slightly longer rep for explicit user confirmation."""
     requested = requested_time_reps(chat_messages)
     if not requested or not re.fullmatch(
-            r"\s*\d+\s*[×x*]\s*\d+\s*(?:['′’]|min(?:uut|uten)?)(?:\s+z[1-5])?\s*",
+            r"\s*\d+\s*[×x*]\s*\d+\s*(?:['′’]|min(?:uut|uten)?)(?:\s+z[0-5])?\s*",
             str(chat_messages[-1].get("content") or ""), re.I):
         return None
     count, minutes = requested
@@ -167,7 +167,7 @@ def single_time_option(core):
             return None
         if any(not _valid_time_recovery(lap, work[i:i+2]) for i, lap in enumerate(recovery)):
             return None
-        zones = sorted({'Z'+str(l.get('zone')) for l in work} & {'Z1','Z2','Z3','Z4','Z5'})
+        zones = sorted({'Z'+str(l.get('zone')) for l in work} & {'Z0','Z1','Z2','Z3','Z4','Z5'})
         zone = (' ' + (zones[0] if len(zones)==1 else zones[0]+'>'+zones[-1])) if zones else ''
         rests = [float(l['seconds']) for l in recovery[:len(work)-1]]
         pause = f' p{int(math.floor(median(rests)+.5))}'
@@ -194,7 +194,7 @@ def _time_option_with_finish(core):
                 or not _valid_time_recovery(core[-2], [core[-3], last])):
             return None
         zone = str(last.get("zone") or "")
-        zone_text = f" Z{zone}" if zone in {"1","2","3","4","5"} else ""
+        zone_text = f" Z{zone}" if zone in {"0","1","2","3","4","5"} else ""
         return f"{prefix} + 1×{target//60}'{zone_text}", target
     except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError):
         return None
@@ -213,7 +213,7 @@ def long_interval_options(laps, zone_for_lap):
         rm, rs = rows[i + 1]
         if not (math.isfinite(m+s+rm+rs) and 800 <= m <= 6000 and s >= 120
                 and 0 < rm <= 350 and 30 <= rs <= 600 and m/s >= 1.5*rm/rs
-                and zone_for_lap(laps[i + 1]) in {'Z1', '', 'NA'}):
+                and zone_for_lap(laps[i + 1]) in {'Z0','Z1', '', 'NA'}):
             return None
         if not groups or abs(m - median(rows[j][0] for j in groups[-1])) > m * .08:
             groups.append([])
@@ -227,7 +227,7 @@ def long_interval_options(laps, zone_for_lap):
         if (minutes < 2 or any(abs(rows[i][0] - nominal) > nominal * .05
                 or abs(rows[i][1] - minutes * 60) > max(5, minutes * 60 * .03) for i in group)):
             return None
-        zones = sorted({zone_for_lap(laps[i]) for i in group} & {'Z1','Z2','Z3','Z4','Z5'})
+        zones = sorted({zone_for_lap(laps[i]) for i in group} & {'Z0','Z1','Z2','Z3','Z4','Z5'})
         zone = (' ' + (zones[0] if len(zones)==1 else zones[0]+'>'+zones[-1])) if zones else ''
         rests = [rows[i+1][1] for i in group[:-1] if rows[i+1][1] < 180]
         recovery = f' p{int(math.floor(median(rests)+.5))}' if rests else ''

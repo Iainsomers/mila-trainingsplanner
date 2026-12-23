@@ -10,7 +10,7 @@ def _meters_text(value):
         meters = 0
     if meters <= 0:
         return ""
-    return f"{meters}m z1"
+    return f"{meters}m z0"
 
 
 def _auto_wucd_texts_from_obj(obj):
@@ -51,7 +51,7 @@ def core_text_needs_auto_wucd(core_text):
     text = (core_text or "").strip()
     if not text:
         return False
-    if re.search(r"\bz\s*1\b", text, re.IGNORECASE):
+    if re.search(r"\bz\s*[01]\b", text, re.IGNORECASE):
         return False
     return True
 
@@ -172,7 +172,7 @@ def create_parsed_wucd_segment(slot, segment_type, text, order):
         order=order,
         type=segment_type,
         text=clean_text,
-        zone=str(parsed.zone or "1"),
+        zone=str(parsed.zone) if parsed.zone is not None else "0",
         reps=int(parsed.reps or 1),
         distance_m=parsed.rep_distance_m or parsed.distance_m,
         duration_s=parsed.duration_s,

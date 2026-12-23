@@ -40,6 +40,7 @@
     const weekLabel = week.querySelector(".flex-week-title h5").textContent.trim().replace(/\s+/g, " ").replace("t/m", "–");
     planner.querySelector("[data-flex-mobile-week-label]").textContent = weekLabel;
     const rows = Array.from(week.querySelectorAll(".flex-athlete-row-start")).map(row => ({
+      splitZones: row.dataset.flexSplitZones === "yes",
       name: row.querySelector(".flex-athlete-name-row > span").textContent,
       totals: row.querySelector("[data-flex-total-cell]"),
       am: row.querySelectorAll(".flex-day-cell"),
@@ -82,7 +83,7 @@
               summary.append(create("span", "", "· " + label + " " + (km || (hasTraining ? "Training" : "—"))));
               for (const pill of cell.querySelectorAll("[data-flex-session-zone]")) {
                 const zone = pill.dataset.flexSessionZone;
-                if (zone === "1") continue;
+                if (zone === "1" && !row.splitZones) continue;
                 const copy = pill.cloneNode(true);
                 copy.textContent = "Z" + zone + " " + pill.textContent.trim();
                 summary.append(copy);

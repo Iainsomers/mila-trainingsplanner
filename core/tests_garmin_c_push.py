@@ -464,7 +464,7 @@ class GarminCPushTests(TestCase):
                 time_fields = part['training_alternatives'][1]['training_fields']
                 self.assertEqual(time_fields['main'],"2×8' Z2 p91 + 4×4' Z2 p61")
                 self.assertEqual(time_fields['wu'],'2000 m Z1')
-                self.assertEqual(time_fields['cd'],'1100 m Z1')
+                self.assertEqual(time_fields['cd'],'1100 m Z0')
                 self.assertEqual([(l['meters'],l['seconds']) for l in part['watch_loads']],values)
 
     def test_timed_repetitions_with_distinct_finish_in_preview_and_chat(self):
@@ -558,7 +558,7 @@ class GarminCPushTests(TestCase):
             response = self.read_c()
         self.assertEqual(response.status_code, 200)
         part = response.json()["results"][0]["parts"][0]
-        self.assertIn("2400 m Z1", part["training_fields"]["main"])
+        self.assertIn("2400 m Z0", part["training_fields"]["main"])
         self.assertEqual(part["watch_loads"][0]["segment"], "WU")
         self.assertEqual(part["watch_loads"][-1]["segment"], "CD")
         self.assertEqual(part["watch_loads"][2]["segment"], "CORE")

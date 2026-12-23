@@ -15,7 +15,7 @@ from core.views.common import _week_days
 
 STATS_CACHE_TTL_S = 300  # 5 min; version bump houdt het toch actueel
 STATS_VERSION_KEY = "mila:stats:version"
-STATS_SCHEMA_VERSION = "v26"
+STATS_SCHEMA_VERSION = "v27"
 
 
 def active_pause_distance_m(text, reps, speed_mps, pause_mode):
@@ -84,7 +84,7 @@ def _watch_loads_for_slot(slot):
         except (TypeError, ValueError):
             continue
         zone = str(raw.get("zone") or "")
-        if meters <= 0 or seconds <= 0 or zone not in {"1", "2", "3", "4", "5", "6"}:
+        if meters <= 0 or seconds <= 0 or zone not in {"0", "1", "2", "3", "4", "5", "6"}:
             continue
         loads.append({
             "walking": is_walking_load(meters, seconds),
@@ -253,12 +253,12 @@ def _dur_s(seg, nm: int, speed_mps: float) -> int:
 
 _COMPOUND_SET_RE = re.compile(r"\b(\d+)\s*[x*×]\s*\(\s*([^()]+)(?:\)|$)", re.IGNORECASE)
 _COMPOUND_DISTANCE_RE = re.compile(r"\b(\d+(?:[.,]\d+)?)\s*(km|k|m)\b", re.IGNORECASE)
-_COMPOUND_ZONE_RE = re.compile(r"\bZ\s*([1-6])\b", re.IGNORECASE)
+_COMPOUND_ZONE_RE = re.compile(r"\bZ\s*([0-6])\b", re.IGNORECASE)
 _COMPOUND_T_RE = re.compile(r"\b(T\s*(?:600|800|1000|1500|3000|5000|10000|6|8|1|15|3|5|10|4)|TM|THM)\b", re.IGNORECASE)
 
 
 _PROGRESSIVE_ZONE_RE = re.compile(
-    r"\bZ\s*([1-6])\s*(?:>|-)\s*Z?\s*([1-6])\b",
+    r"\bZ\s*([0-6])\s*(?:>|-)\s*Z?\s*([0-6])\b",
     re.IGNORECASE,
 )
 _PROGRESSIVE_T_RE = re.compile(
@@ -740,13 +740,14 @@ def base_week_stats(plan, week_start: date_cls, pause_mode=None):
                         alt_zones[alt_zone]["duration_s"] += alt_duration_s
                     continue
 
+                pause_zone = "0" if getattr(slot, "running_zero_zone", False) else "1"
                 pause_m = active_pause_distance_m(
-                    getattr(seg, "text", ""), getattr(seg, "reps", 1), speeds.get("1"), pause_mode
+                    getattr(seg, "text", ""), getattr(seg, "reps", 1), speeds.get(pause_zone), pause_mode
                 )
                 if pause_m > 0:
-                    zones["1"]["distance_m"] += int(round(pause_m))
-                    z1_speed = float(speeds.get("1") or 0)
-                    zones["1"]["duration_s"] += int(round(pause_m / z1_speed)) if z1_speed > 0 else 0
+                    zones[pause_zone]["distance_m"] += int(round(pause_m))
+                    z1_speed = float(speeds.get(pause_zone) or 0)
+                    zones[pause_zone]["duration_s"] += int(round(pause_m / z1_speed)) if z1_speed > 0 else 0
 
                 if str(getattr(seg, "type", "")).upper() == "CORE":
                     main_parts = split_main_segments(getattr(seg, "text", ""))
@@ -918,13 +919,14 @@ def athlete_week_stats(plan, athlete, week_start: date_cls, pause_mode=None):
                         alt_zones[alt_zone]["duration_s"] += alt_duration_s
                     continue
 
+                pause_zone = "0" if getattr(slot, "running_zero_zone", False) else "1"
                 pause_m = active_pause_distance_m(
-                    getattr(seg, "text", ""), getattr(seg, "reps", 1), speeds.get("1"), pause_mode
+                    getattr(seg, "text", ""), getattr(seg, "reps", 1), speeds.get(pause_zone), pause_mode
                 )
                 if pause_m > 0:
-                    zones["1"]["distance_m"] += int(round(pause_m))
-                    z1_speed = float(speeds.get("1") or 0)
-                    zones["1"]["duration_s"] += int(round(pause_m / z1_speed)) if z1_speed > 0 else 0
+                    zones[pause_zone]["distance_m"] += int(round(pause_m))
+                    z1_speed = float(speeds.get(pause_zone) or 0)
+                    zones[pause_zone]["duration_s"] += int(round(pause_m / z1_speed)) if z1_speed > 0 else 0
 
                 if str(getattr(seg, "type", "")).upper() == "CORE":
                     main_parts = split_main_segments(getattr(seg, "text", ""))
@@ -1043,7 +1045,7 @@ def group_week_stats(plan, athletes, week_start: date_cls, pause_mode=None):
     zone_speed_counts = defaultdict(int)
     for a in athletes:
         speeds = ensure_full_zone_dict(a.get_zone_speed_mps())
-        for z in ("1", "2", "3", "4", "5", "6"):
+        for z in ("0", "1", "2", "3", "4", "5", "6"):
             try:
                 zone_speed_sums[z] += float(speeds[z])
                 zone_speed_counts[z] += 1
@@ -1051,11 +1053,11 @@ def group_week_stats(plan, athletes, week_start: date_cls, pause_mode=None):
                 pass
 
     avg_zone_speeds = {}
-    for z in ("1", "2", "3", "4", "5", "6"):
+    for z in ("0", "1", "2", "3", "4", "5", "6"):
         if zone_speed_counts[z] > 0:
             avg_zone_speeds[z] = zone_speed_sums[z] / zone_speed_counts[z]
         else:
-            avg_zone_speeds[z] = float(DEFAULT_ZONE_SPEED_MPS[z])
+            avg_zone_speeds[z] = float(ensure_full_zone_dict(DEFAULT_ZONE_SPEED_MPS)[z])
 
     zones = _empty_zone_bucket(avg_zone_speeds)
     alt_zones = _empty_alt_bucket()
@@ -1102,13 +1104,14 @@ def group_week_stats(plan, athletes, week_start: date_cls, pause_mode=None):
                         alt_zones[alt_zone]["duration_s"] += alt_duration_s
                     continue
 
+                pause_zone = "0" if getattr(slot, "running_zero_zone", False) else "1"
                 pause_m = active_pause_distance_m(
-                    getattr(seg, "text", ""), getattr(seg, "reps", 1), avg_zone_speeds.get("1"), pause_mode
+                    getattr(seg, "text", ""), getattr(seg, "reps", 1), avg_zone_speeds.get(pause_zone), pause_mode
                 )
                 if pause_m > 0:
-                    zones["1"]["distance_m"] += int(round(pause_m))
-                    z1_speed = float(avg_zone_speeds.get("1") or 0)
-                    zones["1"]["duration_s"] += int(round(pause_m / z1_speed)) if z1_speed > 0 else 0
+                    zones[pause_zone]["distance_m"] += int(round(pause_m))
+                    z1_speed = float(avg_zone_speeds.get(pause_zone) or 0)
+                    zones[pause_zone]["duration_s"] += int(round(pause_m / z1_speed)) if z1_speed > 0 else 0
 
                 if not zone or zone not in avg_zone_speeds:
                     continue

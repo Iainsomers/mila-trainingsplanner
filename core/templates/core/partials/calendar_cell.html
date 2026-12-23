@@ -63,8 +63,10 @@
              style="background-color:#ff7a00;"
            {% elif "strength" in ctl %}
              style="background-color:#d9d9d9;"
+           {% elif "z0" in ctl or "z 0" in ctl %}
+             style="background-color:#fcfcf7;"
            {% elif "z1" in ctl or "z 1" in ctl %}
-             style="background-color:#f8f8f0;"
+             style="background-color:#edede3;"
            {% elif "z2" in ctl or "z 2" in ctl or "tm" in ctl or "t m" in ctl %}
              style="background-color:#f7c6d0;"
            {% elif "z3" in ctl or "z 3" in ctl or "thm" in ctl or "t hm" in ctl %}
@@ -134,7 +136,7 @@
       if (ctl.includes(">") || ctl.includes("-")) return;
 
       var coreLines = Array.from(cell.querySelectorAll(".core-line[data-zone]")).filter(function(el) {
-        return /^[1-6]$/.test((el.dataset.zone || "").trim());
+        return /^[0-6]$/.test((el.dataset.zone || "").trim());
       });
       if (!coreLines.length) return;
 
@@ -182,7 +184,7 @@
       });
 
       var zoneColors = {
-        1: "#f8f8f0",
+        0: "#fcfcf7", 1: "#edede3",
         2: "#f7c6d0",
         3: "#f06f5f",
         4: "#bfe7bf",
