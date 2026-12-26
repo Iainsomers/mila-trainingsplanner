@@ -339,3 +339,6 @@ Regressietest in core.tests_zone_zero controleert een zichtbare Z0-pill naast de
 
 
 Migratie 0193 voegt de standaard uitgeschakelde Loopland-huisstijl toe aan CoachSettings. Gerichte regressie: core.tests_coach_settings_autosave.
+
+
+Loopland Individual Plans gebruikt de bestaande huisstijlcontainer; regressie in core.tests_coach_settings_autosave en core.tests_flex_week_loads. Geen migratie nodig.

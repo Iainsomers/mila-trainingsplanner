@@ -68,12 +68,15 @@ class CoachSettingsAutosaveTests(TestCase):
         payload = {"action": "autosave", "field": "loopland_style_enabled", "value": "on"}
         self.assertEqual(self.client.post(url, payload).status_code, 204)
         self.assertContains(self.client.get(url), stylesheet)
+        planner_url = reverse("flex_planner") + "?weeks=2"
+        self.assertContains(self.client.get(planner_url), 'class="container-fluid flex-planner-page"')
         self.client.force_login(athlete_user)
         self.assertContains(self.client.get(reverse("planning_overview"), follow=True), stylesheet)
         self.assertEqual(self.client.post(url, payload).status_code, 403)
         self.client.force_login(other)
         self.assertNotContains(self.client.get(url), "Loopland Gelderland style")
         self.assertNotContains(self.client.get(url), stylesheet)
+        self.assertNotContains(self.client.get(planner_url), 'class="container-fluid flex-planner-page"')
         self.assertEqual(self.client.post(url, payload).status_code, 403)
         self.client.logout()
         self.assertNotContains(self.client.get(reverse("login")), stylesheet)

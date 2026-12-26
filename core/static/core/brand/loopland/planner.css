@@ -344,3 +344,25 @@ body:has(.mila-team-branded) .mila-logout{position:absolute;z-index:1030}       
 body:has(.mila-team-branded):not(:has(.mila-logout))::before{content:none}
 body:has(.mila-team-branded):not(:has(.mila-logout)){background:#121a45}
 body:has(.race-filter-panel)::before{content:none}
+
+/* Individual Plans uses a light, opaque planning surface with the club header.
+   The table background fills the gaps below short or empty AM/PM cells. */
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .flex-planner-page {
+  width: 100%;
+  max-width: none;
+  color: var(--ll-ink);
+}
+.flex-planner-page .flex-athlete-picker,
+.flex-planner-page .flex-table-wrap,
+.flex-planner-page .flex-table,
+.flex-planner-page .flex-mobile-athlete-card {
+  background-color: #fff;
+}
+.flex-planner-page .flex-week-title h5 {
+  color: var(--ll-ink);
+}
+@media (max-width: 767.98px) {
+  .flex-planner-page .flex-toolbar > div { max-width: 100%; }
+  .flex-planner-page .flex-toolbar select { max-width: 100%; }
+  .flex-planner-page .flex-athlete-picker { min-width: 0; }
+}

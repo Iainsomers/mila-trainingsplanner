@@ -625,3 +625,6 @@ De Z0- en Z1-kaarten in Athlete Info houden dezelfde uitlijning van tempo, omrek
 
 
 De Loopland-huisstijl laadt lokale CSS, lettertypen en afbeeldingen alleen bij ingeschakelde Loopland-accounts. De gedeelde loginpagina behoudt de bestaande opmaak.
+
+
+Individual Plans gebruikt bij de Loopland-huisstijl een lichte, ondoorzichtige planner met de clubkop. De fasekleuren, zonepills en gele actuele week blijven leesbaar; de weektabellen scrollen horizontaal op mobiel.

@@ -1333,6 +1333,7 @@
 {% endblock %}
 
 {% block content %}
+{% if team_branding.loopland_style_enabled %}<div class="container-fluid flex-planner-page">{% endif %}
 
 <div class="d-flex align-items-center justify-content-between mb-2">
   <h2 class="mb-0">Individual Plans</h2>
@@ -1413,8 +1414,6 @@
   </div>
 </form>
 {% if individual_plans_day_cards %}</details>{% endif %}
-{% if show_zone_adjustments %}{% include "core/partials/adjust_zones_dialog.html" %}{% endif %}
-
 {% if selected_athletes %}
   {% if individual_plans_day_cards %}
     <div class="flex-mobile-planner" data-flex-mobile-planner data-today="{{ today|date:'Y-m-d' }}">
@@ -1704,6 +1703,8 @@
 {% else %}
   <div class="alert alert-info">Select one or more athletes.</div>
 {% endif %}
+{% if team_branding.loopland_style_enabled %}</div>{% endif %}
+{% if show_zone_adjustments %}{% include "core/partials/adjust_zones_dialog.html" %}{% endif %}
 {% if individual_plans_day_cards %}
   {% include "core/partials/flex_mobile_planner.html" %}
 {% endif %}
