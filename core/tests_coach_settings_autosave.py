@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import Athlete, CoachAccess, CoachEvaluationSharing, CoachSettings
+from core.models import Athlete, CoachAccess, CoachEvaluationSharing, CoachSettings, Team
 
 
 class CoachSettingsAutosaveTests(TestCase):
@@ -49,3 +49,35 @@ class CoachSettingsAutosaveTests(TestCase):
         self.assertContains(page, "Sara Janssen")
         self.assertContains(page, "sara de Vries")
         self.assertEqual(page.context["selected_athletes"][0].name, "Lynn van den Berg")
+
+    def test_loopland_style_is_opt_in_and_team_scoped(self):
+        users = get_user_model().objects
+        coach = users.create_user(username="loopland-coach", is_staff=True)
+        team = Team.objects.get(name="LLG")
+        settings = CoachSettings.objects.create(user=coach, team=team)
+        other = users.create_user(username="other-coach", is_staff=True)
+        CoachSettings.objects.create(user=other, team=Team.objects.get_or_create(name="Atverni")[0])
+        athlete_user = users.create_user(username="loopland-runner")
+        Athlete.objects.create(owner=coach, team=team, name="Loopland Runner", birth_year=2000, gender="X")
+        url = reverse("settings")
+        stylesheet = "core/brand/loopland/planner.css"
+        self.client.force_login(coach)
+        self.assertFalse(settings.loopland_style_enabled)
+        self.assertContains(self.client.get(url), "Loopland Gelderland style")
+        self.assertNotContains(self.client.get(url), stylesheet)
+        payload = {"action": "autosave", "field": "loopland_style_enabled", "value": "on"}
+        self.assertEqual(self.client.post(url, payload).status_code, 204)
+        self.assertContains(self.client.get(url), stylesheet)
+        self.client.force_login(athlete_user)
+        self.assertContains(self.client.get(reverse("planning_overview"), follow=True), stylesheet)
+        self.assertEqual(self.client.post(url, payload).status_code, 403)
+        self.client.force_login(other)
+        self.assertNotContains(self.client.get(url), "Loopland Gelderland style")
+        self.assertNotContains(self.client.get(url), stylesheet)
+        self.assertEqual(self.client.post(url, payload).status_code, 403)
+        self.client.logout()
+        self.assertNotContains(self.client.get(reverse("login")), stylesheet)
+        self.client.force_login(coach)
+        payload["value"] = "off"
+        self.assertEqual(self.client.post(url, payload).status_code, 204)
+        self.assertNotContains(self.client.get(url), stylesheet)

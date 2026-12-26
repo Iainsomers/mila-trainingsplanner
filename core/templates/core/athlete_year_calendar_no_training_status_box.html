@@ -3,7 +3,7 @@
 {% block title %}Athlete Diary{% endblock %}
 
 {% block extra_head %}
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if not team_branding.loopland_style_enabled %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endif %}
 <style>
   table.year-table {
     width: 100%;

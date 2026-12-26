@@ -336,3 +336,6 @@ Migrations 0191–0192 add separate coach/athlete display preferences and versio
 
 
 Regressietest in core.tests_zone_zero controleert een zichtbare Z0-pill naast de gecombineerde Z1-sessietotalen.
+
+
+Migratie 0193 voegt de standaard uitgeschakelde Loopland-huisstijl toe aan CoachSettings. Gerichte regressie: core.tests_coach_settings_autosave.

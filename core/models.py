@@ -30,6 +30,10 @@ class Team(models.Model):
     class Meta:
         ordering = ["name"]
 
+    @property
+    def is_loopland(self):
+        return self.name.strip().casefold() in {"llg", "team llg", "loopland gelderland", "team loopland gelderland"}
+
     def __str__(self):
         return self.name
 
@@ -115,6 +119,7 @@ class CoachSettings(models.Model):
     individual_plans_day_cards = models.BooleanField(default=False)
     split_z0_z1 = models.BooleanField(default=False)
     individual_plans_first_names_only = models.BooleanField(default=False)
+    loopland_style_enabled = models.BooleanField(default=False)
     individual_plans_weeks = models.PositiveSmallIntegerField(default=2)
     stats_overview_sort = models.CharField(max_length=40, blank=True, default="name")
 

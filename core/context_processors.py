@@ -48,13 +48,13 @@ def team_branding(request):
 
     athlete = _athlete_for_user(request.user)
     team = athlete.team if athlete else None
+    settings = (
+        CoachSettings.objects
+        .filter(user_id=athlete.owner_id if athlete else _active_coach_id(request))
+        .select_related("team")
+        .first()
+    )
     if team is None:
-        settings = (
-            CoachSettings.objects
-            .filter(user_id=athlete.owner_id if athlete else _active_coach_id(request))
-            .select_related("team")
-            .first()
-        )
         team = settings.team if settings else None
 
     if team is None:
@@ -72,6 +72,7 @@ def team_branding(request):
     return {
         "team_branding": {
             "name": team.name,
+            "loopland_style_enabled": bool(team.is_loopland and settings and settings.team and settings.team.is_loopland and settings.loopland_style_enabled),
             "color_1": team.color_1,
             "color_2": team.color_2,
             "logo_url": staticfiles_storage.url(logo_path) if logo_path else "",

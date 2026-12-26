@@ -772,3 +772,6 @@ Running Z0 is available in Athlete Info, training notation, Diary, Individual Pl
 
 
 De Z0/Z1-weergavevoorkeur voegt zones alleen samen in totalen; de training zelf toont de oorspronkelijke zoneopdracht.
+
+
+Coach Settings > Appearance biedt voor Team Loopland Gelderland een optionele huisstijl, standaard uit. Atleten volgen de instelling van hun eigen coach.

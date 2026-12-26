@@ -169,3 +169,6 @@ De afzonderlijke instelling Automatically match planned training staat standaard
 
 
 Alleen bevoegde coaches stellen Reorder training segments in Diary in. De instelling breidt de bestaande dagdeel- en datumrechten niet uit. De Diary-opslag gebruikt bij een uitgeschakelde atleetinstelling de bestaande volgorde.
+
+
+Alleen Loopland-coaches kunnen hun eigen Loopland-huisstijl wijzigen. Andere teams en atleten kunnen deze instelling niet wijzigen.

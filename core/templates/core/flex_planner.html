@@ -3,7 +3,7 @@
 {% block title %}Individual Plans{% endblock %}
 
 {% block extra_head %}
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if not team_branding.loopland_style_enabled %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endif %}
   <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
 
   <style>

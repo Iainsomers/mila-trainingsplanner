@@ -4,7 +4,7 @@
 {% block title %}Year Planner{% endblock %}
 
 {% block extra_head %}
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if not team_branding.loopland_style_enabled %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endif %}
 <style>
   .year-toolbar { gap: 0.5rem; }
   .year-day-weekday { display: block; margin-top: 3px; font-weight: 400; }

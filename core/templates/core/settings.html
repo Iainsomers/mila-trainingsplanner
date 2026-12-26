@@ -13,6 +13,13 @@
   <form method="post" class="card" id="coach-settings">
     {% csrf_token %}
     <div class="card-body">
+      {% if loopland_style_available %}
+      <h2 class="h5 mb-3">Appearance</h2>
+      <div class="form-check form-switch mb-4">
+        <input class="form-check-input" type="checkbox" role="switch" id="loopland-style-enabled" name="loopland_style_enabled" {% if loopland_style_enabled %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
+        <label class="form-check-label" for="loopland-style-enabled">Loopland Gelderland style</label>
+      </div>
+      {% endif %}
       <h2 class="h5 mb-3">Planning</h2>
       <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" role="switch" id="individual-plans-first-names-only" name="individual_plans_first_names_only" {% if individual_plans_first_names_only %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
@@ -152,6 +159,7 @@
             throw new Error(response.status === 400 ? await response.text() : "This setting could not be saved.");
           }
           errors.delete(field.name);
+          if (field.name === "loopland_style_enabled") window.location.reload();
         } catch (error) {
           errors.set(field.name, error.message || "This setting could not be saved.");
         }

@@ -151,6 +151,10 @@
       {% endif %}
       {% endif %}
     </style>
+    {% if team_branding.loopland_style_enabled and not request.path == "/accounts/login/" %}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="{% static 'core/brand/loopland/planner.css' %}">
+    {% endif %}
   </head>
 
   <body>

@@ -1,0 +1,346 @@
+/* Loopland Gelderland house style for MiLa Planner (on top of Bootstrap 5.3).
+   Load it LAST in <head>, only for the Loopland team. See README.md.
+   ":is(#ll, X)" gives a rule the weight of an id, so it wins from the per-page
+   styles without editing them. No element has the id "ll".
+   Training zones, race and status colours are left alone: they carry meaning. */
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
+
+:root{
+  --ll-ink:#0a0f2e; --ll-ink-3:#1c2658; --ll-lime:#c6f21b; --ll-paper:#f4f6fb;
+  --ll-line:#d9deec; --ll-muted:#5a6385; --ll-on-dark:#e8ebf7; --ll-tint:#f1f8d2;
+  --ll-head:"Barlow Condensed","Arial Narrow",sans-serif;
+  --ll-kit:linear-gradient(90deg,var(--ll-ink) 0%,#0b2560 30%,#07506f 66%,#077058 100%);
+  --ll-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+
+/* ---------- Base ---------- */
+body{background:var(--ll-ink);color:var(--ll-ink);font-family:var(--ll-body);
+  --bs-body-font-family:var(--ll-body);--bs-body-color:var(--ll-ink);--bs-border-radius:6px;
+  --bs-link-color:var(--ll-ink-3);--bs-link-color-rgb:28,38,88;--bs-link-hover-color-rgb:10,15,46}
+:is(#ll,.mila-team-branded){--mila-team-color-1:var(--ll-ink);--mila-team-color-2:var(--ll-ink);overflow-x:clip}   /* no min-height in vh: framed pages report their height, that would grow forever */
+:is(#ll,.mila-team-branded)::before{content:none}                    /* watermark: the logo is in the header now */
+/* Background, fixed while the page scrolls: navy with a blue blob (::before) and a green one (::after). Each blob is a square
+   box with four soft overlapping circles in it; turning and stretching that box makes the blob change shape. They circle
+   slowly on opposite sides, so both colours stay in view. Bright on login and start page, softer on the diary, calm on
+   the other pages. Only translate, rotate and scale are animated, so nothing is repainted. No movement in framed pages
+   (no logout button there) or for people who asked for less motion. */
+body:has(.mila-team-branded,.login-page)::before{--glow:rgb(20 66 150/.3);left:18vw}
+body:has(.mila-team-branded,.login-page)::after{--glow:rgb(7 120 94/.28);left:82vw}
+body:has(.athlete-year-calendar-page)::before{--glow:rgb(20 78 168/.36)}
+body:has(.athlete-year-calendar-page)::after{--glow:rgb(7 128 98/.38)}
+body:has(.login-page,.planning-page)::before{--glow:rgb(28 100 216/.52)}
+body:has(.login-page,.planning-page)::after{--glow:rgb(8 160 118/.52)}
+body:has(.mila-team-branded,.login-page)::before,body:has(.mila-team-branded,.login-page)::after{content:"";--d:max(86vw,84vh);position:fixed;z-index:-1;top:50vh;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);pointer-events:none;
+  background:radial-gradient(circle at 50% 50%,var(--glow),transparent 31%),radial-gradient(circle at 37% 40%,var(--glow),transparent 25%),radial-gradient(circle at 63% 60%,var(--glow),transparent 26%),radial-gradient(circle at 59% 34%,var(--glow),transparent 20%)}
+/* the dots of the club shirt, lightly over the blobs */
+html:has(.login-page,.planning-page)::after{content:"";position:fixed;z-index:-1;inset:0 -8vw;pointer-events:none;opacity:.42;background:url(img/kit-dots-soft.svg)}
+@keyframes ll-blue{0%{translate:0vw -0vh}6.25%{translate:2.4vw -10.7vh}12.5%{translate:9.1vw -19.8vh}18.75%{translate:19.1vw -25.9vh}25%{translate:31vw -28vh}31.25%{translate:42.9vw -25.9vh}37.5%{translate:52.9vw -19.8vh}43.75%{translate:59.6vw -10.7vh}50%{translate:62vw -0vh}56.25%{translate:59.6vw 10.7vh}62.5%{translate:52.9vw 19.8vh}68.75%{translate:42.9vw 25.9vh}75%{translate:31vw 28vh}81.25%{translate:19.1vw 25.9vh}87.5%{translate:9.1vw 19.8vh}93.75%{translate:2.4vw 10.7vh}100%{translate:0vw 0vh}}
+@keyframes ll-green{0%{translate:-0vw 0vh}6.25%{translate:-2.4vw 10.7vh}12.5%{translate:-9.1vw 19.8vh}18.75%{translate:-19.1vw 25.9vh}25%{translate:-31vw 28vh}31.25%{translate:-42.9vw 25.9vh}37.5%{translate:-52.9vw 19.8vh}43.75%{translate:-59.6vw 10.7vh}50%{translate:-62vw 0vh}56.25%{translate:-59.6vw -10.7vh}62.5%{translate:-52.9vw -19.8vh}68.75%{translate:-42.9vw -25.9vh}75%{translate:-31vw -28vh}81.25%{translate:-19.1vw -25.9vh}87.5%{translate:-9.1vw -19.8vh}93.75%{translate:-2.4vw -10.7vh}100%{translate:-0vw -0vh}}
+@keyframes ll-turn{to{rotate:360deg}}
+@keyframes ll-form{0%,100%{scale:1 1}25%{scale:1.35 .8}50%{scale:.95 1.25}75%{scale:1.2 .95}}
+@keyframes ll-kit{from{translate:-6vw 0}to{translate:6vw 0}}
+@media (prefers-reduced-motion:no-preference){
+  body:has(.mila-logout,.login-page)::before{animation:ll-blue 70s linear infinite,ll-turn 95s linear infinite,ll-form 32s ease-in-out infinite}
+  body:has(.mila-logout,.login-page)::after{animation:ll-green 70s linear infinite,ll-turn 120s linear infinite reverse,ll-form 38s ease-in-out -12s infinite}
+  html:has(.login-page,.planning-page)::after{animation:ll-kit 60s ease-in-out infinite alternate}
+}
+@media print{html::after,body::before,body::after{display:none}}
+:is(#ll,.mila-team-branded) .text-muted{color:var(--ll-muted)!important}
+:is(#ll,.mila-team-branded) :is(h1,h2,h3,h4,h5,h6){color:var(--ll-ink);font-family:var(--ll-head);font-weight:700;letter-spacing:.01em}
+:is(#ll,.mila-team-branded) :focus-visible{outline:3px solid #48bcf1;outline-offset:2px}
+
+/* ---------- Page header: navy band with the club shirt pattern and the logo ---------- */
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main){padding-top:0!important}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child{
+  position:relative;isolation:isolate;min-height:84px;align-items:flex-start!important;padding:24px 104px 18px 72px;margin-bottom:20px!important;color:var(--ll-on-dark)}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child::before{
+  content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);
+  background:url(img/kit-dots-navy-wide.svg) right top/1296px auto repeat-y,var(--ll-kit) right top/min(100%,1296px) 100% no-repeat,var(--ll-ink);border-bottom:3px solid var(--ll-lime)}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child::after{
+  content:"";position:absolute;left:0;top:14px;width:56px;height:56px;background:url(img/logo.png) center/contain no-repeat}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child :is(h1,h2){
+  color:#fff;font-size:clamp(1.6rem,1.2rem + 1.5vw,2.3rem);font-weight:800;line-height:1;text-transform:uppercase;margin:0}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child :is(.text-muted,summary,.year-legend-title){color:#cdd4ee!important}
+/* header buttons: outlined white */
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child .btn,
+.mila-logout .btn{color:#fff!important;background:rgb(10 15 46/.55)!important;border:1px solid rgb(255 255 255/.45)!important;font-size:.875rem;font-weight:600;min-height:36px;padding:6px 12px}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child .btn:hover,
+.mila-logout .btn:hover{color:var(--ll-ink)!important;background:var(--ll-lime)!important;border-color:var(--ll-lime)!important}
+.mila-logout{top:24px;right:12px}
+body:has(.mila-team-branded) .mila-logout{position:absolute;z-index:1030}         /* scrolls away with the header instead of covering tables */
+
+/* ---------- Light panel for the content, so every page stays readable on the dark background ---------- */
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main){position:relative;isolation:isolate;padding-bottom:20px!important;margin-bottom:28px}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .container{max-width:min(1320px,calc(100% - 32px));padding-inline:20px}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .container-fluid{width:calc(100% - 32px);padding-inline:16px}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main)::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--ll-paper);border-radius:0 0 10px 10px}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .planning-page::before{content:none}   /* start page: tiles straight on the pattern */
+:is(#ll,.athlete-year-calendar-page) .year-table{background:#fff}
+
+/* ---------- Buttons ---------- */
+:is(#ll,.mila-team-branded,.mila-logout) .btn{border-radius:6px;font-weight:600}
+:is(#ll,.mila-team-branded,.mila-logout) .btn:not(.btn-link){font-family:var(--ll-head);font-size:1.02rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+:is(#ll,.mila-team-branded,.mila-logout) .btn-sm:not(.btn-link){font-size:.95rem}
+:is(#ll,.mila-team-branded) :is(.btn-primary,.login-submit){color:var(--ll-ink)!important;background:var(--ll-lime);border-color:var(--ll-lime)}
+:is(#ll,.mila-team-branded) .btn-primary:is(:hover,:focus,:active){background:#b3dd10;border-color:#b3dd10}
+:is(#ll,.mila-team-branded) :is(.btn-outline-primary,.btn-outline-secondary){color:var(--ll-ink)!important;background:#fff;border-color:#b9c1da}
+:is(#ll,.mila-team-branded) :is(.btn-outline-primary,.btn-outline-secondary):hover{background:var(--ll-tint);border-color:var(--ll-ink)}
+:is(#ll,.mila-team-branded) :is(.btn-check:checked + .btn,.btn-outline-primary.active,.btn-group > .btn-primary){color:#fff!important;background:var(--ll-ink);border-color:var(--ll-ink)}
+:is(#ll,.mila-team-branded) .btn-link{color:var(--ll-ink-3)!important}
+:is(#ll,.mila-team-branded) .btn:disabled{opacity:.45}
+
+/* ---------- Cards, tabs, fields ---------- */
+:is(#ll,.mila-team-branded) :is(.card,.general-settings-card,.pr-time-group,.year-control-bar){background:#fff;border-color:var(--ll-line);border-radius:6px}
+:is(#ll,.mila-team-branded) .general-settings-card{border-top:3px solid var(--ll-ink)}
+:is(#ll,.mila-team-branded) :is(.general-settings-title,.pr-time-group-title,.connections-details > summary,.connections-details > summary::before){color:var(--ll-ink)}
+:is(#ll,.mila-team-branded) :is(.general-settings-title,.card-title,.h5){font-family:var(--ll-head);font-size:1.3rem;font-weight:700;line-height:1.15}
+:is(#ll,.mila-team-branded) .nav-tabs .nav-link{color:var(--ll-muted);font-weight:600;border:0;border-bottom:3px solid transparent;border-radius:0}
+:is(#ll,.mila-team-branded) .nav-tabs .nav-link:hover{color:var(--ll-ink)}
+:is(#ll,.mila-team-branded) .nav-tabs .nav-link.active{color:var(--ll-ink);background:none;border-bottom-color:var(--ll-lime)}
+:is(#ll,.mila-team-branded) :is(.form-control,.form-select):focus{border-color:var(--ll-ink-3);box-shadow:0 0 0 3px rgb(72 188 241/.35)}
+:is(#ll,.mila-team-branded) .form-check-input:checked{background-color:var(--ll-ink);border-color:var(--ll-ink)}
+:is(#ll,.mila-team-branded) .stats-summary-value{font-family:var(--ll-head);font-size:2.1rem;font-weight:800;line-height:1.1}
+
+/* ---------- Start page ---------- */
+:is(#ll,.planning-page) .planning-section{background:none;border:0;padding:0;margin-bottom:20px}
+:is(#ll,.planning-page) .planning-section-title{font-family:var(--ll-head);font-size:1.35rem;text-transform:uppercase;color:#fff}
+:is(#ll,.planning-page) .planning-more summary{color:var(--ll-lime)}
+:is(#ll,.mila-team-branded) .planning-card{background:rgb(18 26 69/.94);border:1px solid rgb(255 255 255/.14);border-left:4px solid var(--ll-lime);border-radius:6px}
+:is(#ll,.mila-team-branded) .planning-card :is(.card-title,.card-text){color:#fff}
+:is(#ll,.mila-team-branded) .planning-card:is(:hover,:focus-visible){background:var(--ll-lime);border-color:var(--ll-lime);transform:none;box-shadow:none}
+:is(#ll,.mila-team-branded) .planning-card:is(:hover,:focus-visible) :is(.card-title,.card-text){color:var(--ll-ink)}
+:is(#ll,.planning-page) .planning-card .card-title{font-size:1.75rem;text-transform:uppercase}
+:is(#ll,.planning-page) .planning-more .planning-card .card-title{font-size:1.3rem}
+:is(#ll,.planning-page) .planning-card .card-body{padding:12px 18px}
+:is(#ll,.planning-page) .planning-card-icon{display:none}              /* loose letters and symbols said little */
+
+/* ---------- Diary and year planner ---------- */
+:is(#ll,.athlete-year-calendar-page) :is(.year-table) thead th,
+:is(#ll,.year-planner-page) .year-table .year-month-row :is(th.year-month-head,.year-name-cell){background:var(--ll-ink);color:#fff;border-color:var(--ll-ink-3)}
+:is(#ll,.athlete-year-calendar-page) .year-table thead th{font-family:var(--ll-head);font-size:1.1rem;font-weight:700;text-transform:uppercase}
+:is(#ll,.athlete-year-calendar-page) .year-table .current-week td{background:var(--ll-tint)}
+:is(#ll,.athlete-year-calendar-page) .ayc-control-label{color:var(--ll-muted)}
+:is(#ll,.year-planner-page) .year-chunk-title{display:none}            /* the month is already in the table header below it */
+/* diary on a phone: current week and today in lime instead of yellow */
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-week-title{font-family:var(--ll-head);font-size:1.25rem;font-weight:700}
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-day-tab.is-active{background:var(--ll-ink);border-color:var(--ll-ink);color:#fff}
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-view-switch button[aria-pressed=true]{background:var(--ll-ink);border-color:var(--ll-ink);color:#fff}
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-overview-day[aria-current=date]{background:var(--ll-tint);border-color:#8fb000}
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-week.is-current-week .ayc-mobile-day{background:#fff;border-color:var(--ll-line)}
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-week.is-current-week .ayc-mobile-day-head{background:var(--ll-paper)}
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-week.is-current-week .ayc-mobile-day.is-today{background:#fff;border:2px solid #8fb000}
+:is(#ll,.athlete-year-calendar-page) .ayc-mobile-week.is-current-week .ayc-mobile-day.is-today .ayc-mobile-day-head{background:var(--ll-lime)}
+
+/* ---------- Phone ---------- */
+@media (max-width:767.98px){
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child{min-height:72px;padding:17px 84px 14px 54px}
+
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid){width:100%;max-width:100%;padding-inline:12px;margin-bottom:0}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main)::before{border-radius:0}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child::after{width:44px;height:44px}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child:has(> div > p){flex-wrap:wrap;gap:10px!important}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child > div:has(> p){flex:1 0 100%}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child p{margin-top:14px;margin-right:-72px;font-size:.9rem}
+  .mila-logout{top:17px}
+  :is(#ll,.planning-page) .planning-card{min-height:68px}
+}
+
+/* ==========================================================================
+   Dark pages, like the website: navy panels, dark fields, lime accents.
+   Only for the pages that were checked, recognised by something on them. Any
+   other page keeps the light panel above. To add a page: put a class or id
+   that only occurs there in this list.
+   ========================================================================== */
+:is(#ll,body):has(.athlete-year-calendar-page,.year-planner-page,.athlete-input-card,.weekly-distance-chart,.evaluation-matrix-answer,
+  .mila-page-content .card a[href^="/evaluations/"],#garmin-heading,#id_old_password,.race-filter-panel,.base-action-bar,.base-block){
+  --p1:#121a45; --p2:#1c2658; --field:#0d1438; --line:rgb(255 255 255/.14); --txt:#e8ebf7; --soft:#a9b2d3;
+  --bs-body-bg:var(--p1);--bs-body-color:var(--txt);--bs-emphasis-color:#fff;--bs-heading-color:#fff;--bs-border-color:var(--line);--bs-border-color-translucent:var(--line);
+  --bs-secondary-color:var(--soft);--bs-tertiary-bg:var(--p2);--bs-secondary-bg:var(--p2);--bs-link-color:var(--ll-lime);--bs-link-color-rgb:198,242,27;--bs-link-hover-color-rgb:220,255,90;
+  color:var(--txt);color-scheme:dark;
+
+  & .mila-team-branded{--mila-team-color-1:#fff;--mila-team-color-2:#fff}
+  & .mila-page-content > :is(.container,.container-fluid,main)::before{background:none}      /* no panel needed on the calm background */
+  & :is(h1,h2,h3,h4,h5,h6,.modal-title){color:#fff}
+  & :is(.text-muted,.form-text,.zone-range-note,.time-format-details,.time-entry-label,.evaluation-hint){color:var(--soft)!important}
+  & .text-danger{color:#ff9d8f!important}
+  & :is(.alert:not(.alert-danger,.alert-warning,.alert-success),.bg-light,.bg-white):not(.mila-logout *){background:var(--p2)!important;border-color:var(--line)!important;color:var(--txt)!important}
+  & :is(.session-summary-row,.session-feedback-row,.session-summary,.ayc-mobile-slot,.ayc-mobile-evaluation,.ayc-mobile-overview-slot *,.slotbox > *,.week-report-details > summary,.base-block *):not(.pill,.total-pill,input,select,.btn,.base-day-title){border-color:var(--line)}
+  & .table > :not(caption) > *{border-color:var(--line)}
+  & hr{border-color:var(--line)}
+
+  /* cards, windows */
+  & :is(.card,.general-settings-card,.pr-time-group,.year-control-bar,.year-selection,.year-selector-panel,.race-filter-panel,.base-block,.base-action-bar,.stats-summary > *,
+    .modal-content,.evaluation-dialog,.pending-evaluation-card,.report-form-section,.today-training-block,.race-distance-management,.dropdown-menu){
+    background:var(--p1)!important;border-color:var(--line)!important;color:var(--txt);box-shadow:none}
+  & :is(.modal-content,.evaluation-dialog,.pending-evaluation-card){border:1px solid var(--line);border-top:4px solid var(--ll-lime)!important;border-radius:8px}
+  & .mila-page-content [style*="background:#fff"]{background:var(--p1)!important;border-top:4px solid var(--ll-lime)}
+  & :is(.report-form-section,.today-training-block,.evaluation-training){background:var(--p2)!important;border-color:transparent!important;color:var(--txt)}
+  & :is(.modal-header,.modal-footer,.card-footer,.border,.border-bottom,.pending-evaluation-item,.pr-time-card){border-color:var(--line)!important}
+  & :is(.card-footer,.athlete-form-actions,.athlete-tabs-sticky,.ayc-mobile-toolbar){background:var(--p1)!important;border-color:var(--line)}
+  & .athlete-tabs-sticky{box-shadow:none}
+  & .btn-close{filter:invert(1) grayscale(1) brightness(2)}
+  & .general-settings-card{border-top:3px solid var(--ll-lime)!important}
+  & :is(.general-settings-title,.pr-time-group-title,.report-form-title,.race-month-heading,.connections-details > summary,.base-block > summary,.permission-subgroup-title){color:#fff;font-family:var(--ll-head);font-size:1.25rem;font-weight:700;letter-spacing:.02em}
+  & :is(.race-month-heading,.pr-time-group-title){text-transform:uppercase}
+  & :is(.connections-details > summary,.base-block > summary)::before{color:var(--ll-lime)}
+  & .connections-count{background:var(--p2);color:var(--txt)}
+  & :is(.base-block-summary-meta,.base-period-arrow){color:var(--soft)}
+  & .dropdown-item{color:var(--txt)} & .dropdown-item:hover{background:var(--p2);color:#fff}
+
+  /* forms */
+  & :is(.form-label,.ayc-control-label,.evaluation-body label,.fw-semibold){color:var(--soft);font-size:.82rem;font-weight:600}
+  & .ayc-control-label{letter-spacing:.06em}
+  & :is(.form-control,.form-select,.input-group-text,.today-comment-input,.today-comment-display,.year-select,
+    .mila-page-content input:is([type=text],[type=password],[type=number],[type=date],[type=email])):not(.report-status-select[class*=status-]){
+    background-color:var(--field);color:#fff;border:1px solid rgb(255 255 255/.26);border-radius:6px}
+  & .form-select{--bs-form-select-bg-img:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23c6f21b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e")}
+  & select option{background:var(--p1);color:#fff}
+  & ::placeholder{color:#7d88b4!important;opacity:1}
+  & :is(.form-control,.form-select,input,textarea):focus{border-color:var(--ll-lime)!important;box-shadow:0 0 0 3px rgb(198 242 27/.22)!important;outline:none}
+  & :is(.form-control,.form-select):disabled{background-color:var(--p2);color:var(--soft);border-color:transparent}
+  & .fixed-time-input .time-part{background:var(--field);color:#fff}
+  & .form-check-input:not(:checked){background-color:var(--field);border-color:rgb(255 255 255/.4)}
+  & .form-check-input:checked{background-color:var(--ll-lime);border-color:var(--ll-lime);
+    background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%230a0f2e' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e")}
+  & input[type=checkbox]:not(.form-check-input){accent-color:var(--ll-lime)}
+  & #id_old_password,& #id_new_password1,& #id_new_password2{display:block;width:100%;min-height:44px;padding:8px 12px}
+
+  /* buttons: lime = do it, outlined = the rest; the website's condensed capitals */
+  & .mila-page-content :is(.btn-outline-primary,.btn-outline-secondary,.btn-light){color:#fff!important;background:transparent;border-color:rgb(255 255 255/.4)}
+  & .mila-page-content :is(.btn-outline-primary,.btn-outline-secondary,.btn-light):hover{color:var(--ll-ink)!important;background:#fff;border-color:#fff}
+  & .mila-page-content :is(.btn-check:checked + .btn,.btn-outline-primary.active,.btn-group > .btn-primary){color:var(--ll-ink)!important;background:var(--ll-lime);border-color:var(--ll-lime)}
+  & .btn-link{color:var(--ll-lime)!important}
+  & .voice-comment-btn{background:var(--p2);color:#fff;border-color:var(--line)}
+  & .nav-tabs{border-color:var(--line)}
+  & .nav-tabs .nav-link{color:var(--soft);font-family:var(--ll-head);font-size:1.15rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+  & .nav-tabs .nav-link:is(:hover,.active){color:#fff}
+
+  /* ordinary tables (evaluations, zones and times) */
+  & .table{--bs-table-bg:transparent;--bs-table-color:var(--txt);--bs-table-border-color:var(--line);color:var(--txt)}
+  & :is(.table > thead,.table-light,.zones-times-table th){--bs-table-bg:var(--p2);--bs-table-color:#fff;background:var(--p2);color:#fff}
+  & :is(.table thead th,.zones-times-table thead th){font-family:var(--ll-head);font-size:1.05rem;letter-spacing:.02em;text-transform:uppercase}
+  & :is(.zones-times-table th,.zones-times-table td){border-color:var(--line)}
+
+  /* windows: the planner moves some of them out of the page to <body>, so they get their panel and buttons here */
+  & [role=dialog] > [style*=background]{background:var(--p1)!important;color:var(--txt);border-top:4px solid var(--ll-lime)}
+  & :is([role=dialog],.modal) .btn{font-family:var(--ll-head);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  & :is([role=dialog],.modal) :is(.btn-outline-primary,.btn-outline-secondary,.btn-light):not(.active){color:#fff!important;background:transparent;border-color:rgb(255 255 255/.4)}
+  & :is([role=dialog],.modal) :is(.btn-outline-primary,.btn-outline-secondary,.btn-light):not(.active):hover{color:var(--ll-ink)!important;background:#fff;border-color:#fff}
+  & :is([role=dialog],.modal) :is(.btn-primary,.btn-outline-primary.active){color:var(--ll-ink)!important;background:var(--ll-lime);border-color:var(--ll-lime)}
+  & .text-secondary{color:var(--soft)!important}
+  & .table-striped > tbody > tr:nth-of-type(odd) > *{--bs-table-bg-type:rgb(255 255 255/.05);--bs-table-color-type:var(--txt)}
+
+  /* recorded laps (Model E and F): the planner paints segment blocks and matched laps in light colours; a dark layer in
+     the colour of the segment covers them, so white text stays readable. --seg follows the planner's segmentShades; an
+     unknown shade gets a navy layer. */
+  & #suggestInputPlaceholderBody [style*="229, 241, 255"]{--seg:#173a78} & #suggestInputPlaceholderBody [style*="255, 230, 230"]{--seg:#5c2140}
+  & #suggestInputPlaceholderBody [style*="255, 240, 217"]{--seg:#5a3d22} & #suggestInputPlaceholderBody [style*="240, 229, 255"]{--seg:#42256e}
+  & #suggestInputPlaceholderBody [style*="225, 244, 231"]{--seg:#174a3f}
+  & #suggestInputPlaceholderBody [style*="border-top: 4px"]{box-shadow:inset 0 0 0 100vmax var(--seg,rgb(18 26 69/.8));border-radius:0 0 6px 6px}
+  & #suggestInputPlaceholderBody tbody tr[style*=background] > *{background:var(--seg,rgb(18 26 69/.8));color:#fff}
+  & #suggestInputPlaceholderBody :is(input[type=text],input:not([type]),textarea){background:var(--field)!important;color:#fff!important;border:1px solid rgb(255 255 255/.26);border-radius:6px;padding:4px 8px}
+  & #suggestInputPlaceholderBody > div{border-color:var(--line)!important}
+  & #suggestInputPlaceholderBody summary{color:var(--ll-lime)!important}
+
+  /* diary: the week table */
+  & .athlete-year-calendar-page .year-table{background:transparent;border-color:var(--line)}
+  & .athlete-year-calendar-page .year-table :is(th,td){border-color:var(--line)}
+  /* see-through cells: the fading background shows; only the sticky day names and week dates stay solid */
+  & .athlete-year-calendar-page .year-table td{background:rgb(255 255 255/.035)}
+  & .athlete-year-calendar-page .year-table .weekend-cell{background:rgb(10 15 46/.28)}
+  & .athlete-year-calendar-page .year-table :is(td.weeklabel,td.sumcol,td.week-report-col):not([class*=phase-]){background:rgb(10 15 46/.45)}
+  & .athlete-year-calendar-page .year-table td.weeklabel:not([class*=phase-]){background:#0c1436}
+  & .athlete-year-calendar-page td.weeklabel{color:#fff;font-family:var(--ll-head);font-size:1.25rem;line-height:1.15}
+  & .athlete-year-calendar-page td.weeklabel[class*=phase-]:not(.phase-recovery){color:var(--ll-ink)}
+  & .athlete-year-calendar-page td.weeklabel.phase-recovery{color:var(--ll-ink)}
+  & .athlete-year-calendar-page .year-table thead th{background:var(--ll-ink);border-bottom:3px solid var(--ll-lime);box-shadow:none}
+  & .athlete-year-calendar-page .year-table .current-week td{background:rgb(125 146 232/.2)}
+  & .athlete-year-calendar-page .year-table .current-week .weekend-cell{background:rgb(125 146 232/.12)}
+  /* weeks apart: a dark gap and a bright line above each week, every other week (four rows each) a lighter tint, the current week in lime */
+  & .athlete-year-calendar-page .year-table tbody tr:not(.current-week):is(:nth-child(8n+5),:nth-child(8n+6),:nth-child(8n+7),:nth-child(8n+8)) td:not(.weeklabel,.sumcol,.week-report-col){background:rgb(255 255 255/.1)}
+  & .athlete-year-calendar-page .year-table tbody tr:not(.current-week):is(:nth-child(8n+5),:nth-child(8n+6),:nth-child(8n+7),:nth-child(8n+8)) td.weekend-cell{background:rgb(255 255 255/.055)}
+  & .athlete-year-calendar-page .year-table .week-start-row td{border-top:14px solid #060a22;box-shadow:inset 0 2px 0 #7d92e8}
+  & .athlete-year-calendar-page .year-table .week-start-row.current-week td{box-shadow:inset 0 3px 0 var(--ll-lime)}
+  & .athlete-year-calendar-page .year-table .current-week td.weeklabel{box-shadow:inset 5px 0 0 var(--ll-lime),inset 0 3px 0 var(--ll-lime)}
+  & :is(.slotbox,.report-preview-half){background:transparent}
+  & .report-preview-half:is(:hover,:focus-visible){background:rgb(255 255 255/.08);outline:1px solid var(--ll-lime)}
+  & :is(.daypart-label,.week-report-summary-label,.ayc-mobile-slot-label,.ayc-mobile-total-label,.ayc-mobile-evaluation-hint,.ayc-mobile-empty,.ayc-mobile-rest,.pending-evaluation-training){color:var(--soft)}
+  & :is(.session-km-label,.session-alt-label,.report-preview-rpe,.today-training-title){color:#fff}
+  & .report-preview-text{color:#cdd4ee}
+  & :is(.pill,.total-pill,.session-zone-pill,.base-slot-value):not(.pill-important-race){color:#10142c}   /* training zones keep their own light colours, so dark text */
+  & .sumcol [style*="color:#000"]{color:#fff!important}
+  & .week-report-details > summary{border-color:var(--line)}
+  & .slotbox :is(.pill-race-pending){color:#8a4300} & .slotbox .pill-race-target-pending{color:#990000}
+  & .check-status-toggle.status-none{background:transparent;border-color:rgb(255 255 255/.45);color:#fff}
+  & .week-report-indicator:not(.has-content){background:rgb(255 255 255/.16)!important;border-color:rgb(255 255 255/.3)}
+  & :is(.week-report-box,.week-report-field){color:#10142c;color-scheme:light}
+  & .week-report-box .week-report-field{background:rgb(255 255 255/.72);border:0}
+  & :is(.check-status-menu,.check-status-option){background:var(--p2);color:#fff;border-color:var(--line)}
+  & .check-status-option:hover{background:var(--ll-ink)}
+  & .daily-vitals-grid{background:rgb(255 255 255/.07)}
+  & .daily-vital-input{background:transparent;color:#fff;border:0}
+  & .watch-source-indicator:not([class*=" watch-"]){color:var(--soft)} & .watch-source-indicator.watch-pending{color:#ff9d8f} & .watch-source-indicator.watch-matched{color:#6fe0a2}
+
+  /* diary on a phone */
+  & .ayc-mobile-week-title{color:#fff}
+  & .ayc-mobile-view-switch{background:var(--field)} & .ayc-mobile-view-switch button{color:var(--soft)}
+  & .ayc-mobile-view-switch button[aria-pressed=true]{background:var(--ll-lime);border-color:var(--ll-lime);color:var(--ll-ink)}
+  & :is(.ayc-mobile-summary,.ayc-mobile-day,.ayc-mobile-overview-day){background:rgb(255 255 255/.05)!important;border-color:var(--line)!important;color:var(--txt);box-shadow:none}
+  & .ayc-mobile-total{color:#fff}
+  & .ayc-mobile-overview-km{color:#fff}
+  & .ayc-mobile-overview-day[aria-current=date]{background:rgb(125 146 232/.22)!important;border-color:var(--ll-lime)!important}
+  & .ayc-mobile-overview-slot.is-framed{background:rgb(255 255 255/.05);border-color:var(--line)}
+  & .ayc-mobile-overview-status{color:#8fcdf5} & .ayc-mobile-overview-status.is-done{color:#6fe0a2} & .ayc-mobile-overview-status.is-not-done{color:#ff9d8f} & .ayc-mobile-overview-status.is-adjusted{color:#ffb869}
+  & .ayc-mobile-day-tab{background:var(--p1);border-color:var(--line);color:var(--txt)}
+  & .ayc-mobile-day-tab.is-active{background:var(--ll-lime);border-color:var(--ll-lime);color:var(--ll-ink)}
+  & .ayc-mobile-week .ayc-mobile-day .ayc-mobile-day-head{background:var(--p2);color:#fff;font-family:var(--ll-head);font-size:1.2rem}
+  & .ayc-mobile-week.is-current-week .ayc-mobile-day.is-today{border:2px solid var(--ll-lime)!important}
+  & .ayc-mobile-week.is-current-week .ayc-mobile-day.is-today .ayc-mobile-day-head{background:var(--ll-lime);color:var(--ll-ink)}
+
+  /* year planner */
+  & .year-planner-page .year-table-wrap{background:var(--p1);border-color:var(--line)}
+  & .year-planner-page .year-table :is(th,td){border-color:var(--line)}
+  & .year-planner-page .year-table th{background:var(--p2);color:#fff}
+  & .year-planner-page .year-table th.year-day-head{color:#cdd4ee}
+  & .year-planner-page .year-table .year-month-row :is(th.year-month-head,.year-name-cell){background:var(--ll-ink);color:#fff;font-family:var(--ll-head);font-size:1.05rem;letter-spacing:.02em;text-transform:uppercase}
+  & .year-planner-page :is(.year-name-cell,.year-cell,.year-row-actions,.year-coach-row .year-name-cell,.year-coach-row .year-cell){background:var(--p1);color:#fff}
+  & .year-planner-page :is(.year-basis-row .year-name-cell,.year-basis-row .year-cell){background:#20306f}
+  & .year-planner-page :is(.year-row-copy,.year-row-paste,.year-selection-tab){background:var(--p2);color:#fff;border-color:var(--line)}
+  & .year-planner-page .year-selection-tab.is-active{background:var(--ll-lime);color:var(--ll-ink)}
+
+  /* race calendar */
+  & .race-list-item{background:var(--p1);border-top-color:var(--line);border-right-color:var(--line);border-bottom-color:var(--line);color:#fff}
+  & .race-list-item:hover{background:var(--p2);box-shadow:none}
+  & :is(.race-list-date,.race-distance-participants){color:var(--soft)} & .race-list-open{color:var(--ll-lime)}
+  & .race-month-table :is(th,td){border-color:var(--line)} & .race-month-table th,& .race-entry-head{background:var(--p2);color:#fff}
+  & .race-month-table td{background:var(--p1);color:#fff} & .race-month-table td.outside-month{background:var(--ll-ink);color:var(--soft)} & .race-day-cell:hover{background:var(--p2)}
+  & .race-filter-panel > summary{color:#fff}
+
+  /* base planning and ideal week */
+  & .base-day-column{background:var(--p1);border-color:var(--line)}
+  & .base-day-title{background:var(--ll-ink);color:#fff;border-color:var(--ll-lime);font-family:var(--ll-head);font-size:1.1rem;text-transform:uppercase}
+  & .base-slot-button{background:var(--p1);border-color:var(--line);color:var(--txt)} & .base-slot-button:not(:disabled):hover{background:var(--p2)}
+  & .base-slot-empty .base-slot-value{color:var(--soft)}
+
+  /* zone cards in the settings */
+  & .zone-card{background:var(--p2)!important;border-right-color:var(--line);border-bottom-color:var(--line);border-left-color:var(--line)}
+
+  /* stats chart: total and ACWR are navy and black in the planner, invisible on navy */
+  & .weekly-distance-chart .axis-label{fill:var(--soft)} & .weekly-distance-chart .stats-km-grid-line{stroke:rgb(255 255 255/.1)} & .weekly-distance-chart .stats-axis-spine{stroke:rgb(255 255 255/.3)}
+  & .weekly-distance-chart :is(.stats-km-bar,.stats-series-point){stroke:var(--p1)}
+  & .weekly-distance-chart .stats-acwr-band-low{fill:#17305f} & .weekly-distance-chart .stats-acwr-band-normal{fill:#17413f} & .weekly-distance-chart .stats-acwr-band-high{fill:#43264d}
+  & .stats-km-bar[fill="#172b6b"]{fill:#7d92e8}
+  & [data-stats-series="total-km"] .zone-key,& .zone-key:is([style*="#172b6b"],[style*="23, 43, 107"]){background:#7d92e8!important}
+  & .weekly-distance-chart :is([stroke="#111111"],[stroke="#111"],[stroke="#000"],[stroke="#000000"],[stroke="#212529"]){stroke:var(--ll-lime)}
+  & .weekly-distance-chart :is([fill="#111111"],[fill="#111"],[fill="#000"],[fill="#000000"],[fill="#212529"]){fill:var(--ll-lime)}
+  & .zone-key:is([style*="#111"],[style*="#000"],[style*="#212529"]){background:var(--ll-lime)!important}
+  & .zone-key{border-color:transparent}
+}
+/* pages shown in a frame inside another page: no pattern, no panel of their own */
+body:has(.mila-team-branded):not(:has(.mila-logout))::before{content:none}
+body:has(.mila-team-branded):not(:has(.mila-logout)){background:#121a45}
+body:has(.race-filter-panel)::before{content:none}

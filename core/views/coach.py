@@ -10824,6 +10824,10 @@ def settings_view(request):
     settings_owner = _active_coach_user(request)
     can_edit_settings = request.user.id == settings_owner.id
     coach_settings, _ = CoachSettings.objects.get_or_create(user=settings_owner)
+    loopland_style_available = bool(
+        (request.user.is_staff or request.user.is_superuser)
+        and coach_settings.team and coach_settings.team.is_loopland
+    )
     shared_coaches = list(
         CoachAccess.objects
         .filter(owner=settings_owner)
@@ -10837,6 +10841,8 @@ def settings_view(request):
             return HttpResponse("Only the coach can change these settings.", status=403)
         coach_settings.detailed_camps_enabled = (request.POST.get("detailed_camps_enabled") == "on")
         coach_settings.zone_adjustments_enabled = request.POST.get("zone_adjustments_enabled") == "on"
+        if loopland_style_available:
+            coach_settings.loopland_style_enabled = request.POST.get("loopland_style_enabled") == "on"
         coach_settings.split_z0_z1 = request.POST.get("split_z0_z1") == "on"
         coach_settings.individual_plans_first_names_only = request.POST.get("individual_plans_first_names_only") == "on"
         coach_settings.focus_points_enabled = (request.POST.get("focus_points_enabled") == "on")
@@ -10858,7 +10864,7 @@ def settings_view(request):
             "evaluation_sharing_enabled",
             "detailed_camps_enabled",
             "zone_adjustments_enabled",
-            "individual_plans_first_names_only", "split_z0_z1",
+            "individual_plans_first_names_only", "split_z0_z1", "loopland_style_enabled",
             "focus_points_enabled",
             "live_sharing_training_schedules",
             "see_session_km",
@@ -10909,6 +10915,8 @@ def settings_view(request):
         "zone_adjustments_enabled": coach_settings.zone_adjustments_enabled,
         "individual_plans_first_names_only": coach_settings.individual_plans_first_names_only,
         "split_z0_z1": coach_settings.split_z0_z1,
+        "loopland_style_available": loopland_style_available,
+        "loopland_style_enabled": coach_settings.loopland_style_enabled,
         "focus_points_enabled": coach_settings.focus_points_enabled,
         "live_sharing_training_schedules": coach_settings.live_sharing_training_schedules,
         "see_session_km": coach_settings.see_session_km,
@@ -10926,12 +10934,17 @@ def _autosave_coach_setting(request):
     value = request.POST.get("value", "").strip()
     toggles = {
         "detailed_camps_enabled", "focus_points_enabled", "live_sharing_training_schedules",
-        "zone_adjustments_enabled", "individual_plans_first_names_only", "split_z0_z1",
+        "zone_adjustments_enabled", "individual_plans_first_names_only", "split_z0_z1", "loopland_style_enabled",
         "see_session_km", "evaluations_enabled", "under_dev_enabled",
         "training_evaluation_pain_enabled", "evaluation_sharing_enabled",
     }
     if request.user.pk != _active_coach_user(request).pk:
         return HttpResponse("Only the coach can change these settings.", status=403)
+
+    if field == "loopland_style_enabled":
+        settings = CoachSettings.objects.filter(user=request.user).select_related("team").first()
+        if not ((request.user.is_staff or request.user.is_superuser) and settings and settings.team and settings.team.is_loopland):
+            return HttpResponse("Forbidden", status=403)
 
     if field in toggles and value in {"on", "off"}:
         update = {field: value == "on"}

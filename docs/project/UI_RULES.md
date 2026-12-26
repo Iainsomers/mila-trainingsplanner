@@ -622,3 +622,6 @@ De Z0/Z1-uitsplitsing bepaalt uitsluitend de totalen en zoneoverzichten. De inge
 
 
 De Z0- en Z1-kaarten in Athlete Info houden dezelfde uitlijning van tempo, omrekeneenheid en HR als Z2–Z5. De twee bereiklabels staan samen onder de invoervelden.
+
+
+De Loopland-huisstijl laadt lokale CSS, lettertypen en afbeeldingen alleen bij ingeschakelde Loopland-accounts. De gedeelde loginpagina behoudt de bestaande opmaak.
