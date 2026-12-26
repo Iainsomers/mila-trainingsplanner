@@ -661,8 +661,6 @@ def calendar_view(request):
             f"Z6: {_fmt_min(z_time_s['6'])}/{_pct(z_time_s['6'], total_time_s)}\n"
             f"Race: {_fmt_min(race_time_s)}/{_pct(race_time_s, total_time_s)}"
         )
-        if show_evaluated_totals:
-            sum_pct_tooltip = "Evaluated / weekly total\n" + sum_pct_tooltip
 
         has_z = {z: (z_m[z] > 0) for z in ("0", "1", "2", "3", "4", "5", "6")}
         has_race = (race_m > 0)
@@ -735,8 +733,8 @@ def calendar_view(request):
     week_phases_enabled = bool(getattr(selected_plan, "week_phases_enabled", False)) if selected_plan else False
     weekcolors_enabled = True
     show_all_zones = True
-    show_t_totals = bool(request.session.get("show_t_totals", getattr(settings, "show_t_totals", True)))
-    show_all_t_totals = bool(request.session.get("show_all_t_totals", getattr(settings, "show_all_t_totals", True)))
+    show_t_totals = bool(request.session.get("show_t_totals", getattr(coach_settings, "show_t_totals", True)))
+    show_all_t_totals = bool(request.session.get("show_all_t_totals", getattr(coach_settings, "show_all_t_totals", True)))
 
     return render(
         request,

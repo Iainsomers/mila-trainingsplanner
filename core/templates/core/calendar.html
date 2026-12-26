@@ -275,6 +275,7 @@
 {% with highlight_current_week=True %}
   {% now "Y-m-d" as today_str %}
 
+  {% if team_branding.loopland_style_enabled %}<div class="table-responsive calendar-scroll">{% endif %}
   <table>
     <thead>
       <tr>
@@ -881,6 +882,7 @@
       {% endfor %}
     </tbody>
   </table>
+  {% if team_branding.loopland_style_enabled %}</div>{% endif %}
 
   <div id="modal-container"></div>
 {% endwith %}

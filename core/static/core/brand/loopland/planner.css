@@ -54,30 +54,30 @@ html:has(.login-page,.planning-page)::after{content:"";position:fixed;z-index:-1
 :is(#ll,.mila-team-branded) :focus-visible{outline:3px solid #48bcf1;outline-offset:2px}
 
 /* ---------- Page header: navy band with the club shirt pattern and the logo ---------- */
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main){padding-top:0!important}
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child{
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main,.calendar-page){padding-top:0!important}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child{
   position:relative;isolation:isolate;min-height:84px;align-items:flex-start!important;padding:24px 104px 18px 72px;margin-bottom:20px!important;color:var(--ll-on-dark)}
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child::before{
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child::before{
   content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:100vw;transform:translateX(-50%);
   background:url(img/kit-dots-navy-wide.svg) right top/1296px auto repeat-y,var(--ll-kit) right top/min(100%,1296px) 100% no-repeat,var(--ll-ink);border-bottom:3px solid var(--ll-lime)}
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child::after{
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child::after{
   content:"";position:absolute;left:0;top:14px;width:56px;height:56px;background:url(img/logo.png) center/contain no-repeat}
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child :is(h1,h2){
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child :is(h1,h2){
   color:#fff;font-size:clamp(1.6rem,1.2rem + 1.5vw,2.3rem);font-weight:800;line-height:1;text-transform:uppercase;margin:0}
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child :is(.text-muted,summary,.year-legend-title){color:#cdd4ee!important}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child :is(.text-muted,summary,.year-legend-title){color:#cdd4ee!important}
 /* header buttons: outlined white */
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child .btn,
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child .btn,
 .mila-logout .btn{color:#fff!important;background:rgb(10 15 46/.55)!important;border:1px solid rgb(255 255 255/.45)!important;font-size:.875rem;font-weight:600;min-height:36px;padding:6px 12px}
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child .btn:hover,
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child .btn:hover,
 .mila-logout .btn:hover{color:var(--ll-ink)!important;background:var(--ll-lime)!important;border-color:var(--ll-lime)!important}
 .mila-logout{top:24px;right:12px}
 body:has(.mila-team-branded) .mila-logout{position:absolute;z-index:1030}         /* scrolls away with the header instead of covering tables */
 
 /* ---------- Light panel for the content, so every page stays readable on the dark background ---------- */
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main){position:relative;isolation:isolate;padding-bottom:20px!important;margin-bottom:28px}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main,.calendar-page){position:relative;isolation:isolate;padding-bottom:20px!important;margin-bottom:28px}
 :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .container{max-width:min(1320px,calc(100% - 32px));padding-inline:20px}
 :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .container-fluid{width:calc(100% - 32px);padding-inline:16px}
-:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main)::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--ll-paper);border-radius:0 0 10px 10px}
+:is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main,.calendar-page)::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--ll-paper);border-radius:0 0 10px 10px}
 :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .planning-page::before{content:none}   /* start page: tiles straight on the pattern */
 :is(#ll,.athlete-year-calendar-page) .year-table{background:#fff}
 
@@ -137,14 +137,14 @@ body:has(.mila-team-branded) .mila-logout{position:absolute;z-index:1030}       
 
 /* ---------- Phone ---------- */
 @media (max-width:767.98px){
-  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child{min-height:72px;padding:17px 84px 14px 54px}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child{min-height:72px;padding:17px 84px 14px 54px}
 
   :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid){width:100%;max-width:100%;padding-inline:12px;margin-bottom:0}
-  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main)::before{border-radius:0}
-  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main) > .d-flex:first-child::after{width:44px;height:44px}
-  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child:has(> div > p){flex-wrap:wrap;gap:10px!important}
-  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child > div:has(> p){flex:1 0 100%}
-  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > * > .d-flex:first-child p{margin-top:14px;margin-right:-72px;font-size:.9rem}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > :is(.container,.container-fluid,main,.calendar-page)::before{border-radius:0}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child::after{width:44px;height:44px}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child:has(> div > p){flex-wrap:wrap;gap:10px!important}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child > div:has(> p){flex:1 0 100%}
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded > :is(.container,.container-fluid,main,.calendar-page),.mila-logout ~ .mila-page-content.mila-team-branded > .race-calendar-page > .race-calendar-shell) > .d-flex:first-child p{margin-top:14px;margin-right:-72px;font-size:.9rem}
   .mila-logout{top:17px}
   :is(#ll,.planning-page) .planning-card{min-height:68px}
 }
@@ -155,7 +155,7 @@ body:has(.mila-team-branded) .mila-logout{position:absolute;z-index:1030}       
    other page keeps the light panel above. To add a page: put a class or id
    that only occurs there in this list.
    ========================================================================== */
-:is(#ll,body):has(.athlete-year-calendar-page,.year-planner-page,.athlete-input-card,.weekly-distance-chart,.evaluation-matrix-answer,
+:is(#ll,body:not(.loopland-coach)):has(.athlete-year-calendar-page,.year-planner-page,.athlete-input-card,.weekly-distance-chart,.evaluation-matrix-answer,
   .mila-page-content .card a[href^="/evaluations/"],#garmin-heading,#id_old_password,.race-filter-panel,.base-action-bar,.base-block){
   --p1:#121a45; --p2:#1c2658; --field:#0d1438; --line:rgb(255 255 255/.14); --txt:#e8ebf7; --soft:#a9b2d3;
   --bs-body-bg:var(--p1);--bs-body-color:var(--txt);--bs-emphasis-color:#fff;--bs-heading-color:#fff;--bs-border-color:var(--line);--bs-border-color-translucent:var(--line);
@@ -163,7 +163,7 @@ body:has(.mila-team-branded) .mila-logout{position:absolute;z-index:1030}       
   color:var(--txt);color-scheme:dark;
 
   & .mila-team-branded{--mila-team-color-1:#fff;--mila-team-color-2:#fff}
-  & .mila-page-content > :is(.container,.container-fluid,main)::before{background:none}      /* no panel needed on the calm background */
+  & .mila-page-content > :is(.container,.container-fluid,main,.calendar-page)::before{background:none}      /* no panel needed on the calm background */
   & :is(h1,h2,h3,h4,h5,h6,.modal-title){color:#fff}
   & :is(.text-muted,.form-text,.zone-range-note,.time-format-details,.time-entry-label,.evaluation-hint){color:var(--soft)!important}
   & .text-danger{color:#ff9d8f!important}
@@ -365,4 +365,74 @@ body:has(.race-filter-panel)::before{content:none}
   .flex-planner-page .flex-toolbar > div { max-width: 100%; }
   .flex-planner-page .flex-toolbar select { max-width: 100%; }
   .flex-planner-page .flex-athlete-picker { min-width: 0; }
+}
+
+/* Coach workspaces contain many existing light tables, input groups and status
+   colours. Keep their work surface opaque, with the navy club header. The
+   start page retains the dark team design. */
+body.loopland-coach:not(:has(> .mila-page-content > .planning-page)) {
+  background: var(--ll-paper);
+  color: var(--ll-ink);
+  color-scheme: light;
+}
+body.loopland-coach:not(:has(> .mila-page-content > .planning-page))::before,
+body.loopland-coach:not(:has(> .mila-page-content > .planning-page))::after {
+  content: none;
+}
+.loopland-coach .mila-page-content > .calendar-page {
+  width: 100%;
+  padding-inline: 16px;
+}
+/* The coach switch and its help text sit directly on the dark home page. */
+:is(#ll,.loopland-coach .planning-page > form) :is(.text-muted,.form-text) {
+  color: var(--ll-on-dark) !important;
+}
+/* The editable General Plans name uses a transparent field in the header. */
+:is(#ll,.loopland-coach .trainer-planning-page) .trainer-title-input {
+  color: #fff;
+  caret-color: #fff;
+}
+:is(#ll,.loopland-coach .trainer-planning-page) .trainer-title-input:focus {
+  color: var(--ll-ink);
+  caret-color: var(--ll-ink);
+}
+.loopland-coach .trainer-planning-table,
+.loopland-coach .calendar-page .calendar-scroll > table {
+  background-color: #fff;
+}
+@media (max-width: 767.98px) {
+  .loopland-coach .trainer-planning-table { min-width: 920px; }
+  .loopland-coach .calendar-page .calendar-scroll > table { min-width: 1000px; }
+  body.loopland-coach .mila-page-content > :is(.container,.container-fluid,main,.calendar-page) > .d-flex:first-child,
+  body.loopland-coach .race-calendar-shell > .d-flex:first-child {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .loopland-coach .mila-page-content > :is(.container,.container-fluid,main,.calendar-page) > .d-flex:first-child > *,
+  .loopland-coach .race-calendar-shell > .d-flex:first-child > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .loopland-coach .mila-page-content > :is(.container,.container-fluid,main,.calendar-page) > .d-flex:first-child select {
+    max-width: 100%;
+  }
+  .loopland-coach .trainer-planning-page .trainer-title-input { max-width: 100%; }
+}
+@media print {
+  body.loopland-coach { background: #fff !important; color: #000 !important; }
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .trainer-planning-page {
+    width: 100%;
+    max-width: none;
+    padding: 0 !important;
+  }
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .trainer-planning-page > .d-flex:first-child {
+    color: #000;
+    min-height: 0;
+    padding: 0;
+    margin-bottom: 8px !important;
+  }
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .trainer-planning-page::before,
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .trainer-planning-page > .d-flex:first-child::before,
+  :is(#ll,.mila-logout ~ .mila-page-content.mila-team-branded) > .trainer-planning-page > .d-flex:first-child::after { content: none; }
+  .loopland-coach .trainer-planning-table { min-width: 0; }
 }

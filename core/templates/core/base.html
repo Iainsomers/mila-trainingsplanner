@@ -151,13 +151,13 @@
       {% endif %}
       {% endif %}
     </style>
-    {% if team_branding.loopland_style_enabled and not request.path == "/accounts/login/" %}
+    {% if team_branding.loopland_style_enabled and request.resolver_match.url_name != "login" %}
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="{% static 'core/brand/loopland/planner.css' %}">
     {% endif %}
   </head>
 
-  <body>
+  <body{% if team_branding.loopland_style_enabled and request.resolver_match.url_name != "login" %}{% if request.user.is_staff or request.user.is_superuser %} class="loopland-coach"{% endif %}{% endif %}>
     {% if request.user.is_authenticated and not embedded %}
       <form method="post" action="{% url 'logout' %}" class="mila-logout">
         {% csrf_token %}

@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from core.models import Athlete, CoachAccess, CoachEvaluationSharing, CoachSettings, Team
+from core.models import Athlete, CoachAccess, CoachEvaluationSharing, CoachSettings, Team, TrainingPlan
 
 
 class CoachSettingsAutosaveTests(TestCase):
@@ -68,13 +68,45 @@ class CoachSettingsAutosaveTests(TestCase):
         payload = {"action": "autosave", "field": "loopland_style_enabled", "value": "on"}
         self.assertEqual(self.client.post(url, payload).status_code, 204)
         self.assertContains(self.client.get(url), stylesheet)
-        planner_url = reverse("flex_planner") + "?weeks=2"
-        self.assertContains(self.client.get(planner_url), 'class="container-fluid flex-planner-page"')
+        plan = TrainingPlan.objects.create(owner=coach, name="Coach week", plan_kind=TrainingPlan.PLAN_KIND_TRAINER)
+        athlete = Athlete.objects.get(owner=coach, name="Loopland Runner")
+        coach_routes = [
+            ("planning_overview", []), ("trainer_planning", []),
+            ("trainer_planning_detail", [plan.pk]), ("coach_athletes", []),
+            ("coach_athlete_edit", [athlete.pk]), ("coach_groups", []),
+            ("trainer_stats", []), ("trainer_athlete_stats", [athlete.pk]),
+            ("year_planner", []), ("evaluations", []),
+            ("coach_tools", []), ("daily_overview", []), ("daily_overview_other", []),
+            ("race_calendar", []), ("coach_saved_trainings", []), ("settings", []),
+            ("standard_strength_list", []), ("track_timer", []), ("garmin_connections", []),
+        ]
+        for name, args in coach_routes:
+            with self.subTest(page=name):
+                page = self.client.get(reverse(name, args=args), follow=True)
+                self.assertContains(page, 'class="loopland-coach"')
+                self.assertContains(page, stylesheet)
+        legacy = TrainingPlan.objects.create(owner=coach, name="Coach legacy calendar")
+        calendar_page = self.client.get(reverse("calendar") + f"?plan={legacy.pk}")
+        self.assertContains(calendar_page, 'class="loopland-coach"')
+        self.assertContains(calendar_page, 'class="table-responsive calendar-scroll"')
+        general_page = self.client.get(reverse("trainer_planning_detail", args=[plan.pk]) + "?weeks=2")
+        self.assertContains(general_page, 'class="trainer-planning-table"', count=2)
+        diary_page = self.client.get(reverse("athlete_year_calendar") + f"?athlete={athlete.pk}", follow=True)
+        self.assertContains(diary_page, 'class="loopland-coach"')
+        self.assertContains(diary_page, 'athlete-year-calendar-page')
+        planner_url = reverse("flex_planner") + f"?weeks=2&athletes={athlete.pk}"
+        planner_page = self.client.get(planner_url)
+        self.assertContains(planner_page, 'class="loopland-coach"')
+        self.assertContains(planner_page, 'class="container-fluid flex-planner-page"')
+        self.assertContains(planner_page, 'class="flex-table"', count=2)
         self.client.force_login(athlete_user)
-        self.assertContains(self.client.get(reverse("planning_overview"), follow=True), stylesheet)
+        athlete_page = self.client.get(reverse("planning_overview"), follow=True)
+        self.assertContains(athlete_page, stylesheet)
+        self.assertNotContains(athlete_page, 'class="loopland-coach"')
         self.assertEqual(self.client.post(url, payload).status_code, 403)
         self.client.force_login(other)
         self.assertNotContains(self.client.get(url), "Loopland Gelderland style")
+        self.assertNotContains(self.client.get(url), 'class="loopland-coach"')
         self.assertNotContains(self.client.get(url), stylesheet)
         self.assertNotContains(self.client.get(planner_url), 'class="container-fluid flex-planner-page"')
         self.assertEqual(self.client.post(url, payload).status_code, 403)

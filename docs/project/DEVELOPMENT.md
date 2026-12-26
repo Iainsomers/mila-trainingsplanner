@@ -342,3 +342,8 @@ Migratie 0193 voegt de standaard uitgeschakelde Loopland-huisstijl toe aan Coach
 
 
 Loopland Individual Plans gebruikt de bestaande huisstijlcontainer; regressie in core.tests_coach_settings_autosave en core.tests_flex_week_loads. Geen migratie nodig.
+
+
+Loopland-coachwerkvlakken gebruiken een expliciete bodyklasse. Gerichte regressie in core.tests_coach_settings_autosave controleert de belangrijkste coachroutes, General Plans en de scheiding van atleten en andere teams. Geen migratie nodig.
+
+De legacy Training Calendar had een ongedefinieerde Diary-variabele in de weektooltip. Die is verwijderd en de T-totalen gebruiken de bestaande coachinstellingen; de volledige weektotalen en hun tooltip worden weer gerenderd.

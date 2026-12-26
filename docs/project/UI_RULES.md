@@ -628,3 +628,6 @@ De Loopland-huisstijl laadt lokale CSS, lettertypen en afbeeldingen alleen bij i
 
 
 Individual Plans gebruikt bij de Loopland-huisstijl een lichte, ondoorzichtige planner met de clubkop. De fasekleuren, zonepills en gele actuele week blijven leesbaar; de weektabellen scrollen horizontaal op mobiel.
+
+
+Loopland-coachpagina’s gebruiken een licht, ondoorzichtig werkvlak met donkerblauwe clubkop. Het startscherm behoudt de donkere tegels; de atletenweergave behoudt de eigen huisstijl. General Plans behoudt de zone-/fasekleuren en gele actuele week, kan op mobiel horizontaal scrollen en behoudt de compacte afdrukopmaak.
