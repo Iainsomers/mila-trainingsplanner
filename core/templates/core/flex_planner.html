@@ -1338,7 +1338,6 @@
 <div class="d-flex align-items-center justify-content-between mb-2">
   <h2 class="mb-0">Individual Plans</h2>
   <div class="d-flex gap-2 flex-wrap align-items-center">
-    {% include "core/partials/planner_paste_undo.html" %}
     <a href="{% url 'planning_overview' %}" class="btn btn-sm btn-outline-secondary">Back</a>
 
   </div>
@@ -1415,6 +1414,9 @@
   </div>
 </form>
 {% if individual_plans_day_cards %}</details>{% endif %}
+<div class="d-flex justify-content-end mb-1">
+  {% include "core/partials/planner_paste_undo.html" %}
+</div>
 {% if selected_athletes %}
   {% if individual_plans_day_cards %}
     <div class="flex-mobile-planner" data-flex-mobile-planner data-today="{{ today|date:'Y-m-d' }}">

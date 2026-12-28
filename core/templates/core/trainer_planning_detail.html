@@ -568,8 +568,6 @@
 
     <a class="btn btn-outline-secondary" href="{% url 'trainer_planning_detail' plan.id %}?date={{ next_week|date:'Y-m-d' }}&weeks={{ visible_weeks }}">Next week</a>
 
-    {% include "core/partials/planner_paste_undo.html" %}
-
     <div class="d-flex align-items-end gap-2 ms-lg-3">
       <div class="form-check mb-2">
         <input
@@ -588,6 +586,9 @@
         <label class="form-label mb-1">CD m</label>
         <input id="trainerAutoCdM" type="number" min="0" step="100" class="form-control form-control-sm" value="{{ plan.auto_cd_m }}" style="width: 6.5rem;">
       </div>
+    </div>
+    <div class="ms-auto">
+      {% include "core/partials/planner_paste_undo.html" %}
     </div>
   </div>
 
