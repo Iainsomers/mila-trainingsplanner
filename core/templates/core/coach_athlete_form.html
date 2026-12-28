@@ -695,6 +695,12 @@
               </section>
 
               {% if not self_view %}
+              {% if athlete.owner_id == request.user.id and not self_view %}
+              <section class="general-settings-card general-settings-card-wide">
+                <div class="general-settings-title">Athlete data</div>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'athlete_data' athlete.id %}">Export or delete athlete data</a>
+              </section>
+              {% endif %}
               <section class="general-settings-card">
                 <h6 class="general-settings-title">Planner permissions</h6>
                 <div class="form-check"><input class="form-check-input" type="checkbox" id="year_planner_training_enabled" name="year_planner_training_enabled" {% if form.year_planner_training_enabled %}checked{% endif %}><label class="form-check-label" for="year_planner_training_enabled">Periodisation and race calendar</label></div>

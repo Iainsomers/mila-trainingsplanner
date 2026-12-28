@@ -11,7 +11,7 @@ def _normalize_athlete_login_value(value):
     return re.sub(r"[^a-z0-9]", "", (value or "").strip().lower())
 
 
-def _athlete_for_user(user):
+def _login_candidates(user):
     candidates = []
 
     username = (getattr(user, "username", "") or "").strip()
@@ -33,6 +33,11 @@ def _athlete_for_user(user):
         candidates.append(email)
         candidates.append(email.split("@", 1)[0])
 
+    return candidates
+
+
+def _athlete_for_user(user):
+    candidates = _login_candidates(user)
     for candidate in candidates:
         athlete = Athlete.objects.filter(name__iexact=candidate.strip()).first()
         if athlete:

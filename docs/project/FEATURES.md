@@ -1,5 +1,11 @@
 # Functionele onderdelen
 
+## Vertrekkende atleet
+
+Athlete settings → General → Athlete data opent de export en verwijdering. Download eerst de ZIP, vóór wijziging van groepen of schema’s. MiLa.xlsx bevat opgeslagen trainingsversies, segmenten, belasting, weekstatistieken, dagboek, evaluaties, vitals, eigen reacties bij een herkenbare login, wedstrijddeelname, wedstrijdverslagen, PR’s en horlogegegevens. De map FIT bevat beschikbare originele uploads. Lange waarden staan in Details. Controleer het onversleutelde archief en deel het via een beveiligd kanaal. MiLa verzendt niets.
+
+Open de pagina na ontvangst opnieuw in dezelfde sessie. Bevestig ontvangst en vul de exacte naam en, indien aanwezig, de onafhankelijk gecontroleerde gebruikersnaam in. Zonder gevonden login is een aparte bevestiging nodig. Na uitloggen is opnieuw exporteren vereist. De verwijdering wist gekoppelde records, lokale koppelingen, de bevestigde login en selectie-ID’s. Garmin, Oura en COROS krijgen een intrekkingsverzoek. Controleer externe toestemmingen ook bij de providers, met name Polar en mySASY. Back-ups, gedeelde schema’s, vrije tekst, losse foto’s en alleen op naam bewaarde Match-records vallen buiten de automatische opschoning.
+
 - Standard Strength ondersteunt lange oefenbeschrijvingen. Bij te lange invoer in Name, Sets of Reps toont het formulier een melding en bewaart het de ingevulde velden voor correctie.
 
 - De individuele Stats-pagina heeft een Workload–Vitals-schakelaar. Vitals toont vier dagelijkse meetreeksen in één grafiek over 2, 4, 6 of 10 weken, standaard 4. Een meetpunt toont de datum en exacte waarde.

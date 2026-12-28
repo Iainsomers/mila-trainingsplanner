@@ -12642,17 +12642,6 @@ def coach_assignment_edit_view(request, plan_id: int):
 
 
 # -----------------------------
-# Athletes DELETE
-# -----------------------------
-@login_required
-@require_http_methods(["POST"])
-def coach_athlete_delete_view(request, athlete_id: int):
-    athlete = get_object_or_404(_filter_owned(Athlete.objects.all(), request), id=athlete_id)
-    athlete.delete()
-    return redirect("coach_athletes")
-
-
-# -----------------------------
 # Groups DELETE
 # -----------------------------
 @login_required

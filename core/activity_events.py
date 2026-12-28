@@ -83,7 +83,7 @@ def record_daily_vital(sender, instance, created, **kwargs):
         detail=" · ".join(values) or "Daily vitals saved without values.",
         actor=instance.updated_by,
         source=_actor_source(instance.updated_by, "Import"),
-        metadata={"date": instance.date.isoformat()},
+        metadata={"date": str(instance.date)},
     )
 
 

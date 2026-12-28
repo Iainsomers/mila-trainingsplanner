@@ -1,5 +1,7 @@
 # Actuele status
 
+Atleetexport en gecontroleerd verwijderen staan in core/athlete_archive.py en core/views/athlete_data.py. De Excel-export gebruikt openpyxl. Geen migratie nodig. Regressies staan in core.tests_athlete_data. De koppeling van profielen aan logins blijft naamgebaseerd.
+
 - 27 november — De losse Watch Training-regels zijn uit Quick Coach Report gehaald. Het klokje blijft bij de training beschikbaar.
 
 - 26 november — Garmin E toont één doorlopend Alternative-blok vanaf één minuut als minuten en seconden (bijvoorbeeld 19′14″), ook zonder bruikbare lapzone. De exacte meetduur blijft in de Watch-gegevens. Een oude secondenpreview kan bij heropenen worden herberekend.

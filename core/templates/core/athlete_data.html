@@ -1,0 +1,55 @@
+{% extends "core/base.html" %}
+{% block title %}Athlete data · MiLa{% endblock %}
+{% block extra_head %}{% if not team_branding.loopland_style_enabled %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endif %}{% endblock %}
+{% block content %}
+<main class="container py-3" style="max-width:42rem;overflow-wrap:anywhere">
+{% if deleted %}
+  <h1 class="h5">Athlete deleted</h1>
+  <p>The profile, linked records and local connections have been removed.</p>
+  {% if failed %}<p class="alert alert-warning">Revoke access manually. Removal was not confirmed by {{ failed|join:", " }}.</p>{% endif %}
+  <p>Ask the athlete to check app permissions with each provider. External accounts and backups are separate.</p>
+  <a href="{% url 'dashboard' %}">Dashboard</a>
+{% else %}
+  <a class="small" href="{% url 'coach_athlete_edit' athlete.id %}">← Athlete settings</a>
+  <h1 class="h5 mt-3">Athlete data · {{ athlete.name }}</h1>
+  <section class="card card-body mb-3">
+    <h2 class="h6">1. Export athlete data</h2>
+    <p class="small">Download the Excel workbook and available original FIT files before changing group assignments. Group history depends on current memberships.</p>
+    <p class="small">Check the contents and recipient before sharing securely. The ZIP is unencrypted and may contain health and location data. Nothing is sent automatically.</p>
+    <form method="post" action="{% url 'athlete_data' athlete.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-primary btn-sm">Download ZIP</button>
+    </form>
+  </section>
+  <section class="card card-body">
+    <h2 class="h6">2. Delete athlete permanently</h2>
+    {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+    {% if problem %}<p class="small mb-0">{{ problem }}</p>
+    {% elif not exported %}
+      <p class="small">After downloading, return here in the same login session once the athlete confirms receipt.</p>
+      <a class="small" href="{% url 'athlete_data' athlete.pk %}">Check download and continue</a>
+    {% else %}
+    <details {% if error %}open{% endif %}>
+      <summary class="text-danger">Review permanent deletion</summary>
+      <p class="small mt-2">This removes the profile, linked records, local connections{% if has_login %} and the login including its wishes and likes{% endif %}. Shared plans, backups and external accounts remain. Ask the athlete to revoke provider permissions. This cannot be undone.</p>
+      <form method="post" action="{% url 'coach_athlete_delete' athlete.pk %}" autocomplete="off">
+        {% csrf_token %}
+        <label class="form-label d-block">Type the full name <strong>{{ athlete.name }}</strong>
+          <input class="form-control form-control-sm" name="name" required>
+        </label>
+        {% if has_login %}
+        <label class="form-label d-block">Verify the athlete’s username independently and type it here
+          <input class="form-control form-control-sm" name="login" required>
+        </label>
+        {% else %}
+        <label class="d-block mb-2"><input type="checkbox" name="no_login" value="yes" required> No matching login found. I verified this athlete has no login.</label>
+        {% endif %}
+        <label class="d-block mb-3"><input type="checkbox" name="received" value="yes" required> The athlete confirmed receipt of the complete archive.</label>
+        <button class="btn btn-danger btn-sm">Delete athlete permanently</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+{% endif %}
+</main>
+{% endblock %}

@@ -364,6 +364,10 @@ def revoke_connection(athlete):
         connection = GarminConnection.objects.filter(athlete=athlete).first()
         Athlete.objects.filter(pk=athlete.pk).update(garmin_ai_withdrawn_at=timezone.now())
         GarminConnection.objects.filter(athlete=athlete).delete()
+    return unregister_garmin(connection)
+
+
+def unregister_garmin(connection, timeout=10):
     if not connection:
         return True
     try:
@@ -372,10 +376,10 @@ def revoke_connection(athlete):
             refreshed = requests.post(TOKEN_URL, data={
                 "grant_type": "refresh_token", "refresh_token": connection.refresh_token,
                 "client_id": settings.GARMIN_CLIENT_ID, "client_secret": settings.GARMIN_CLIENT_SECRET,
-            }, timeout=10)
+            }, timeout=timeout)
             refreshed.raise_for_status()
             token = refreshed.json()["access_token"]
-        response = requests.delete(REGISTRATION_URL, headers={"Authorization": f"Bearer {token}"}, timeout=10)
+        response = requests.delete(REGISTRATION_URL, headers={"Authorization": f"Bearer {token}"}, timeout=timeout)
         return response.status_code in (200, 204, 404)
     except (requests.RequestException, ValueError, KeyError, TypeError):
         return False

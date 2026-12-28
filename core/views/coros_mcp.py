@@ -234,13 +234,20 @@ def coros_mcp_disconnect(request):
         return HttpResponseForbidden()
     connection = CorosMCPConnection.objects.filter(athlete=athlete).first()
     if connection:
-        try:
-            requests.post(BASE + "/oauth2/revoke", data={"token":connection.refresh_token or connection.access_token,
-                "client_id":connection.client_id}, timeout=10)
-        except requests.RequestException:
-            pass
+        unregister_coros(connection)
         connection.delete()
     return redirect("coros_mcp")
+
+
+def unregister_coros(connection, timeout=10):
+    try:
+        response = requests.post(BASE + "/oauth2/revoke", data={
+            "token": connection.refresh_token or connection.access_token,
+            "client_id": connection.client_id,
+        }, timeout=timeout)
+        return response.status_code in (200, 204)
+    except requests.RequestException:
+        return False
 
 
 def _rpc(connection, payload, session=None):

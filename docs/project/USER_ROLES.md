@@ -1,5 +1,7 @@
 # Gebruikersrollen en toegang
 
+Alleen de eigenaar van het atleetprofiel kan Athlete data openen. View as geeft geen toegang, ook niet met bewerkrechten. Verwijdering van een gekoppeld account vereist daarnaast auth.delete_user. Een onduidelijke naamkoppeling, beschermde login of risico op meeverwijderen van schema’s of gegevens van andere atleten blokkeert de verwijdering. Controleer bij een blokkade de accountgegevens en rechten met een beheerder.
+
 - De individuele Vitals-pagina in Stats volgt de bestaande Daily vitals-instelling en zichtbaarheid per coach. Een atleet kan uitsluitend de eigen vitals zien.
 
 - Stats is een gewone coach-View, onafhankelijk van Under Dev. Het coachoverzicht volgt de bestaande actieve coachfilter. Elke atleet kan de eigen grafiek via de Stats-tegel openen, ongeacht openstaande evaluaties. Atleten hebben geen toegang tot het teamoverzicht of andermans grafiek.

@@ -1,3 +1,4 @@
+from core.views.athlete_data import athlete_data, coach_athlete_delete_view
 from core.views.missing_schedule import missing_schedule_view
 from core.views.garmin_f import garmin_type_f_ayc_view
 from core.views.training_photos import training_photo, training_slot_photo
@@ -72,7 +73,6 @@ from core.views.coach import (
     coach_groups_view,
     coach_group_create_view,
     coach_group_edit_view,
-    coach_athlete_delete_view,
     coach_group_delete_view,
     coach_assignments_view,
     coach_assignment_edit_view,
@@ -267,6 +267,7 @@ urlpatterns = [
     path("athlete/settings/", athlete_settings_view, name="athlete_settings"),
     path("coach/meeting-requests/dismiss/", dismiss_meeting_requests_view, name="dismiss_meeting_requests"),
     path("coach/athletes/<int:athlete_id>/target-prs/", coach_athlete_target_prs_view, name="coach_athlete_target_prs"),
+    path("coach/athletes/<int:athlete_id>/data/", athlete_data, name="athlete_data"),
     path("coach/athletes/<int:athlete_id>/delete/", coach_athlete_delete_view, name="coach_athlete_delete"),
 
     # Coach: Groups CRUD

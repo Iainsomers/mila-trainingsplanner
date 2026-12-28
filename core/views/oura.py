@@ -54,17 +54,21 @@ def _athlete_user(request):
 def revoke_oura_connection(athlete):
     """Revoke the remote token when possible and always remove local credentials."""
     connection = OuraConnection.objects.filter(athlete=athlete).first()
-    if not connection:
-        return
+    if connection:
+        unregister_oura(connection)
+        connection.delete()
+
+
+def unregister_oura(connection, timeout=10):
     try:
-        requests.get(
+        response = requests.get(
             "https://api.ouraring.com/oauth/revoke",
             params={"access_token": connection.access_token},
-            timeout=10,
+            timeout=timeout,
         )
+        return response.status_code in (200, 204)
     except requests.RequestException:
-        pass
-    connection.delete()
+        return False
 
 
 def _refresh_oura_token(connection):
