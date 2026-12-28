@@ -1386,15 +1386,18 @@
     </div>
   </div>
 
-  {% if selected_group or selected_group_value == "all" %}
-    <div class="d-flex align-items-center gap-2 small text-secondary mb-1">
+  <div class="d-flex align-items-center gap-2 small text-secondary mb-1">
+    {% if selected_group or selected_group_value == "all" %}
       <span>{% if selected_group %}Group: <b>{{ selected_group.name }}</b>{% elif selected_group_value == "all" %}Group: <b>all</b>{% endif %}</span>
       <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 small"
               style="font-size: .75rem; min-height: 26px;"
               onclick="resetFlexAthleteChoices(this.form, {{ max_athletes }});"
               {% if not selected_athletes %}disabled{% endif %}>Reset choices</button>
+    {% endif %}
+    <div class="ms-auto">
+      {% include "core/partials/planner_paste_undo.html" %}
     </div>
-  {% endif %}
+  </div>
   <div class="flex-athlete-picker">
     {% for athlete in athletes %}
       <label class="small">
@@ -1414,9 +1417,6 @@
   </div>
 </form>
 {% if individual_plans_day_cards %}</details>{% endif %}
-<div class="d-flex justify-content-end mb-1">
-  {% include "core/partials/planner_paste_undo.html" %}
-</div>
 {% if selected_athletes %}
   {% if individual_plans_day_cards %}
     <div class="flex-mobile-planner" data-flex-mobile-planner data-today="{{ today|date:'Y-m-d' }}">
