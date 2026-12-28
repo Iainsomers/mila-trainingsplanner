@@ -11,10 +11,13 @@ from django.views.decorators.http import require_GET, require_http_methods
 from django.core.cache import cache
 from django.db.models import Q
 from django.db import transaction
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
 
 from core.alternative import split_alternative_segments
 from core.models import (
     TrainingSlot,
+    PlannerPasteUndo,
     TrainingSegment,
     SavedTrainingTemplate,
     StandardStrengthProgram,
@@ -25,6 +28,7 @@ from core.models import (
     RaceEntry,
     CoachAccess,
 )
+from core.planner_undo import PasteUndoRecorder, can_undo_paste, restore_paste
 from core.parser import parse_segment_text
 from core.training_text import normalize_watch_main_text, split_main_segments
 from core.watch_processing import save_processed_main_reps
@@ -933,6 +937,7 @@ def week_copy(request, yyyy, mm, dd):
 
 
 @require_http_methods(["POST"])
+@transaction.atomic
 def week_paste(request, yyyy, mm, dd):
     selected_plan = _get_selected_plan(request)
     forbid_owner = _forbid_if_not_plan_owner(request, selected_plan)
@@ -950,6 +955,7 @@ def week_paste(request, yyyy, mm, dd):
     if not isinstance(days_payload, dict):
         return HttpResponse("Invalid week clipboard", status=400)
 
+    undo = PasteUndoRecorder(request, PlannerPasteUndo.GENERAL, selected_plan)
     for offset, day in enumerate(_week_days(week_start)):
         offset_key = str(offset)
         day_slots = days_payload.get(offset_key) or {}
@@ -961,6 +967,7 @@ def week_paste(request, yyyy, mm, dd):
             if not isinstance(segs, list):
                 segs = []
 
+            undo.remember(day, slot_index)
             base_slot, _ = TrainingSlot.objects.get_or_create(
                 plan=selected_plan,
                 athlete=None,
@@ -998,7 +1005,8 @@ def week_paste(request, yyyy, mm, dd):
             from core.segment_order import apply_segment_order
             apply_segment_order(base_slot, clipboard.get("orders", {}).get(str(offset) + ":" + str(slot_index)))
 
-    _bump_stats_version()
+    undo.finish()
+    transaction.on_commit(_bump_stats_version)
 
     resp = HttpResponse("")
     resp["HX-Refresh"] = "true"
@@ -1137,6 +1145,7 @@ def slot_copy(request, yyyy, mm, dd, slot_index):
 
 
 @require_http_methods(["POST"])
+@transaction.atomic
 def slot_paste(request, yyyy, mm, dd, slot_index):
     selected_plan = _get_selected_plan(request)
 
@@ -1166,6 +1175,12 @@ def slot_paste(request, yyyy, mm, dd, slot_index):
     forbid = None if _is_flex_planner_plan(selected_plan) else _forbid_if_athlete_not_in_plan(selected_plan, athlete)
     if forbid:
         return forbid
+
+    scope = PlannerPasteUndo.INDIVIDUAL if _is_flex_source(request) else PlannerPasteUndo.GENERAL
+    if _is_athlete_year_source(request):
+        scope = ""
+    undo = PasteUndoRecorder(request, scope, selected_plan, athlete)
+    undo.remember(d, slot_index)
 
     if athlete:
         slot, _ = TrainingSlot.objects.get_or_create(date=d, slot_index=slot_index, plan=selected_plan, athlete=athlete)
@@ -1220,7 +1235,8 @@ def slot_paste(request, yyyy, mm, dd, slot_index):
     apply_segment_order(slot, clipboard.get("segment_order"))
     save_processed_main_reps(slot)
 
-    _bump_stats_version()
+    undo.finish()
+    transaction.on_commit(_bump_stats_version)
 
     cell_template = "core/partials/trainer_planning_cell.html" if _is_trainer_planning_plan(selected_plan) else "core/partials/calendar_cell.html"
     cell_context = {"day": d, "slot": slot, "slot_index": slot_index, "oob": True, "selected_plan": selected_plan}
@@ -1291,6 +1307,7 @@ def flex_week_copy(request):
 
 
 @require_http_methods(["POST"])
+@transaction.atomic
 def flex_week_paste(request):
     clipboard = request.session.get("flex_week_clipboard")
     if not isinstance(clipboard, dict) or not isinstance(clipboard.get("days"), list):
@@ -1307,6 +1324,7 @@ def flex_week_paste(request):
     forbid = _forbid_if_not_plan_owner(request, write_plan)
     if forbid:
         return forbid
+    undo = PasteUndoRecorder(request, PlannerPasteUndo.INDIVIDUAL, write_plan, athlete)
     days = clipboard["days"]
     now = timezone.now()
     for offset, day_data in enumerate(days[:7]):
@@ -1317,6 +1335,7 @@ def flex_week_paste(request):
             item = day_data.get(str(slot_index), day_data.get(slot_index))
             if not isinstance(item, dict) or item.get("skip"):
                 continue
+            undo.remember(day, slot_index)
             slot, _ = TrainingSlot.objects.get_or_create(
                 date=day, slot_index=slot_index, plan=write_plan, athlete=athlete
             )
@@ -1352,9 +1371,26 @@ def flex_week_paste(request):
             from core.segment_order import apply_segment_order
             apply_segment_order(slot, item.get("segment_order"))
             save_processed_main_reps(slot)
-    _bump_stats_version()
+    undo.finish()
+    transaction.on_commit(_bump_stats_version)
     request.session.pop("flex_week_clipboard", None)
     request.session.modified = True
+    return HttpResponse("", headers={"HX-Refresh": "true"})
+
+
+@login_required
+@require_http_methods(["POST"])
+@transaction.atomic
+def planner_paste_undo(request, token):
+    get_user_model().objects.select_for_update().get(pk=request.user.pk)
+    undo = PlannerPasteUndo.objects.select_for_update().filter(user=request.user, token=token).first()
+    if undo is None:
+        return HttpResponse("No recent paste to undo. Reload the page.", status=409)
+    if not can_undo_paste(request, undo.scope, undo.plan, undo.athlete):
+        return HttpResponse("Forbidden", status=403)
+    if not restore_paste(undo):
+        return HttpResponse("The destination has changed since the paste. Undo is no longer safe.", status=409)
+    transaction.on_commit(_bump_stats_version)
     return HttpResponse("", headers={"HX-Refresh": "true"})
 
 

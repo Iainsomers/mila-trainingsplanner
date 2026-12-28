@@ -1241,6 +1241,36 @@ class TrainingSegment(models.Model):
             raise ValidationError("This segment must have text, for example '6×1000m' or an alternative.")
 
 
+class PlannerPasteUndo(models.Model):
+    """The latest successful paste in each planner for one coach."""
+
+    GENERAL = "general"
+    INDIVIDUAL = "individual"
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    scope = models.CharField(max_length=16, choices=[(GENERAL, "General Plans"), (INDIVIDUAL, "Individual Plans")])
+    plan = models.ForeignKey(TrainingPlan, on_delete=models.CASCADE)
+    athlete = models.ForeignKey(Athlete, null=True, blank=True, on_delete=models.CASCADE)
+    token = models.UUIDField(default=uuid.uuid4, unique=True)
+    before = models.JSONField(default=dict)
+    after = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "scope"], name="unique_planner_paste_undo_scope")]
+
+    @property
+    def target_label(self):
+        keys = sorted(self.before)
+        if not keys:
+            return ""
+        target = self.athlete.name if self.athlete_id else self.plan.name
+        first, index = keys[0].split("/")
+        if len(keys) == 1:
+            return f"{target} · {first} {'AM' if index == '1' else 'PM'}"
+        last = keys[-1].split("/")[0]
+        return f"{target} · {first} – {last}"
+
+
 class TrainingLog(models.Model):
     slot = models.ForeignKey(TrainingSlot, on_delete=models.CASCADE, related_name="logs")
     athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE, related_name="logs")

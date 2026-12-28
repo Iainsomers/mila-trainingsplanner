@@ -1,0 +1,26 @@
+<button type="button" class="btn btn-sm btn-outline-secondary" id="planner-paste-undo"
+        style="font-size:.75rem; min-height:26px; padding:2px 8px;"
+        {% if planner_undo %}data-undo-url="{% url 'planner_paste_undo' planner_undo.token %}"
+        title="Undo last paste: {{ planner_undo.target_label }}" aria-label="Undo last paste: {{ planner_undo.target_label }}"{% else %}disabled title="No recent paste to undo"{% endif %}>
+  ↶ Undo
+</button>
+{% if planner_undo %}
+<script>
+  (() => {
+    const button = document.getElementById('planner-paste-undo');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const response = await fetch(button.dataset.undoUrl, {
+          method: 'POST', headers: {'X-CSRFToken': '{{ csrf_token }}'}, credentials: 'same-origin',
+        });
+        if (!response.ok) throw new Error(await response.text());
+        window.location.reload();
+      } catch (error) {
+        alert(error.message || 'Undo failed.');
+        button.disabled = false;
+      }
+    });
+  })();
+</script>
+{% endif %}

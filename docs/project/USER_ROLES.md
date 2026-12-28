@@ -172,3 +172,6 @@ Alleen bevoegde coaches stellen Reorder training segments in Diary in. De instel
 
 
 Alleen Loopland-coaches kunnen hun eigen Loopland-huisstijl wijzigen. Andere teams en atleten kunnen deze instelling niet wijzigen.
+
+
+Undo van plakacties is gebonden aan de uitvoerende coach en plannersoort. Bij herstellen worden actuele coachrechten opnieuw gecontroleerd; view-only toegang of een token van een andere coach is onvoldoende.

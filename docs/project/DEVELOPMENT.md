@@ -347,3 +347,6 @@ Loopland Individual Plans gebruikt de bestaande huisstijlcontainer; regressie in
 Loopland-coachwerkvlakken gebruiken een expliciete bodyklasse. Gerichte regressie in core.tests_coach_settings_autosave controleert de belangrijkste coachroutes, General Plans en de scheiding van atleten en andere teams. Geen migratie nodig.
 
 De legacy Training Calendar had een ongedefinieerde Diary-variabele in de weektooltip. Die is verwijderd en de T-totalen gebruiken de bestaande coachinstellingen; de volledige weektotalen en hun tooltip worden weer gerenderd.
+
+
+Migratie 0194 voegt PlannerPasteUndo toe. Vier plakscenario’s (General week en dag, Individual week en dag) gebruiken dezelfde server-side snapshotcontrole. Gerichte regressies: core.tests_planner_paste_undo en core.tests_segment_order.

@@ -775,3 +775,6 @@ De Z0/Z1-weergavevoorkeur voegt zones alleen samen in totalen; de training zelf 
 
 
 Coach Settings > Appearance biedt voor Team Loopland Gelderland een optionele huisstijl, standaard uit. Atleten volgen de instelling van hun eigen coach.
+
+
+General Plans en Individual Plans hebben een kleine Undo-knop voor de laatste geslaagde plakactie van de ingelogde coach. Dit geldt voor trainingen én gehele weken, inclusief slepen. Undo verschijnt ook na herladen en wordt na gebruik uitgeschakeld.

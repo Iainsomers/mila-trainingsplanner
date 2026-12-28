@@ -568,6 +568,8 @@
 
     <a class="btn btn-outline-secondary" href="{% url 'trainer_planning_detail' plan.id %}?date={{ next_week|date:'Y-m-d' }}&weeks={{ visible_weeks }}">Next week</a>
 
+    {% include "core/partials/planner_paste_undo.html" %}
+
     <div class="d-flex align-items-end gap-2 ms-lg-3">
       <div class="form-check mb-2">
         <input

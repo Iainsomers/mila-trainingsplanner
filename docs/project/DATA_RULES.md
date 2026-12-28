@@ -562,3 +562,6 @@ Een bewaarde Model F-preview is gekoppeld aan een fingerprint van de bronrondes,
 
 
 Running Z0 uses the athlete's Z1 pace limit plus 90 seconds per kilometre as its default upper speed boundary. Its default HR limit is Z1 minus 10 bpm. Z1 begins one second faster or one bpm higher and ends at the existing Z1 limit. Existing stored lap zones and historical slot pause allocation are retained. For new running slots, active rests use Z0 speed and zone. Combined views sum Z0 and Z1 only for display. ACWR aerobic includes Z0–Z3; Alternative is unaffected.
+
+
+Bij een coach-plakactie worden de werkelijke bestemmingsslots en alle segmentvelden vóór en na het plakken opgeslagen. Undo herstelt de volledige vorige inhoud, inclusief volgorde, horlogedata, fotoreferenties en Strength-koppelingen. Een nieuw aangemaakte persoonlijke override wordt verwijderd zodat de onderliggende planning opnieuw zichtbaar is. Alle bestemmingen worden samen transactioneel teruggezet, uitsluitend als ze nog overeenkomen met de toestand direct na het plakken.

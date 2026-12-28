@@ -119,6 +119,7 @@ from core.views.slots import (
     week_clipboard_clear,
     flex_week_copy,
     flex_week_paste,
+    planner_paste_undo,
 )
 
 from core.views.stats_debug import stats_debug_view
@@ -329,6 +330,7 @@ urlpatterns = [
     path("week-clipboard-clear/", week_clipboard_clear, name="week_clipboard_clear"),
     path("flex-week-copy/", flex_week_copy, name="flex_week_copy"),
     path("flex-week-paste/", flex_week_paste, name="flex_week_paste"),
+    path("planner-paste-undo/<uuid:token>/", planner_paste_undo, name="planner_paste_undo"),
 
     # Stats debug
     path("stats-debug/", stats_debug_view, name="stats_debug"),

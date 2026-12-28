@@ -631,3 +631,6 @@ Individual Plans gebruikt bij de Loopland-huisstijl een lichte, ondoorzichtige p
 
 
 Loopland-coachpagina’s gebruiken een licht, ondoorzichtig werkvlak met donkerblauwe clubkop. Het startscherm behoudt de donkere tegels; de atletenweergave behoudt de eigen huisstijl. General Plans behoudt de zone-/fasekleuren en gele actuele week, kan op mobiel horizontaal scrollen en behoudt de compacte afdrukopmaak.
+
+
+De compacte Undo-knop in General Plans staat bij de weekbediening; in Individual Plans naast Back en dus ook buiten de ingeklapte mobiele filters. De tooltip geeft het doel aan. Bij latere aanpassingen toont Undo een conflictmelding.

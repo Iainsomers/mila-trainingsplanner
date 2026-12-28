@@ -41,6 +41,7 @@ from core.models import GarminActivity
 from core.garmin_attribution import fit_garmin_label, garmin_label
 from core.models import TrainingPlan, Athlete, AthleteActivityEvent, AthleteDailyVital, Group, PlanMembership, CoachAccess, CoachSettings, CoachEvaluationSharing, MatchOverview, MatchAthleteRecord, EvaluationQuestionnaire, EvaluationQuestion, EvaluationResponse, FocusPointComment, AthleteFocusPoint, NewFeature, PlannedChange, PlanLike, TrainingSlot, PlanWeekPhase, UserWish, WishLike, YearPlannerEntry, YearPlannerWhereabout, SavedTrainingTemplate, StandardStrengthProgram, StandardStrengthExercise, RaceEvent, RaceEventDistance, RaceEntry, RaceAttendance, AthleteBasePlanningBlock, AthleteBasePlanningSlot, PolarConnection
 from core.parser import parse_segment_text
+from core.planner_undo import latest_paste_undo
 from core.stats import STATS_VERSION_KEY
 from core.wucd import auto_wucd_texts_for_target, create_parsed_wucd_segment
 from .common import (
@@ -8393,6 +8394,7 @@ def trainer_planning_detail_view(request, plan_id: int):
             "days": days,
             "week_rows": week_rows,
             "has_week_clipboard": has_week_clipboard,
+            "planner_undo": latest_paste_undo(request, "general", plan),
             "selected_plan": plan,
             "selected_athlete": None,
             "display_mode": "core_only",

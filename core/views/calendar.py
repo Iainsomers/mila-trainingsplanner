@@ -47,6 +47,7 @@ from core.models import (
     YearPlannerEntry,
     YearPlannerWhereabout,
 )
+from core.planner_undo import latest_paste_undo
 from core.stats import active_pause_distance_m, base_week_stats, athlete_week_stats, group_week_stats, STATS_VERSION_KEY
 from core.parser import implicit_timed_set_seconds, parse_segment_text
 from core.training_text import display_long_durations, display_pause_times, split_main_segments
@@ -1823,6 +1824,7 @@ def flex_planner_view(request):
             "selected_athletes": selected_athletes,
             "selected_athlete_ids": selected_athlete_ids_set,
             "week_rows": week_rows,
+            "planner_undo": latest_paste_undo(request, "individual"),
             "start": start,
             "weeks": weeks,
             "week_options": week_options,
