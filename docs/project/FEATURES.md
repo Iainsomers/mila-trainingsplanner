@@ -780,4 +780,4 @@ Coach Settings > Appearance biedt voor Team Loopland Gelderland een optionele hu
 General Plans en Individual Plans hebben een kleine Undo-knop voor de laatste geslaagde plakactie van de ingelogde coach. Dit geldt voor trainingen én gehele weken, inclusief slepen. Undo verschijnt ook na herladen en wordt na gebruik uitgeschakeld.
 
 
-Coach Settings bevat Missing schedule reminder (One whole day, 3 whole days, One whole week). De coach krijgt bij openen en bij een nieuwe kalenderdag een verplichte keuze per eigen atleet zonder ingevuld schema in de hele gekozen periode vanaf morgen. Noted geldt tot de volgende dag; 1 month off tot dezelfde datum de volgende maand.
+Coach Settings bevat Missing schedule reminder (One whole day, 3 whole days, One whole week). De coach krijgt bij openen en bij een nieuwe kalenderdag een verplichte keuze per zichtbare atleet van de actieve eigen of gedeelde coachweergave zonder ingevuld schema in de hele gekozen periode vanaf morgen. Noted geldt tot de volgende dag; 1 month off tot dezelfde datum de volgende maand.

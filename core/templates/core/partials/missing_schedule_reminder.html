@@ -1,5 +1,5 @@
 <div class="modal fade" id="missingScheduleModal" tabindex="-1" aria-labelledby="missingScheduleTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false"
-     data-url="{% url 'missing_schedule' %}" data-csrf="{{ csrf_token }}">
+     data-url="{% url 'missing_schedule' %}?coach={{ missing_schedule_coach_id }}" data-csrf="{{ csrf_token }}">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">

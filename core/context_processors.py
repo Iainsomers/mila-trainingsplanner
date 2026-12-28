@@ -96,4 +96,5 @@ def meeting_request_popup(request):
     return {
         "new_meeting_requests": list(requests.order_by("name").only("name", "meeting_requested_at")),
         "show_missing_schedule_reminder": _is_coach_user(user) and not is_coach_tools_only_user(user),
+        "missing_schedule_coach_id": coach_id,
     }

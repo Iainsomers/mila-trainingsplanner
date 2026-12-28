@@ -2,6 +2,7 @@ from calendar import monthrange
 from collections import defaultdict
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Prefetch, Q
@@ -19,7 +20,7 @@ from core.views.calendar import (
     _athlete_plan_for_day, _base_planning_slot_for_day, _calendar_race_slots,
     _is_flex_planner_plan, _slot_has_race, _slot_is_visually_empty, _virtual_slot_from_base_training,
 )
-from core.views.common import _is_coach_user
+from core.views.common import _active_coach_user, _coach_view_owner_ids, _is_coach_user
 
 
 def athletes_without_schedule(coach, athletes, start, days):
@@ -113,11 +114,25 @@ def next_month(day):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def missing_schedule_view(request):
-    coach = request.user
-    if not _is_coach_user(coach) or is_coach_tools_only_user(coach):
+    viewer = request.user
+    if not _is_coach_user(viewer) or is_coach_tools_only_user(viewer):
         return JsonResponse({"error": "Forbidden"}, status=403)
+    coach = _active_coach_user(request)
+    # Bind requests to the page's coach so that a second tab switching View as
+    # cannot redirect an acknowledgement to another coach's reminder.
+    raw_owner = request.GET.get("coach")
+    if raw_owner is not None:
+        if not raw_owner.isdecimal() or len(raw_owner) > 18:
+            return JsonResponse({"error": "Invalid coach."}, status=400)
+        owner_id = int(raw_owner)
+        allowed_ids = _coach_view_owner_ids(viewer) if viewer.is_staff or viewer.is_superuser else [viewer.pk]
+        if owner_id not in allowed_ids:
+            return JsonResponse({"error": "Forbidden"}, status=403)
+        coach = get_user_model().objects.get(pk=owner_id)
     today = timezone.localdate()
     athletes = Athlete.objects.filter(owner=coach).order_by("name", "pk")
+    if coach.pk != viewer.pk:
+        athletes = athletes.filter(is_private=False)
     if request.method == "POST":
         action = request.POST.get("action")
         athlete_id = request.POST.get("athlete", "")

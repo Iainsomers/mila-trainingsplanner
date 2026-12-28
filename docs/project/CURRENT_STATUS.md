@@ -1046,4 +1046,4 @@ F-validatie: 190 gezamenlijke Python-regressies voor F/E/WatchPlan/C/D/Connectio
 15 december 2026 — Garmin-bronvermelding bij activiteiten, FIT, gemeten sessies en Model F. Migratie 0187 bewaart de gerapporteerde toestelnaam. Bekende oudere F-bronnen kunnen via de opgeslagen opnamestart worden getoond. 214 gerichte tests, Model F JavaScript-controles, Django check en migratiecontrole geslaagd. De productie-uitrol en de oorzaak van de Garmin-pushstoring staan los van deze wijziging.
 
 
-Missing schedule reminder is toegevoegd in Coach Settings en op coachpagina’s. Standaard wordt alleen morgen gecontroleerd. De bevestigingen worden in de database bewaard (migratie 0195).
+Missing schedule reminder is toegevoegd in Coach Settings en op coachpagina’s. Standaard wordt alleen morgen gecontroleerd. De bevestigingen worden in de database bewaard (migratie 0195) en gedeeld met bevoegde meekijkende coaches. De controle gebruikt de instelling van de actieve coachweergave.

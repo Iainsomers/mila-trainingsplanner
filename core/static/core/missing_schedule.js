@@ -8,6 +8,7 @@
   let checkedDay = '';
   let checking = false;
   let acknowledging = 0;
+  let revision = 0;
 
   function showPending() {
     if (list.childElementCount && !document.querySelector('.modal.show')) modal.show();
@@ -16,6 +17,7 @@
   async function acknowledge(athlete, action, row) {
     row.querySelectorAll('button').forEach(button => button.disabled = true);
     acknowledging += 1;
+    revision += 1;
     error.hidden = true;
     try {
       const response = await fetch(element.dataset.url, {
@@ -46,6 +48,7 @@
     for (const athlete of athletes) {
       const row = document.createElement('li');
       row.className = 'd-flex flex-wrap align-items-center gap-2 py-2 border-bottom';
+      row.dataset.athleteId = String(athlete.id);
       const name = document.createElement('span');
       name.className = 'me-auto';
       name.textContent = athlete.name;
@@ -68,14 +71,25 @@
   }
 
   async function check() {
-    if (document.hidden || checking || acknowledging || checkedDay === dateFormatter.format(new Date())) return;
+    if (document.hidden || checking || acknowledging ||
+        (checkedDay === dateFormatter.format(new Date()) && !list.childElementCount)) return;
     checking = true;
+    const requestRevision = revision;
     try {
       const response = await fetch(element.dataset.url, {credentials: 'same-origin', cache: 'no-store'});
+      if (response.status === 403) {
+        // Access to this coach was revoked while the page was open.
+        checkedDay = dateFormatter.format(new Date());
+        render([]);
+        return;
+      }
       if (!response.ok) return;
       const data = await response.json();
+      if (requestRevision !== revision || acknowledging) return;
+      const sameAthletes = data.athletes.length === list.childElementCount &&
+        data.athletes.every((athlete, index) => String(athlete.id) === list.children[index].dataset.athleteId);
+      if (checkedDay !== data.day || !sameAthletes) render(data.athletes);
       checkedDay = data.day;
-      render(data.athletes);
     } catch (_) {
       // Retry on the next timer or when the app returns to the foreground.
     } finally {

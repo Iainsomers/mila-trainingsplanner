@@ -98,9 +98,39 @@ class MissingScheduleTests(TestCase):
         session = self.client.session
         session["active_coach_owner_id"] = self.other.pk
         session.save()
-        self.assertEqual(self.save_choice(self.athlete, "noted").status_code, 200)
+        self.assertEqual(self.save_choice(self.athlete, "noted").status_code, 404)
         self.client.force_login(get_user_model().objects.create_user(username="athlete-only"))
         self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_shared_coach_view_uses_owner_settings_and_shared_choices(self):
+        colleague = get_user_model().objects.create_user(username="second-viewer", is_staff=True)
+        access = CoachAccess.objects.create(owner=self.other, grantee=self.coach, can_edit=False)
+        CoachAccess.objects.create(owner=self.other, grantee=colleague, can_edit=True)
+        private = Athlete.objects.create(owner=self.other, name="Private Runner", birth_year=2000, gender="X", is_private=True)
+        shared_second = Athlete.objects.create(owner=self.other, name="Second Shared", birth_year=2000, gender="X")
+        CoachSettings.objects.create(user=self.other, missing_schedule_days=3)
+        shared_flex = TrainingPlan.objects.create(owner=self.other, name=f"Flex Planner {self.other.pk}")
+        self.slot(shared_flex, self.today + timedelta(days=3), athlete=shared_second)
+        session = self.client.session
+        session["active_coach_owner_id"] = self.other.pk
+        session.save()
+        self.assertEqual(self.missing(), [self.foreign.pk])
+        self.assertContains(self.client.get(reverse("settings")), f'data-url="{self.url}?coach={self.other.pk}"')
+        self.assertEqual(self.save_choice(private, "month_off").status_code, 404)
+        scoped_url = f"{self.url}?coach={self.other.pk}"
+        session = self.client.session
+        session["active_coach_owner_id"] = self.coach.pk
+        session.save()
+        self.assertEqual(self.client.post(scoped_url, {"athlete": self.foreign.pk, "action": "month_off", "day": self.today.isoformat()}).status_code, 200)
+        self.assertTrue(MissingScheduleAcknowledgement.objects.filter(coach=self.other, athlete=self.foreign).exists())
+        self.assertEqual(self.missing(), [self.athlete.pk, self.second.pk])
+        access.delete()
+        self.assertEqual(self.client.get(scoped_url).status_code, 403)
+        self.assertEqual(self.client.post(scoped_url, {"athlete": self.foreign.pk, "action": "noted", "day": self.today.isoformat()}).status_code, 403)
+        self.client.force_login(colleague)
+        self.assertEqual(self.client.get(scoped_url).json()["athletes"], [])
+        self.client.force_login(self.other)
+        self.assertEqual(self.missing(), [private.pk])
 
     def test_popup_and_settings_are_rendered(self):
         page = self.client.get(reverse("settings"))
