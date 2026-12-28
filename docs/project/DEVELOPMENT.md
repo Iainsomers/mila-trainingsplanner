@@ -350,3 +350,6 @@ De legacy Training Calendar had een ongedefinieerde Diary-variabele in de weekto
 
 
 Migratie 0194 voegt PlannerPasteUndo toe. Vier plakscenario’s (General week en dag, Individual week en dag) gebruiken dezelfde server-side snapshotcontrole. Gerichte regressies: core.tests_planner_paste_undo en core.tests_segment_order.
+
+
+Migratie 0195 introduceert missing_schedule_days en MissingScheduleAcknowledgement. Gerichte tests: core.tests_missing_schedule, core.tests_coach_settings_autosave en core.tests_flex_week_loads. De checkroute maakt zelf geen trainingsslots aan.

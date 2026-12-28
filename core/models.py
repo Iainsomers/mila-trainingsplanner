@@ -121,6 +121,8 @@ class CoachSettings(models.Model):
     individual_plans_first_names_only = models.BooleanField(default=False)
     loopland_style_enabled = models.BooleanField(default=False)
     individual_plans_weeks = models.PositiveSmallIntegerField(default=2)
+    MISSING_SCHEDULE_CHOICES = [(1, "One whole day"), (3, "3 whole days"), (7, "One whole week")]
+    missing_schedule_days = models.PositiveSmallIntegerField(choices=MISSING_SCHEDULE_CHOICES, default=1)
     stats_overview_sort = models.CharField(max_length=40, blank=True, default="name")
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1239,6 +1241,15 @@ class TrainingSegment(models.Model):
         super().clean()
         if self.type in ("CORE", "CORE2", "ALT") and not (self.text or "").strip() and not (self.type == "CORE2" and self.photo_ids):
             raise ValidationError("This segment must have text, for example '6×1000m' or an alternative.")
+
+
+class MissingScheduleAcknowledgement(models.Model):
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    athlete = models.ForeignKey(Athlete, on_delete=models.CASCADE)
+    suppressed_until = models.DateField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["coach", "athlete"], name="unique_schedule_acknowledgement")]
 
 
 class PlannerPasteUndo(models.Model):

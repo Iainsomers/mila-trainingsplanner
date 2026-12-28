@@ -82,9 +82,9 @@ class CoachViewEditAccessMiddleware:
 
     SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
     ALLOWED_PREFIXES = ("/admin/",)
-    # Stats POST only changes the logged-in coach's own display preference,
-    # never data belonging to the coach currently being viewed.
-    ALLOWED_PATHS = {"/", "/logout/", "/planning/stats/"}
+    # Stats and missing schedule POST change only the logged-in coach's
+    # own preferences or acknowledgements, including during shared views.
+    ALLOWED_PATHS = {"/", "/logout/", "/planning/stats/", "/missing-schedule/"}
 
     def __init__(self, get_response):
         self.get_response = get_response

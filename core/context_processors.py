@@ -91,4 +91,9 @@ def meeting_request_popup(request):
     requests = Athlete.objects.filter(owner_id=coach_id, meeting_requested_at__isnull=False)
     if settings and settings.meeting_requests_seen_at:
         requests = requests.filter(meeting_requested_at__gt=settings.meeting_requests_seen_at)
-    return {"new_meeting_requests": list(requests.order_by("name").only("name", "meeting_requested_at"))}
+    from core.access import is_coach_tools_only_user
+    from core.views.common import _is_coach_user
+    return {
+        "new_meeting_requests": list(requests.order_by("name").only("name", "meeting_requested_at")),
+        "show_missing_schedule_reminder": _is_coach_user(user) and not is_coach_tools_only_user(user),
+    }

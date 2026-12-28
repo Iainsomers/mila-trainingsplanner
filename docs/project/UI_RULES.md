@@ -634,3 +634,6 @@ Loopland-coachpagina’s gebruiken een licht, ondoorzichtig werkvlak met donkerb
 
 
 De compacte Undo-knop staat in General Plans rechts boven het trainingsschema en in Individual Plans rechts op de Group/Reset choices-regel boven de atleetselectie, binnen de mobiele filters. De tooltip geeft het doel aan. Bij latere aanpassingen toont Undo een conflictmelding.
+
+
+De Missing schedule reminder staat als dropdown onder Planning in Coach Settings. De compacte, scrollbare popup toont een lijst met per atleet Noted en 1 month off. Sluiten kan pas wanneer elke keuze succesvol is opgeslagen; de popup kan ook op mobiel na een dagwisseling verschijnen.

@@ -21,6 +21,14 @@
       </div>
       {% endif %}
       <h2 class="h5 mb-3">Planning</h2>
+      <div class="mb-3">
+        <label class="form-label" for="missing-schedule-days">Missing schedule reminder</label>
+        <select class="form-select" id="missing-schedule-days" name="missing_schedule_days" {% if not can_edit_settings %}disabled{% endif %}>
+          {% for value, label in missing_schedule_choices %}
+          <option value="{{ value }}" {% if missing_schedule_days == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
       <div class="form-check form-switch mb-3">
         <input class="form-check-input" type="checkbox" role="switch" id="individual-plans-first-names-only" name="individual_plans_first_names_only" {% if individual_plans_first_names_only %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
         <label class="form-check-label" for="individual-plans-first-names-only">First names only</label>

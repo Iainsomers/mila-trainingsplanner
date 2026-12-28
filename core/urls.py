@@ -1,3 +1,4 @@
+from core.views.missing_schedule import missing_schedule_view
 from core.views.garmin_f import garmin_type_f_ayc_view
 from core.views.training_photos import training_photo, training_slot_photo
 from core.views.polar_raw import polar_raw_view
@@ -187,6 +188,7 @@ urlpatterns = [
     path("integrations/garmin/uploads/", garmin_uploads_view, name="garmin_uploads"),
     path("new-plans-wishes/", new_plans_wishes_view, name="new_plans_wishes"),
     path("settings/", settings_view, name="settings"),
+    path("missing-schedule/", missing_schedule_view, name="missing_schedule"),
     path("timer/", track_timer_view, name="track_timer"),
     path("coach-tools/", coach_tools_view, name="coach_tools"),
     path("evaluations/", evaluations_view, name="evaluations"),

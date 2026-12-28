@@ -1,0 +1,16 @@
+<div class="modal fade" id="missingScheduleModal" tabindex="-1" aria-labelledby="missingScheduleTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false"
+     data-url="{% url 'missing_schedule' %}" data-csrf="{{ csrf_token }}">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="missingScheduleTitle">The following athletes have no schedule:</h2>
+      </div>
+      <div class="modal-body">
+        <ul class="list-unstyled mb-0" data-missing-schedule-list></ul>
+        <div class="small text-danger mt-2" role="alert" data-missing-schedule-error hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% load static %}
+<script src="{% static 'core/missing_schedule.js' %}" defer></script>

@@ -175,3 +175,6 @@ Alleen Loopland-coaches kunnen hun eigen Loopland-huisstijl wijzigen. Andere tea
 
 
 Undo van plakacties is gebonden aan de uitvoerende coach en plannersoort. Bij herstellen worden actuele coachrechten opnieuw gecontroleerd; view-only toegang of een token van een andere coach is onvoldoende.
+
+
+De Missing schedule reminder controleert uitsluitend atleten van de ingelogde coach. Bevestigingen en maandpauzes zijn per coach en atleet, ook tijdens het bekijken van een gedeeld coachaccount. Atleten en de beperkte coach-tools-login krijgen de melding niet.
