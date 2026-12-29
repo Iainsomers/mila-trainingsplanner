@@ -39,12 +39,12 @@ FIELD_NAMES = {
     14: {"session": "max_speed", "lap": "max_speed"},
     15: {"lap": "avg_heart_rate"},
     16: {"session": "avg_heart_rate", "lap": "max_heart_rate"},
-    17: {"session": "max_heart_rate", "lap": "avg_speed"},
-    18: {"session": "avg_speed", "lap": "max_speed"},
-    19: {"session": "avg_power", "lap": "avg_power"},
-    20: {"session": "max_power", "lap": "max_power"},
-    21: {"session": "avg_cadence", "lap": "avg_cadence"},
-    22: {"session": "max_cadence", "lap": "max_cadence"},
+    17: {"session": "max_heart_rate", "lap": "avg_cadence"},
+    18: {"session": "avg_cadence", "lap": "max_cadence"},
+    19: {"session": "max_cadence", "lap": "avg_power"},
+    20: {"session": "avg_power", "lap": "max_power"},
+    21: {"session": "max_power", "lap": "total_ascent"},
+    22: {"session": "total_ascent", "lap": "total_descent"},
     23: {"lap": "intensity"},
     24: {"session": "normalized_power", "lap": "lap_trigger"},
     25: {"session": "training_stress_score"},
@@ -126,7 +126,7 @@ def _value(raw, base_type, endian):
         value = struct.unpack(endian + fmt, raw[:size])[0]
     except struct.error:
         return None
-    if value in (0xFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF):
+    if value == (1 << (8 * size)) - 1:
         return None
     return value
 
@@ -142,14 +142,14 @@ def _scale(message, field, value):
     if message == 18:
         if field == 5 and isinstance(value, int):
             return {1: "RUNNING", 2: "CYCLING"}.get(value, value)
-        if field in {7, 8, 13, 14, 18, 19}:
+        if field in {7, 8, 13, 14}:
             return float(value) / 1000.0
         if field == 9:
             return float(value) / 100.0
         if field == 25:
             return float(value) / 10.0
     if message == 19:
-        if field in {7, 8, 13, 14, 17, 18}:
+        if field in {7, 8, 13, 14}:
             return float(value) / 1000.0
         if field == 9:
             return float(value) / 100.0
@@ -252,6 +252,12 @@ def parse_fit(raw: bytes) -> dict:
             if "start_time" in item:
                 item["start_time"] = _timestamp(item["start_time"])
     session = sessions[0] if sessions else {}
+    if session.get("sport") == "CYCLING":
+        from core.cycling_power import timestamp, timed_power, watts, power_fields
+        points = [(timestamp(r.get("timestamp")), watts(r.get("power"))) for r in records]
+        timed_power(laps, points)
+        if not laps:
+            session.update(power_fields(session, [w for _, w in points if w is not None]))
     heart_rate_samples = [
         {"timestamp": record.get("timestamp"), "heart_rate": record.get("heart_rate")}
         for record in records
@@ -291,6 +297,7 @@ def parse_fit(raw: bytes) -> dict:
         })
 
     return {
+        "power_fields_v2": True,
         "message_count": len(messages),
         "message_types": dict(sorted(Counter(item["message"] for _, item in messages).items())),
         "available_fields": {

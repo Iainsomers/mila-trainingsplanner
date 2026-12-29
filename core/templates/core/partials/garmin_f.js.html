@@ -93,7 +93,7 @@
       return {
         busy:function(value){buttons.forEach((button,index)=>{button.disabled=value||!available[index];});},
         select:function(action){buttons.forEach(function(button,index){
-          var active=index===(action==="match_plan"?0:1);
+          var active=action!=="ride_zones" && index===(action==="match_plan"?0:1);
           button.className="btn btn-sm "+(active?"btn-primary":"btn-outline-primary");
           button.setAttribute("aria-pressed",String(active));
         });}
@@ -212,15 +212,43 @@
         element("strong",box,sessionLabel).className="d-block mb-2";
         if(part.f_is_alternative){
           element("p",box,part.alternative_label||"Alternative");
+          var ride=part.cycling, rideButtons={};
+          function highlightRide(basis){
+            Object.entries(rideButtons).forEach(function([key,button]){
+              button.className="btn btn-sm "+(basis===key?"btn-primary":"btn-outline-primary");
+              button.setAttribute("aria-pressed",String(key===basis));
+            });
+          }
+          if(ride){
+            var bar=element("div",box);
+            bar.className="d-flex flex-wrap gap-2 align-items-center mb-2";
+            element("strong",bar,"Ride avg "+(ride.average==null?"—":Math.round(ride.average)+" W"));
+            element("span",bar,ride.ftp?"FTP "+ride.ftp+" W":"FTP not set");
+            element("span",bar,"Zone determination");
+            ["hr","power"].forEach(function(key){
+              var button=element("button",bar,key==="hr"?"HR":"Power");
+              button.type="button";
+              button.disabled=!ride[key+"_ready"];
+              button.onclick=function(){getAlternative("ride_zones",key);};
+              rideButtons[key]=button;
+            });
+            highlightRide(null);
+            var hints=["Applies to all laps and replaces the preview."];
+            if(!ride.ftp) hints.push("Set Cycling FTP in General to use Power.");
+            else if(!ride.power_ready) hints.push("Missing average power for one or more laps.");
+            if(!ride.hr_ready) hints.push("Check HR zones and lap heart rates to use HR.");
+            element("div",box,hints.join(" ")).className="small text-muted mb-2";
+          }
           var preview=element("div",box);
           preview.className="mb-2";
           preview.style.cssText=segmentGridStyle;
-          var notice=element("p",box,session.f_ai_allowed?"":"AI permission is required for an automatic suggestion.");
+          var notice=element("p",box,ride||session.f_ai_allowed?"":"AI permission is required for an automatic suggestion.");
           notice.setAttribute("role","status");
           var actions=element("div",box);actions.className="d-flex flex-wrap gap-2 mb-2";
           var checkedAlternative=null, alternativeBusy=false, alternativeEdits=[], alternativeVersion=0, alternativeEdited=false;
           var alternativeLapCells=[];
           function invalidateAlternative(){
+            highlightRide(null);
             alternativeEdited=true;
             alternativeVersion++;
             checkedAlternative=null;
@@ -315,10 +343,16 @@
               cell.textContent=labelsByLap[index].join(" / ") || (excluded.includes(index+1) ? "Excluded" : "");
             });
           }
-          function getAlternative(action){
+          function getAlternative(action,basis){
             if(alternativeBusy) return;
             var payload=recordingPayload(action,session,partIndex);
             var checking=action==="check_alternative";
+            if(action==="ride_zones"){
+              alternativeVersion++;
+              checkedAlternative=null;
+              useButtons.forEach(button=>button.disabled=true);
+              payload.append("zone_basis",basis);
+            }
             if(action==="match_plan") payload.append("template",plannedTemplate);
             if(checking){
               try{
@@ -329,14 +363,16 @@
               }catch(error){notice.textContent=error.message;return;}
             }
             var version=alternativeVersion;
+            Object.values(rideButtons).forEach(button=>button.disabled=true);
             alternativeBusy=true;retry.disabled=true;check.disabled=true;proposalSource.busy(true);
-            notice.textContent=checking?"Checking recorded laps...":action==="match_plan"?
+            notice.textContent=basis?"Calculating lap zones...":checking?"Checking recorded laps...":action==="match_plan"?
               "Matching the planned training...":"Getting an Alternative suggestion from Model E...";
             return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
               .then(function(r){return r.json();}).then(function(result){
                 if(!current(box) || version!==alternativeVersion) return;
                 if(result.ok){
                   checkedAlternative=result;
+                  highlightRide(basis);
                   if(!checking) proposalSource.select(action);
                   if(result.fields.strength){
                     preview.replaceChildren();
@@ -366,7 +402,12 @@
               }).catch(function(){
                 if(current(box) && version===alternativeVersion) notice.textContent="Could not check the Alternative preview.";
                 return false;
-              }).finally(function(){alternativeBusy=false;proposalSource.busy(false);retry.disabled=!session.f_ai_allowed;check.disabled=!alternativeEdits.length;});
+              }).finally(function(){
+                alternativeBusy=false;proposalSource.busy(false);
+                retry.disabled=!session.f_ai_allowed;
+                check.disabled=!alternativeEdits.length;
+                Object.entries(rideButtons).forEach(([key,button])=>button.disabled=!ride[key+"_ready"]);
+              });
           }
           var proposalSource=proposalButtons(actions,alternativePlan,part.f_auto_suggest,getAlternative);
           var retry=element("button",actions,"Analyze training");
@@ -387,16 +428,20 @@
           if(session.garmin_attributions?.length)
             element("caption",lapTable,session.garmin_attributions.join(" · ")).className="caption-top small py-1";
           var header=element("tr",element("thead",lapTable));
-          ["Lap","Time","Avg HR","HR last 10%","Segment"].forEach(function(label){element("th",header,label);});
+          ["Lap","Time","Avg HR","HR last 10%",...(ride?["HR zone","Avg W","Max W","Power zone"]:[]),"Segment"].forEach(function(label){element("th",header,label);});
           var lapBody=element("tbody",lapTable);
           (part.alternative_laps||[]).forEach(function(lap,index){
             var row=element("tr",lapBody);
             [index+1,lapTime(lap.seconds),+lap.average_hr>0?Math.round(lap.average_hr):"—",
-              +lap.end_hr>0?Math.round(lap.end_hr):"—"].forEach(function(value){element("td",row,String(value));});
+              +lap.end_hr>0?Math.round(lap.end_hr):"—",
+              ...(ride?[lap.cycling_hr_zone?"Z"+lap.cycling_hr_zone:"—",
+                lap.avg_power==null?"—":Math.round(lap.avg_power),lap.max_power==null?"—":Math.round(lap.max_power),
+                lap.power_zone?"Z"+lap.power_zone:"—"]:[])].forEach(function(value){element("td",row,String(value));});
             alternativeLapCells.push(element("td",row));
           });
           if(part.f_checked_preview){
             checkedAlternative=part.f_checked_preview;
+            if(ride && checkedAlternative.zone_basis) highlightRide(checkedAlternative.zone_basis);
             if(checkedAlternative.fields.strength){
               preview.replaceChildren();
               alternativeEdits=[];
@@ -415,8 +460,9 @@
               var matched=await getAlternative("match_plan");
               if(matched || alternativeVersion || !current(box)) return;
             }
+            if(alternativeVersion) return;
             if(part.f_polar_totals_only) return getAlternative("polar_totals");
-            if(part.f_auto_suggest) return getAlternative("suggest");
+            if(part.f_auto_suggest && !ride?.power_ready) return getAlternative("suggest");
           });
           return;
         }

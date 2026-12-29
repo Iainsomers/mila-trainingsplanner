@@ -513,7 +513,7 @@ class RawPolarTests(SimpleTestCase):
     @patch("core.views.polar_raw._polar_targets_for_user")
     @patch("core.views.polar_raw._polar_json_request")
     def test_fetch_uses_bearer_and_renders(self, fetch, targets):
-        user = SimpleNamespace(is_authenticated=True)
+        user = SimpleNamespace(is_authenticated=True, is_staff=True)
         connection = SimpleNamespace(v4_access_token="secret")
         targets.return_value = [{"key": "self", "user": user, "connection": connection, "label": "Runner"}]
         fetch.return_value = (200, [])
@@ -527,7 +527,7 @@ class RawPolarTests(SimpleTestCase):
     @patch("core.views.polar_raw._polar_targets_for_user")
     @patch("core.views.polar_raw._polar_json_request")
     def test_foreign_target_and_invalid_interval_never_fetch(self, fetch, targets):
-        user = SimpleNamespace(is_authenticated=True)
+        user = SimpleNamespace(is_authenticated=True, is_staff=True)
         targets.return_value = [{"key": "self", "user": user, "label": "Runner"}]
         for values in [{"polar_target": "user:99", "interval": "5"}, {"polar_target": "self", "interval": "0"}]:
             request = RequestFactory().post("/", dict(date="2026-10-10", **values))
@@ -539,7 +539,7 @@ class RawPolarTests(SimpleTestCase):
     @patch("core.views.polar_raw._polar_targets_for_user")
     @patch("core.views.polar_raw._polar_json_request")
     def test_expired_token_refreshes_once(self, fetch, targets, refresh):
-        user = SimpleNamespace(is_authenticated=True)
+        user = SimpleNamespace(is_authenticated=True, is_staff=True)
         connection = SimpleNamespace(v4_access_token="old")
         targets.return_value = [{"key": "self", "user": user, "connection": connection, "label": "Runner"}]
         def renew(value):
@@ -559,7 +559,7 @@ class RawPolarTests(SimpleTestCase):
     @patch("core.views.polar_raw._polar_json_request")
     def test_date_format_fallback_and_400_message(self, fetch, targets):
         from urllib.parse import parse_qs, urlsplit
-        user = SimpleNamespace(is_authenticated=True)
+        user = SimpleNamespace(is_authenticated=True, is_staff=True)
         connection = SimpleNamespace(v4_access_token="secret")
         targets.return_value = [{"key": "self", "user": user, "connection": connection, "label": "Runner"}]
         request = RequestFactory().post("/", {"date": "2026-10-10", "interval": "5"})

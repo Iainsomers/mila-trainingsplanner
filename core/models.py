@@ -549,6 +549,7 @@ class Athlete(models.Model):
     auto_wucd_enabled = models.BooleanField(default=False)
     auto_wu_m = models.PositiveIntegerField(default=0)
     auto_cd_m = models.PositiveIntegerField(default=0)
+    cycling_ftp = models.PositiveSmallIntegerField(null=True, blank=True)
     alternative_hr_correction = models.PositiveIntegerField(default=10)
 
     split_z0_z1 = models.BooleanField(default=False)

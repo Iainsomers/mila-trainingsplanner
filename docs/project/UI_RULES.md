@@ -1,5 +1,7 @@
 # UI- en taalafspraken
 
+- Cycling FTP (W) is een optioneel veld in Training defaults. In Model F verschijnen HR en Power boven de fietsrit. Ontbrekende metingen verschijnen als een streepje. De rondetabel is horizontaal te schuiven op mobiel.
+
 General bevat een compacte link naar Athlete data voor de eigenaar. De download en de ingeklapte, definitieve verwijderactie hebben aparte formulieren. De verwijderactie verschijnt pas na een export in dezelfde sessie.
 
 - General Plans en Individual Plans tonen pijltjes en een sleepgreep om trainingssegmenten te verplaatsen. De Diary toont dezelfde bediening bij bewerkbare trainingen voor bevoegde coaches en voor atleten waarvoor Reorder training segments in Diary aanstaat.

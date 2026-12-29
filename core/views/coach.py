@@ -5909,12 +5909,17 @@ def garmin_type_c_ayc_view(request, model="C"):
         human = parsed.get("human") if isinstance(parsed.get("human"), dict) else {}
         laps = parsed.get("laps") if isinstance(parsed.get("laps"), list) else []
         heart_rate_samples = parsed.get("heart_rate_samples") if isinstance(parsed.get("heart_rate_samples"), list) else []
-        if not heart_rate_samples and saved.raw_file:
+        if is_fit_cycling and not parsed.get("power_fields_v2"):
+            # Earlier FIT readers decoded cadence as session power.
+            session_data = {k: v for k, v in session_data.items() if k not in ("avg_power", "max_power")}
+        if (not heart_rate_samples or (is_fit_cycling and not parsed.get("power_fields_v2"))) and saved.raw_file:
             try:
                 _, fit_raw = fit_bytes_from_upload(saved.original_filename, saved.raw_file)
                 reparsed = parse_fit(fit_raw)
                 heart_rate_samples = reparsed.get("heart_rate_samples") or []
-                if not laps:
+                if is_fit_cycling:
+                    session_data.update(reparsed.get("session") or {})
+                if not laps or is_fit_cycling:
                     laps = reparsed.get("laps") or []
             except (ValueError, OSError, struct.error):
                 pass
@@ -5944,6 +5949,7 @@ def garmin_type_c_ayc_view(request, model="C"):
                 "distanceMeters": distance_m,
                 "durationMillis": duration_ms,
                 "splitTimeMillis": elapsed_ms,
+                **({k: lap[k] for k in ("avg_power", "max_power") if k in lap} if is_fit_cycling else {}),
                 "elapsedDurationMillis": wall_duration_ms,
             }
             for source_key, target_key in (("timer_time", "timerDurationMillis"),
@@ -6012,10 +6018,12 @@ def garmin_type_c_ayc_view(request, model="C"):
         garmin_attributions = [garmin_attribution] if garmin_attribution else []
         if is_fit_cycling:
             from .polar_raw import lap_rows, number
-            metrics = {"sport": "CYCLING", "average_hr": session_data.get("avg_heart_rate")}
+            from core.cycling_power import power_fields
+            metrics = {"sport": "CYCLING", "average_hr": session_data.get("avg_heart_rate"), **power_fields(session_data)}
             measured_laps = [
                 {"elapsed_time": lap["elapsedDurationMillis"] / 1000,
-                 "avg_heart_rate": number(row["average_hr"]), "hr_tail": row["hr_tail"]}
+                 "avg_heart_rate": number(row["average_hr"]), "hr_tail": row["hr_tail"],
+                 "timer_time": lap["durationMillis"] / 1000, **power_fields(lap)}
                 for lap, row in zip(polar_laps, lap_rows(polar_laps))
             ]
             summary_results.append({
@@ -9164,6 +9172,21 @@ def athlete_base_planning_view(request):
     )
 
 
+def _cycling_ftp(post, form, errors):
+    if "cycling_ftp" in post:
+        form["cycling_ftp"] = post["cycling_ftp"].strip()
+    if not form["cycling_ftp"]:
+        return None
+    try:
+        value = int(form["cycling_ftp"])
+        if 1 <= value <= 2000:
+            return value
+    except ValueError:
+        pass
+    errors.append("Cycling FTP must be a whole number between 1 and 2000 W.")
+    return None
+
+
 def _clean_non_negative_int(value):
     try:
         return max(0, int((value or "").strip() or 0))
@@ -11630,6 +11653,7 @@ def coach_athlete_create_view(request):
         "auto_wucd_enabled": False,
         "auto_wu_m": 0,
         "auto_cd_m": 0,
+        "cycling_ftp": "",
         "alternative_hr_correction": 10,
         "z0_hr": "",
         "split_z0_z1": False,
@@ -11684,6 +11708,7 @@ def coach_athlete_create_view(request):
         form["auto_wucd_enabled"] = (request.POST.get("auto_wucd_enabled") == "on")
         form["auto_wu_m"] = (request.POST.get("auto_wu_m") or "0").strip()
         form["auto_cd_m"] = (request.POST.get("auto_cd_m") or "0").strip()
+        cycling_ftp = _cycling_ftp(request.POST, form, errors)
         form["alternative_hr_correction"] = (request.POST.get("alternative_hr_correction") or "10").strip()
         for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_hr"] = (request.POST.get(f"z{z}_hr") or "").strip()
@@ -11885,6 +11910,7 @@ def coach_athlete_create_view(request):
                 auto_wucd_enabled=form["auto_wucd_enabled"],
                 auto_wu_m=auto_wu_m,
                 auto_cd_m=auto_cd_m,
+                cycling_ftp=cycling_ftp,
                 alternative_hr_correction=alternative_hr_correction,
                 pr_600_s=pr_600_s,
                 pr_800_s=pr_800_s,
@@ -12017,6 +12043,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         "auto_wucd_enabled": getattr(athlete, "auto_wucd_enabled", False),
         "auto_wu_m": getattr(athlete, "auto_wu_m", 0),
         "auto_cd_m": getattr(athlete, "auto_cd_m", 0),
+        "cycling_ftp": athlete.cycling_ftp or "",
         "alternative_hr_correction": getattr(athlete, "alternative_hr_correction", 10),
         "z0_hr": (athlete.zone_hr_bpm or {}).get("0", z0_hr_limit(athlete.zone_hr_bpm)),
         "split_z0_z1": athlete.split_z0_z1,
@@ -12113,6 +12140,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
         form["auto_wucd_enabled"] = (request.POST.get("auto_wucd_enabled") == "on")
         form["auto_wu_m"] = (request.POST.get("auto_wu_m") or "0").strip()
         form["auto_cd_m"] = (request.POST.get("auto_cd_m") or "0").strip()
+        cycling_ftp = _cycling_ftp(request.POST, form, errors)
         form["alternative_hr_correction"] = (request.POST.get("alternative_hr_correction") or "10").strip()
         for z in ("0", "1", "2", "3", "4", "5"):
             form[f"z{z}_hr"] = (request.POST.get(f"z{z}_hr") or "").strip()
@@ -12345,6 +12373,7 @@ def coach_athlete_edit_view(request, athlete_id: int, self_view: bool = False):
             athlete.auto_wucd_enabled = form["auto_wucd_enabled"]
             athlete.auto_wu_m = auto_wu_m
             athlete.auto_cd_m = auto_cd_m
+            athlete.cycling_ftp = cycling_ftp
             athlete.alternative_hr_correction = alternative_hr_correction
             athlete.pr_600_s = pr_600_s
             athlete.pr_800_s = pr_800_s

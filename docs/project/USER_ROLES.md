@@ -1,5 +1,7 @@
 # Gebruikersrollen en toegang
 
+- De atleet kan de eigen Cycling FTP bewerken onder General → Training defaults. Trainers met bewerkrechten kunnen dit bij toegankelijke profielen. Model F gebruikt uitsluitend de FTP en metingen van de geselecteerde toegankelijke atleet.
+
 Alleen de eigenaar van het atleetprofiel kan Athlete data openen. View as geeft geen toegang, ook niet met bewerkrechten. Verwijdering van een gekoppeld account vereist daarnaast auth.delete_user. Een onduidelijke naamkoppeling, beschermde login of risico op meeverwijderen van schema’s of gegevens van andere atleten blokkeert de verwijdering. Controleer bij een blokkade de accountgegevens en rechten met een beheerder.
 
 - De individuele Vitals-pagina in Stats volgt de bestaande Daily vitals-instelling en zichtbaarheid per coach. Een atleet kan uitsluitend de eigen vitals zien.

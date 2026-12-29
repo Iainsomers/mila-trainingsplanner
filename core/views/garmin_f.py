@@ -10,6 +10,7 @@ from django.core import signing
 from django.http import JsonResponse, QueryDict
 from django.views.decorators.http import require_http_methods
 
+from core.cycling_power import prepare_ride, ride_proposal, power_fields
 from core.models import Athlete, CoachSettings, GarminFPreview
 from core.garmin_d import hr_zone
 from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, matches_target, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
@@ -146,6 +147,7 @@ def preview_identity(request, athlete, session, index):
                           "starts": session.get("f_combined_starts") or [session["start"]],
                           "polar": bool(session.get("f_is_polar"))}, [])
     digest = preview_digest({"alternative": part.get("alternative_label"),
+                             **({"cycling": part["cycling"]} if part.get("cycling") else {}),
                              "hr_correction": athlete.alternative_hr_correction,
                              "zones": athlete.zone_hr_bpm,
                              "sources": session.get("garmin_attributions", [])},
@@ -167,8 +169,20 @@ def remember_preview(request, athlete, session, result):
 
 
 def alternative_response(request, athlete, fields, loads, session):
+    part = session["parts"][int(request.POST.get("part", "0"))]
+    if part.get("cycling"):
+        for load in loads:
+            for lap in load.get("alt_laps", []):
+                raw = part["alternative_laps"][lap["lap"] - 1]
+                if lap["seconds"] == raw["seconds"]:
+                    lap.update(power_fields(raw))
+                if part["cycling"]["average"] is not None:
+                    lap["ride_avg_power"] = part["cycling"]["average"]
     record_match_sources(loads, session)
-    return remember_preview(request, athlete, session, {"ok": True, "fields": fields, "watch_loads": loads})
+    result = {"ok": True, "fields": fields, "watch_loads": loads}
+    if request.POST.get("action") == "ride_zones":
+        result["zone_basis"] = request.POST["zone_basis"]
+    return remember_preview(request, athlete, session, result)
 
 
 def mark_alternative_hr_differences(athlete, part, loads):
@@ -209,12 +223,18 @@ def polar_recordings(request, athlete):
             is_running = (sport_id == "1" or (not sport_id and not sport_name)
                           or (isinstance(sport_name, str) and "running" in sport_name.lower()))
             if not is_running:
-                laps, totals_only = polar_alternative_laps(item)
+                source = item
+                if len(items) == 1 and item is not session and not item.get("samples"):
+                    source = {**item, "samples": session.get("samples")}
+                laps, totals_only = polar_alternative_laps(source)
                 if not laps and len(items) == 1 and item is not session:
                     laps, totals_only = polar_alternative_laps(session)
                 if laps:
                     label = sport_name.strip() if isinstance(sport_name, str) and sport_name.strip() else "Alternative"
+                    if sport_id == "2" and label == "Alternative":
+                        label = "Cycling"
                     parts.append({
+                        **(power_fields(session) if len(items) == 1 else {}), **power_fields(item),
                         "index": index, "alternative_label": label, "alternative_laps": laps,
                         "training_fields": {"alt": label}, "f_polar_totals_only": totals_only,
                         "alternative_duration_s": sum(lap["seconds"] for lap in laps),
@@ -336,6 +356,7 @@ def garmin_type_f_ayc_view(request):
                 [context, combined_session["f_combined_starts"]], salt="garmin-f-combine")
     for session in data.get("results", []):
         for part in session.get("parts", []):
+            prepare_ride(part, athlete)
             for load in part.get("watch_loads") or []:
                 load["pace_zone"] = lap_zone_paces(load["meters"], load["seconds"] * 1000, athlete)[0]
                 zone = hr_zone(athlete, load.get("hr_tail"), running=True)
@@ -385,6 +406,12 @@ def garmin_type_f_ayc_view(request):
     except (ValueError, KeyError, IndexError, StopIteration):
         return JsonResponse({"ok": False, "message": "The selected recording or part could not be found. Reopen the recording."}, status=400)
     is_alternative = bool((part.get("training_fields") or {}).get("alt"))
+    if action == "ride_zones":
+        try:
+            fields, loads = ride_proposal(part, request.POST.get("zone_basis"))
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "message": str(exc)})
+        return alternative_response(request, athlete, fields, loads, session)
     if action == "match_plan":
         try:
             if is_alternative:

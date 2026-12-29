@@ -1,5 +1,7 @@
 # Actuele status
 
+- Model F fietsvermogen voor Garmin, COROS en Polar. Migratie 0196_cycling_ftp voegt een optionele FTP toe. Bronverwerking en zoneberekening staan in core/cycling_power.py. Tests in core.tests_cycling_power gebruiken gesimuleerde brondata.
+
 Atleetexport en gecontroleerd verwijderen staan in core/athlete_archive.py en core/views/athlete_data.py. De Excel-export gebruikt openpyxl. Geen migratie nodig. Regressies staan in core.tests_athlete_data. De koppeling van profielen aan logins blijft naamgebaseerd.
 
 - 27 november — De losse Watch Training-regels zijn uit Quick Coach Report gehaald. Het klokje blijft bij de training beschikbaar.

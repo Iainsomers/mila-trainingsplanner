@@ -239,6 +239,11 @@ def _push_activity(item, *, details=False):
         from core.garmin_details import lap_data
         fields["analysis_data"] = lap_data(source)
         fields["analysis_data"]["details_received_at"] = timezone.now().isoformat()
+    else:
+        from core.cycling_power import cycling, power_fields
+        if cycling(item.get("activityType")) and power_fields(item):
+            from core.garmin_details import activity_metrics
+            fields["analysis_data"] = {"activity_metrics": {**activity_metrics(item, []), **power_fields(item)}}
     return user_id, str(activity_id), fields
 
 
@@ -327,10 +332,21 @@ def garmin_activity_push_view(request, key):
             if athlete is None:
                 receipts.append((ref, "ignored_unknown_or_disabled", 0, 0))
                 continue  # Revoked/unknown users must not acquire new data.
+            analysis = fields.get("analysis_data")
+            if analysis and (analysis.get("activity_metrics") or {}).get("sport"):
+                from core.cycling_power import cycling
+                metrics = analysis["activity_metrics"]
+                if cycling(metrics["sport"]):
+                    previous = GarminActivitySummary.objects.filter(
+                        athlete=athlete, activity_id=activity_id).values_list("analysis_data", flat=True).first() or {}
+                    # Summary and detail notifications can arrive in either order.
+                    metrics = {**(previous.get("activity_metrics") or {}), **metrics}
+                    fields["analysis_data"] = {**(previous if "details_received_at" not in analysis else {}),
+                                               **analysis, "activity_metrics": metrics}
             GarminActivitySummary.objects.update_or_create(athlete=athlete,
                 activity_id=activity_id, defaults=fields)
             analysis = fields.get("analysis_data")
-            receipts.append((ref, "details_stored" if analysis is not None else "summary_stored",
+            receipts.append((ref, "details_stored" if "details_received_at" in (analysis or {}) else "summary_stored",
                              len((analysis or {}).get("laps", [])), (analysis or {}).get("received_lap_count", 0)))
     # Emit only after the batch committed. References are hashes, never user IDs,
     # names, tokens, coordinates, payloads, or the private receiver URL.

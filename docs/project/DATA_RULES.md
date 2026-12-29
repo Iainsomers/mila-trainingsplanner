@@ -1,5 +1,7 @@
 # Data-, invoer- en rekenregels
 
+- Model F bepaalt per fietsronde de Power-zone uit het ongeronde gemiddelde in watt gedeeld door de persoonlijke Cycling FTP (1–2000 W). Z1 t/m Z5 hebben inclusieve bovengrenzen van 55, 75, 90, 105 en 120 procent. Z6 omvat alles daarboven. 0 W telt mee. Ontbrekende waarden worden niet als nul geteld. Het ritgemiddelde komt bij voorkeur van de bron, anders uit alle rondegemiddelden gewogen naar tijd. Bij losse meetpunten gebruikt MiLa het gemiddelde en maximum van geldige waarden binnen [start, einde). Power vereist FTP en gemiddeld vermogen voor iedere ronde. HR gebruikt eindhartslag, anders gemiddelde hartslag, met de bestaande Alternative-correctie. De exacte tijd per ronde telt in de gekozen Alternative-zone. Opgeslagen zones veranderen niet bij een nieuwe FTP.
+
 - Model F herkent bij ontbrekende sprintrondes ook één rustige duurloop op tijd (WU of Main). De totale duur moet binnen de bestaande marge van 6% met minimaal 15 seconden vallen. De preview toont de gemeten meters en bewaart de exacte bronwaarden.
 
 De atleetexport gebruikt de bestaande AYC-belasting en Stats-weekberekening. Sessions bevat meerdere opgeslagen versies, dus tel die niet bij elkaar op. De huidige plan- en groepskoppelingen bepalen welke groepsschema’s beschikbaar zijn. Basisplanning telt per geldige dag en dagdeel. Eerdere groepsindelingen en overschreven trainingen zonder snapshot zijn niet volledig reconstrueerbaar. Wedstrijdverslagen en PR’s horen bij het profiel. Losse Match-records op naam worden niet automatisch toegeschreven.

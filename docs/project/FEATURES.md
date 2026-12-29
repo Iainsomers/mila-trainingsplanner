@@ -1,5 +1,7 @@
 # Functionele onderdelen
 
+- Model F toont bij fietsritten van Garmin, COROS en Polar het ritgemiddelde, per ronde Avg W, Max W en de zones voor HR en Power. Kies HR of Power om een nieuw voorstel voor de hele rit te maken, inclusief alle rondes. Dit vervangt de preview. Use of Add slaat de gemeten tijden als Alternative op. Het klokje toont de bewaarde vermogensgegevens. Deze berekening gebruikt geen AI.
+
 - Model F toont bij een rustige duurloop op tijd met geplande maar niet afzonderlijk geregistreerde sprints de gemeten afstand als Main en een melding over de ontbrekende sprints. Controleer de preview voor opslaan.
 
 ## Vertrekkende atleet

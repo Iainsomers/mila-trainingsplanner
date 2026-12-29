@@ -132,6 +132,14 @@ def alternative_part(athlete, metrics, duration_s, laps=None):
         for lap in (laps or []) if number(lap.get('elapsed_time'))]
     if not part['alternative_laps']:
         part['alternative_laps'] = [{'seconds':seconds,'average_hr':average,'end_hr':None}]
+    from core.cycling_power import cycling, power_fields
+    if cycling(label):
+        part.update(power_fields(metrics))
+        source = [lap for lap in laps or [] if number(lap.get('elapsed_time'))]
+        for target, raw in zip(part['alternative_laps'], source):
+            target.update(power_fields(raw))
+            if number(raw.get('timer_time')) and raw['timer_time'] > 0:
+                target['power_seconds'] = raw['timer_time']
     if interval_zone:
         part['analysis_note'] = (
             f'Alternative · Work-lap end HR zones with +{correction} correction: {interval_zone}.'

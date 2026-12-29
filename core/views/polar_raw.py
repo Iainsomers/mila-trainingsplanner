@@ -1217,7 +1217,8 @@ def polar_sport_id(item, session=None):
 
 
 def polar_alternative_laps(exercise):
-    """Read Polar time and HR even when an indoor lap has no distance."""
+    """Read Polar measurements even when an indoor lap has no distance."""
+    from core.cycling_power import power_fields, polar_power
     laps = exercise.get("laps")
     laps = laps if isinstance(laps, dict) else {}
     recorded = (laps.get("laps") or laps.get("manualLaps") or laps.get("manual-laps")
@@ -1234,16 +1235,20 @@ def polar_alternative_laps(exercise):
         samples = exercise.get("samples")
         result.append({
             "seconds": duration_ms / 1000,
+            **power_fields(lap),
             "average_hr": number(lap_average_hr(lap, elapsed_ms, end_ms, samples)),
             "end_hr": number(lap_average_hr_last_15(lap, elapsed_ms, end_ms, samples)),
         })
         elapsed_ms = end_ms
     if result:
+        polar_power(exercise, result, False)
         return result, False
     duration_ms = number(exercise.get("durationMillis"))
     if duration_ms and math.isfinite(duration_ms) and duration_ms > 0:
         average_hr = number(exercise.get("hrAvg"))
-        return [{"seconds": duration_ms / 1000, "average_hr": average_hr, "end_hr": None}], True
+        result = [{"seconds": duration_ms / 1000, "average_hr": average_hr, "end_hr": None}]
+        polar_power(exercise, result, True)
+        return result, True
     return [], True
 
 

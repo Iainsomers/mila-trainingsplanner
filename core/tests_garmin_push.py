@@ -45,6 +45,22 @@ class GarminPushTests(TestCase):
         self.assertNotContains(page, "must-not-be-stored")
         self.assertNotContains(page, "private-access")
 
+    def test_cycling_summary_and_details_keep_power_in_both_orders(self):
+        self.item.update(activityType="CYCLING", durationInSeconds=60)
+        start = self.item["startTimeInSeconds"]
+        details = {"summary": self.item, "laps": [{"startTimeInSeconds": start}],
+                   "samples": [{"startTimeInSeconds": start, "powerInWatts": 255}]}
+        for order in (True, False):
+            GarminActivitySummary.objects.all().delete()
+            for summary in (order, not order):
+                if summary:
+                    self.push([dict(self.item, averagePowerInWatts=220)])
+                else:
+                    self.client.post(self.url, json.dumps({"activityDetails": [details]}), content_type="application/json")
+            data = GarminActivitySummary.objects.get().analysis_data
+            self.assertEqual(data["activity_metrics"]["avg_power"], 220)
+            self.assertEqual(data["laps"][0]["max_power"], 255)
+
     def test_retries_do_not_duplicate_and_changed_distance_updates_record(self):
         self.push()
         self.push()

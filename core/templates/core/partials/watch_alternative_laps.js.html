@@ -16,12 +16,16 @@ function renderWatchAlternativeLaps(button, body) {
     details.open = block.laps.length <= 6;
     const summary = document.createElement("summary");
     summary.textContent = block.role ? block.role + " · " + block.label : block.label;
+    const power = block.laps.some(lap=>lap.avg_power!=null || lap.max_power!=null);
+    const first = block.laps[0];
+    if (first?.ride_avg_power!=null) summary.textContent += " · Ride avg "+Math.round(first.ride_avg_power)+" W";
+    if (first?.zone_source==="power") summary.textContent += " · Power (FTP "+first.ftp+" W)";
     details.appendChild(summary);
     const table = document.createElement("table");
     table.setAttribute("aria-label", block.label);
     table.className = "table table-sm table-striped mb-0";
     const header = table.createTHead().insertRow();
-    for (const label of ["Lap", "Rep", "Role", "Time", "Zone", "Avg HR", "End HR"]) {
+    for (const label of ["Lap", "Rep", "Role", "Time", "Zone", "Avg HR", "End HR", ...(power?["Avg W","Max W"]:[])]) {
       const th = document.createElement("th");
       th.scope = "col";
       th.textContent = label;
@@ -44,6 +48,10 @@ function renderWatchAlternativeLaps(button, body) {
       }
       cell(row, bpm(lap.average_hr));
       cell(row, bpm(lap.end_hr));
+      if(power){
+        cell(row, bpm(lap.avg_power));
+        cell(row, bpm(lap.max_power));
+      }
     }
     const scroll = document.createElement("div");
     scroll.className = "table-responsive";

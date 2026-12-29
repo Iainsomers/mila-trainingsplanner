@@ -82,7 +82,7 @@ def _populate(book, files, athlete, account):
     info(('Stats', 'Weekly load uses planner rules. Planned sessions can count even without a completion check.'))
     info(('Files', 'FIT contains original uploads. Details contains values too long for Excel.'))
     for field in athlete._meta.fields:
-        if field.name.startswith(('pr_', 'target_pr_', 'zone_', 'lactate_')) or field.name == 'vdot':
+        if field.name.startswith(('pr_', 'target_pr_', 'zone_', 'lactate_')) or field.name in ('vdot', 'cycling_ftp'):
             info((field.name, getattr(athlete, field.name)))
 
     sessions = sheet('Sessions', 'id date period version source running_m watch_plan_snapshot watch_training_snapshot segment_order main_pace_adjustments watch_main_reps watch_loads')

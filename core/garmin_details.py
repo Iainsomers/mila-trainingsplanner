@@ -35,6 +35,11 @@ def activity_metrics(summary, heart_samples):
 
 
 def lap_data(item):
+    from core.cycling_power import garmin_power
+    return garmin_power(_lap_data(item), item)
+
+
+def _lap_data(item):
     summary = item.get("summary") or {}
     start = number(summary.get("startTimeInSeconds"))
     distance = number(summary.get("distanceInMeters"))
@@ -93,7 +98,7 @@ def lap_data(item):
     for sample in samples:
         if not isinstance(sample, dict):
             continue
-        timestamp, hr = number(sample.get("startTimeInSeconds")), number(sample.get("heartRate"))
+        timestamp, hr = number(sample.get("startTimeInSeconds")), number(sample.get("heartRate", sample.get("heartRateInBeatsPerMinute")))
         if timestamp is not None and start <= timestamp <= end and hr is not None and 0 < hr < 300:
             heart_samples.append({"timestamp": datetime.fromtimestamp(timestamp, timezone.utc).isoformat(), "heart_rate": hr})
     hr_points = sorted((datetime.fromisoformat(sample["timestamp"]).timestamp(), sample["heart_rate"]) for sample in heart_samples)
@@ -164,7 +169,7 @@ def time_only_data(summary, samples, laps, start, duration):
                 point[field] = value
         if len(point) > 1:
             timing.append(point)
-        hr = number(sample.get("heartRate"))
+        hr = number(sample.get("heartRate", sample.get("heartRateInBeatsPerMinute")))
         if hr is not None and 0 < hr < 300:
             heart.append({"timestamp": datetime.fromtimestamp(timestamp, timezone.utc).isoformat(),
                           "heart_rate": hr})

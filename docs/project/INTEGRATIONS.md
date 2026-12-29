@@ -1,5 +1,7 @@
 # Koppelingen en vitals
 
+- Fietsvermogen komt uit Garmin Activity Details (powerInWatts, plus beschikbare gemiddelde en maximale waarden), Garmin/COROS FIT (sessievelden 20/21, rondevelden 19/20, recordveld 7) en Polar v4 (rondegegevens en POWER-samples, ook type 4). Eerder ontvangen Garmin-pushes zonder bewaarde watts vereisen nieuwe aanlevering of een FIT-upload. Oudere fiets-FIT-bestanden worden bij het openen waar mogelijk opnieuw gelezen. Alleen een ritgemiddelde wordt niet over meerdere rondes verdeeld.
+
 Bijgewerkt: 19 november 2026. Dit overzicht beschrijft de huidige code en onderscheidt die van gewenste vervolgstappen. Configuratie en technische grenzen staan in [DEVELOPMENT.md](DEVELOPMENT.md); rechten in [USER_ROLES.md](USER_ROLES.md).
 
 ## Overzicht
