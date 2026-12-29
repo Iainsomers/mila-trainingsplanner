@@ -477,7 +477,7 @@
           cd:[segmentLabels[4],segmentColors[4],segmentShades[4]]
         };
         var cells={};
-        var texts={}, sources={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[];
+        var texts={}, sources={}, enteredRecovery="", rows=[], validated=null, generation=0, busy=false, buttons=[], rezoneRequested=false;
         function invalidate() { generation++; validated=null; checkedSessions.delete(session.start); buttons.forEach(function(b){b.disabled=true;}); rows.forEach(function(r){r.style.background="";r.lastChild.textContent="";}); }
         function recheckAfterExclusion() {
           if(!keys.some(key=>texts[key].value.trim())){
@@ -505,6 +505,7 @@
           var sourceLabel=element("label",cell,"Source laps (one rep per ;)");
           var source=element("input",sourceLabel);source.type="text";source.style.cssText="width:100%;box-sizing:border-box";sources[key]=source;
           input.addEventListener("input",function(){
+            rezoneRequested=false;
             var oldSource=source.value.trim();
             var removedBlock=!input.value.trim() && oldSource;
             if(removedBlock){
@@ -564,7 +565,10 @@
         var zoneChoice=element("span",zoneLabel,"Speed");
         zoneSwitch.addEventListener("change",function(){
           zoneChoice.textContent=zoneSwitch.checked?"HR":"Speed";
+          var previous=validated;
+          rezoneRequested=true;
           invalidate();
+          if(previous && !busy) submit("manual",null,!!previous.ignore_distance_deviation);
         });
         var status=element("p",box);status.setAttribute("role","status");
         var controls=element("div",box);controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0";
@@ -595,6 +599,7 @@
           payload.append("template",action==="match_plan"?plannedTemplate:JSON.stringify(template));
           payload.append("mapping",JSON.stringify(mapping));
           payload.append("zone_basis",zoneSwitch.checked?"hr":"speed");
+          if(rezoneRequested && (action==="manual" || action==="match")) payload.append("rezone","1");
           status.textContent=action==="suggest"?"Getting a suggestion from Model E...":
             action==="match_plan"?"Matching the planned training...":"Matching recorded laps...";
           return fetch(endpoint,{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":getCookie("csrftoken")},body:payload})
@@ -624,6 +629,10 @@
               paint(result.mapping,result.recovery,excluded);
             }
             if(result.ok){
+              if(rezoneRequested && result.template){
+                keys.forEach(function(k){texts[k].value=result.template[k]||"";});
+              }
+              rezoneRequested=false;
               validated=result;
               if(!data.combine_token && session.parts.length===1 && result.mapping){
                 checkedSessions.set(session.start,{
@@ -681,6 +690,7 @@
           enteredRecovery=recoveryInput.value;
           excludedInput.value=(validated.excluded||[]).join(",");
           zoneSwitch.checked=validated.zone_basis==="hr";
+          zoneChoice.textContent=zoneSwitch.checked?"HR":"Speed";
           paint(validated.mapping,validated.recovery||[],validated.excluded||[]);
           status.textContent="Previous checked training restored.";
           buttons.forEach(function(button,index){button.disabled=index>=2 && !(validated.fields.main || validated.fields.sprint);});
@@ -699,6 +709,7 @@
           enteredRecovery=recoveryInput.value;
           excludedInput.value=combinedAssignments.excluded.join(",");
           zoneSwitch.checked=combinedAssignments.zoneBasis==="hr";
+          zoneChoice.textContent=zoneSwitch.checked?"HR":"Speed";
           paint(combinedAssignments.mapping,combinedAssignments.recovery,combinedAssignments.excluded);
           queueSuggestion(box,()=>generation?null:submit("manual"));
         }else if((plannedTemplate && !alternativePlan) || part.f_auto_suggest || part.f_polar_totals_only) queueSuggestion(box,async function(){

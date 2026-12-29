@@ -1,5 +1,5 @@
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from core.garmin_f import template_fields, checked_alternative_edit, checked_planned_alternative, checked_mapping, find_laps, matches_target, model_e_suggestion, preview_distance_tolerance, targets
-from core.models import Athlete, GarminActivity, GarminActivitySummary, GarminEConversation, TrainingSlot
+from core.models import Athlete, GarminActivity, GarminActivitySummary, GarminEConversation, GarminFPreview, TrainingSlot
 from core.views.garmin import CONSENT_VERSION
 from core.views.garmin_f import checked_planned_match
 from core.watch_processing import structured_segment_loads, align_watch_loads
@@ -1078,6 +1078,72 @@ class GarminFEndpointTests(TestCase):
         self.assertEqual(self.client.post(self.url, {**request, "action":"suggest",
             "combine_token":"invalid"}).status_code, 400)
         self.assertEqual(GarminActivitySummary.objects.filter(athlete=self.athlete).count(), 2)
+
+    def test_ai_main_uses_selected_measured_zone_and_can_switch_without_ai(self):
+        from django.http import JsonResponse
+        self.athlete.zone_speed_mps = {"0": 1000 / 360, "1": 1000 / 240, "2": 1000 / 185,
+                                       "3": 1000 / 165, "4": 1000 / 150, "5": 1000 / 135, "6": 8.5}
+        self.athlete.zone_hr_bpm = {"0": "151", "1": "152-161", "2": "162-172", "3": "173-181"}
+        self.athlete.save(update_fields=["zone_speed_mps", "zone_hr_bpm"])
+        # The six variable-distance work laps from the screenshot.
+        measured = [(2085.82, 618.42, 89), (1097.98, 240.36, 151), (190.88, 60.86, 116),
+                    (1289.57, 323.67, 130), (209.33, 81.25, 133), (1602.72, 359, 142),
+                    (325.3, 100.41, 133), (2011.72, 420.57, 156), (351.73, 106.99, 129),
+                    (2209.89, 482.53, 160), (290.34, 120.97, 126), (2989.54, 602.06, 161)]
+        activity = GarminActivitySummary.objects.get(athlete=self.athlete)
+        samples, offset = [], 0
+        for _, seconds, hr in measured:
+            samples.append({"timestamp": (activity.activity_start + timedelta(seconds=offset + seconds - 2)).isoformat(),
+                            "heart_rate": hr})
+            offset += seconds
+        activity.analysis_data = {"laps": [dict(distance=m, elapsed_time=s, avg_heart_rate=hr)
+                                            for m, s, hr in measured], "heart_rate_samples": samples}
+        activity.distance_m = sum(m for m, _, _ in measured)
+        activity.duration_s = sum(s for _, s, _ in measured)
+        activity.save()
+        session = self.client.get(self.url).json()["results"][0]
+        raw = session["parts"][0]["watch_loads"]
+        work = [2, 4, 6, 8, 10, 12]
+        self.assertEqual([raw[i-1]["hr_zone"] for i in work], ["Z0", "Z0", "Z0", "Z1", "Z1", "Z1"])
+        self.assertEqual([raw[i-1]["pace_zone"] for i in work], ["Z2", "Z1", "Z2", "Z2", "Z2", "Z2"])
+        proposal = deepcopy(raw)
+        for i, lap in enumerate(proposal, 1):
+            lap.update(segment="WU" if i == 1 else "CORE", work_rep=i in work)
+            if i in work:
+                lap["ai_rep"] = work.index(i) + 1
+        nominal = [1100, 1300, 1600, 2000, 2200, 3000]
+        main = " // ".join(f"{m} m {raw[i-1]['hr_zone']}" for m, i in zip(nominal, work))
+        e_result = {"results": [{"parts": [{"e_usable": True, "training_fields": {"main": main}, "watch_loads": proposal}]}]}
+        with patch("core.views.garmin_f.garmin_type_e_ayc_view", return_value=JsonResponse(e_result)) as model:
+            speed = self.client.post(self.url, {"action": "suggest", "start": session["start"], "zone_basis": "speed"}).json()
+            self.assertTrue(speed["ok"], speed)
+            self.assertEqual([speed["watch_loads"][i-1]["zone"] for i in work], ["2", "1", "2", "2", "2", "2"])
+            self.assertEqual(speed["fields"]["main"], "1100 m Z2 // 1300 m Z1 // 1600 m Z2 // 2000 m Z2 // 2200 m Z2 // 3000 m Z2")
+            self.assertEqual(speed["recovery"], [3, 5, 7, 9, 11])
+            stored = GarminFPreview.objects.get(user=self.coach, athlete=self.athlete)
+            legacy = deepcopy(stored.result)
+            legacy.pop("measured_main_zones")
+            for i, key in zip(work, (f"main{n}" for n in range(1, 7))):
+                legacy["template"][key] = f"{nominal[work.index(i)]} m {raw[i-1]['hr_zone']}"
+                legacy["watch_loads"][i-1].update(zone=raw[i-1]["hr_zone"][1:], f_text=legacy["template"][key])
+            legacy["fields"]["main"] = main
+            stored.result = legacy
+            stored.save(update_fields=["result"])
+            restored = self.client.get(self.url).json()["results"][0]["parts"][0]["f_checked_preview"]
+            self.assertEqual(restored["fields"], speed["fields"])
+            self.assertEqual(restored["mapping"], speed["mapping"])
+            switched = self.client.post(self.url, {"action": "manual", "start": session["start"], "zone_basis": "hr", "rezone": "1",
+                "template": json.dumps(speed["template"]), "mapping": json.dumps(speed["mapping"]),
+                "recovery": json.dumps(speed["recovery"])}).json()
+            self.assertTrue(switched["ok"], switched)
+            self.assertEqual([switched["watch_loads"][i-1]["zone"] for i in work], ["0", "0", "0", "1", "1", "1"])
+            self.assertEqual(switched["fields"]["main"], main)
+            self.assertEqual(switched["mapping"], speed["mapping"])
+            self.assertEqual(switched["recovery"], speed["recovery"])
+            self.assertEqual(model.call_count, 1)
+            hr = self.client.post(self.url, {"action": "suggest", "start": session["start"], "zone_basis": "hr"}).json()
+            self.assertTrue(hr["ok"], hr)
+            self.assertEqual(hr["fields"]["main"], main)
 
     def test_auto_suggestion_uses_model_e_assignments_and_model_f_validation(self):
         activity = GarminActivitySummary.objects.get(athlete=self.athlete)

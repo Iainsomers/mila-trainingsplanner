@@ -1051,3 +1051,5 @@ F-validatie: 190 gezamenlijke Python-regressies voor F/E/WatchPlan/C/D/Connectio
 
 
 Missing schedule reminder is toegevoegd in Coach Settings en op coachpagina’s. Standaard wordt alleen morgen gecontroleerd. De bevestigingen worden in de database bewaard (migratie 0195) en gedeeld met bevoegde meekijkende coaches. De controle gebruikt de instelling van de actieve coachweergave.
+
+Model F Speed/HR-zonebepaling gecorrigeerd voor automatisch voorgestelde Main-blokken en expliciete wissels van zonebasis. Heropening toont de juiste stand; oudere automatische previews worden opnieuw uit de bijbehorende gemeten rondes geclassificeerd. De hardloop-HR-reader verwerkt Z0 en expliciete Z1-bereiken.

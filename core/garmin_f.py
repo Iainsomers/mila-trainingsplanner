@@ -1091,6 +1091,41 @@ def interval_recovery_laps(raw, groups, expected, distance_margin, *, allow_revi
     return {i + 1 for i in ids[:-1]}
 
 
+def measured_running_zone(lap, zone_basis):
+    labels = (lap.get("hr_zone"), lap.get("pace_zone")) if zone_basis == "hr" else (lap.get("pace_zone"),)
+    for label in labels:
+        if label in {f"Z{zone}" for zone in "01234567"}:
+            return label[1:]
+    return str(lap.get("zone") or "1").removeprefix("Z")
+
+
+def apply_measured_main_zones(part, template, fields, loads, zone_basis):
+    """Reclassify automatically proposed Main work, preserving the checked mapping."""
+    template = dict(template)
+    zone_pattern = r"\bz\s*[0-6](?:\s*[>-]\s*z?\s*[0-6])?\b"
+    for key in MAIN_FIELDS:
+        block = [(index, load) for index, load in enumerate(loads) if load.get("f_field") == key]
+        if not block:
+            continue
+        zones = set()
+        for index, load in block:
+            zone = measured_running_zone(part["watch_loads"][index], zone_basis)
+            load["zone"] = zone
+            load.pop("f_zone_overwritten", None)
+            load.pop("f_comparison_zone", None)
+            zones.add(zone)
+        # The range preserves all observed lap zones, including rare ones, on
+        # subsequent manual checks of this automatically generated text.
+        observed = sorted(zones.intersection("0123456"))
+        if observed:
+            label = "Z" + observed[0] + (">Z" + observed[-1] if len(observed) > 1 else "")
+            template[key] = re.sub(zone_pattern, label, template[key], flags=re.I)
+            for _, load in block:
+                load["f_text"] = template[key]
+    fields = {**fields, "main": " // ".join(template[key] for key in MAIN_FIELDS if template.get(key))}
+    return template, fields
+
+
 def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", distance_margin=distance_tolerance,
                     excluded=None, allow_reviewed_deviations=False, ignore_distance_deviation=False, trust_recovery=False):
     """Validate complete coverage and targets against untouched server measurements."""
@@ -1112,12 +1147,6 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
     seen, previous, rep_number = set(), 0, 0
     interval_recovery = set()
 
-    def measured_zone(lap):
-        labels = (lap.get("hr_zone"), lap.get("pace_zone")) if zone_basis == "hr" else (lap.get("pace_zone"),)
-        for label in labels:
-            if label in ("Z0", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"):
-                return label[1:]
-        return str(lap.get("zone") or "1")
     def claim(ids, label):
         if not isinstance(ids, list) or not ids or any(type(i) is not int or i < 1 or i > len(raw) or i in seen for i in ids) or len(set(ids)) != len(ids):
             raise ValueError(f"{label}: Source laps are missing, duplicated, or out of range.")
@@ -1151,7 +1180,7 @@ def checked_mapping(part, template, mapping, recovery, *, zone_basis="speed", di
                 loads[i-1].update(f_field=key, f_text=template[key], ai_rep=rep_number,
                     ai_group=index, ai_nominal_m=round(meters or actual_m),
                     ai_target_seconds=round(seconds or actual_s), segment={"wu": "WU", "cd": "CD", "sprint": "SPR"}.get(key, "CORE"),
-                    work_rep=True, zone=zone if zone is not None else measured_zone(raw[i-1]))
+                    work_rep=True, zone=zone if zone is not None else measured_running_zone(raw[i-1], zone_basis))
     first_assigned, last_assigned = min(seen, default=0), max(seen, default=0)
     if excluded is not None and not isinstance(excluded, list):
         raise ValueError("Enter excluded laps as a list.")

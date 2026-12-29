@@ -62,6 +62,17 @@ class GarminDTests(SimpleTestCase):
         athlete.zone_hr_bpm['4']='184'
         self.assertIsNone(hr_zone(athlete,180))  # Unknown preceding limit is never guessed.
 
+    def test_running_hr_split_supports_explicit_z1_ranges_and_rounded_bpm(self):
+        athlete = SimpleNamespace(zone_hr_bpm={"0": "max 151", "1": "152-161", "2": "162-172", "3": "173-180"})
+        values = [89, 130, 151.49, 151.5, 156, 161.49, 161.5, 172.5]
+        expected = ["0", "0", "0", "1", "1", "1", "2", "3"]
+        self.assertEqual([hr_zone(athlete, value, running=True) for value in values], expected)
+        del athlete.zone_hr_bpm["0"]
+        self.assertEqual(hr_zone(athlete, 151, running=True), "0")
+        self.assertEqual(hr_zone(athlete, 152, running=True), "1")
+        athlete.zone_hr_bpm["0"] = "145"
+        self.assertEqual(hr_zone(athlete, 146, running=True), "1")
+
     def test_complete_timed_reps_use_final_hr_and_keep_measured_distance(self):
         loads = []
         for block in range(5):

@@ -16,6 +16,10 @@ def hr_zone(athlete, value, *, running=False):
     if not math.isfinite(hr) or hr <= 0:
         return None
     configured = getattr(athlete, 'zone_hr_bpm', {}) or {}
+    # The lap table displays whole beats. Classify that same value for running
+    # so fractional end-HR measurements cannot fall between adjacent zones.
+    if running:
+        hr = math.floor(hr + .5)
     previous, ranges = 0, []
     for zone in range(1, 6):
         text = str(configured.get(str(zone), configured.get(f'Z{zone}', ''))).strip().lower()
@@ -31,15 +35,24 @@ def hr_zone(athlete, value, *, running=False):
         if low <= 0 or high < low:
             previous = None
             continue
+        if running and zone == 1:
+            # The stored Z1 may be a ceiling or an explicit split range.
+            # Z0 starts at the slow end and Z1 begins one beat above its limit.
+            raw_limit = str(configured.get("0") or configured.get("Z0") or "").strip().lower()
+            limit = re.fullmatch(r"(?:max\s*|<=\s*|≤\s*)?(\d+)", raw_limit)
+            z0_range = re.fullmatch(r"(\d+)\s*[-–]\s*(\d+)", raw_limit)
+            if limit:
+                z0 = int(limit[1])
+            elif z0_range and int(z0_range[1]) <= int(z0_range[2]):
+                z0 = int(z0_range[2])
+            else:
+                z0 = max(1, high - 10) if not raw_limit else None
+            if z0 is not None and 0 < z0 < high:
+                ranges.append((1, z0, "0"))
+                low = z0 + 1
         ranges.append((low, high, str(zone)))
         previous = high
     matches = [zone for low, high, zone in ranges if low <= hr <= high]
-    if running and matches == ["1"]:
-        from core.zones import z0_hr_limit
-        limit = configured.get("0") or z0_hr_limit(configured)
-        digits = re.search(r"(\d+)\s*$", str(limit))
-        if digits and hr <= int(digits[1]):
-            return "0"
     return matches[0] if len(matches) == 1 else None
 
 

@@ -334,9 +334,18 @@ async function main(){
   assert.equal(calls.length,before+1,'Restoring a checked preview skips automatic analysis');
   assert(restored.some(n=>n.tag==='textarea' && n.value==='1000m z2'));
   assert(restored.some(n=>n.textContent==='Previous checked training restored.'));
+  assert(restored.some(n=>n.textContent==='HR' && n.tag==='span'),'Restored HR switch displays HR');
   const restoredUse=restored.find(n=>n.tag==='button' && n.textContent==='Use AM');
   assert.equal(restoredUse.disabled,false);
   restoredUse.onclick();assert.equal(saved.at(-1)[6],'remembered-token');
+  const restoredSwitch=restored.find(n=>n.tag==='input' && n.type==='checkbox');
+  restoredSwitch.checked=false;restoredSwitch.listeners.change();
+  assert.equal(calls.at(-1).body.data.action,'manual');
+  assert.equal(calls.at(-1).body.data.zone_basis,'speed');
+  assert.equal(calls.at(-1).body.data.rezone,'1');
+  finish({ok:true,message:'Checked',template:{main1:'1000m Z1'},fields:{main:'1000m Z1'},mapping:{main1:[[1]]},recovery:[],validation:'speed-token'});
+  await tick();
+  assert(restored.some(n=>n.tag==='textarea' && n.value==='1000m Z1'),'Changing zone basis updates the measured Main');
   console.log('Garmin F UI checks passed');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

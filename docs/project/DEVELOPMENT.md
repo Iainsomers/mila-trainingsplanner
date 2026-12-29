@@ -361,3 +361,5 @@ Migratie 0194 voegt PlannerPasteUndo toe. Vier plakscenario’s (General week en
 
 
 Migratie 0195 introduceert missing_schedule_days en MissingScheduleAcknowledgement. Gerichte tests: core.tests_missing_schedule, core.tests_coach_settings_autosave en core.tests_flex_week_loads. De checkroute maakt zelf geen trainingsslots aan. De gedeelde coachweergave gebruikt dezelfde opgeslagen bevestigingen zonder extra migratie; de regressies testen ook view-only, privé-atleten en ingetrokken CoachAccess.
+
+Model F herclassificeert automatische Main-voorstellen server-side vanuit de gemeten rondes en de gekozen zone_basis, ook wanneer Model E een andere basis koos. Oude automatische previews krijgen gecorrigeerde zones bij heropening als de opnamefingerprint nog overeenkomt. De HR-split gebruikt de gemeenschappelijke running-classifier. Regressies: core.tests_garmin_f (12-lap casus), core.tests_garmin_d, core.tests_zone_zero en node core/tests_garmin_f.js. Geen migratie nodig.

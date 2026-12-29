@@ -641,3 +641,5 @@ De compacte Undo-knop staat in General Plans rechts boven het trainingsschema en
 
 
 De Missing schedule reminder staat als dropdown onder Planning in Coach Settings. De compacte, scrollbare popup toont een lijst met per atleet Noted en 1 month off. Sluiten kan pas wanneer elke keuze succesvol is opgeslagen; de popup kan ook op mobiel na een dagwisseling verschijnen. Een geopende popup verwerkt bevestigingen van andere coaches automatisch.
+
+Model F toont bij het herstellen van een preview de juiste Speed/HR-tekst naast de schakelaar. Een bewuste wissel controleert een reeds toegewezen training opnieuw zonder AI en actualiseert de Main-zones. Een gewone handmatige controle behoudt een bewust ingevoerde zone.

@@ -1,5 +1,5 @@
 """Garmin F: measurements first, immutable user template, assignments only."""
-from copy import copy
+from copy import copy, deepcopy
 from datetime import date
 import json
 import logging
@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 from core.cycling_power import prepare_ride, ride_proposal, power_fields
 from core.models import Athlete, CoachSettings, GarminFPreview
 from core.garmin_d import hr_zone
-from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, matches_target, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
+from core.garmin_f import MAIN_FIELDS, SYSTEM, apply_measured_main_zones, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, matches_target, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
 from core.garmin_f import anchored_main_mapping, anchored_interval_margin, compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import ModelFResponseError, alternative_measured_load, ask_model, lap_facts
@@ -265,7 +265,7 @@ def session_ai_allowed(athlete, session):
 def mark_overwritten_zones(loads, zone_basis):
     """Mark Main zones that differ from the selected measurement."""
     keys = ("hr_zone", "pace_zone") if zone_basis == "hr" else ("pace_zone",)
-    zone_labels = {f"Z{zone}" for zone in "1234567"}
+    zone_labels = {f"Z{zone}" for zone in "01234567"}
     for load in loads:
         if load.get("f_field") == "excluded" or load.get("segment") != "CORE" or not load.get("work_rep"):
             continue
@@ -370,7 +370,22 @@ def garmin_type_f_ayc_view(request):
                 key, digest = preview_identity(request, athlete, session, index)
                 stored = GarminFPreview.objects.filter(user=request.user, athlete=athlete, recording_key=key, measurement_digest=digest).first()
                 if stored:
-                    part["f_checked_preview"] = signed_preview(request, athlete, stored.result)
+                    result = stored.result
+                    # Older automatic E suggestions could carry the wrong zone
+                    # labels. Preserve their validated assignment and refresh
+                    # those labels, while leaving manually reviewed templates alone.
+                    if (result.get("message") == "Lap assignments checked."
+                            and not result.get("measured_main_zones")
+                            and not result.get("excluded")
+                            and result.get("template") and part.get("watch_loads")
+                            and len(result.get("watch_loads", [])) == len(part["watch_loads"])):
+                        result = deepcopy(result)
+                        result["template"], result["fields"] = apply_measured_main_zones(
+                            part, result["template"], result["fields"], result["watch_loads"],
+                            result.get("zone_basis", "speed"),
+                        )
+                        result["measured_main_zones"] = True
+                    part["f_checked_preview"] = signed_preview(request, athlete, result)
                 part["f_display_split_zones"] = (CoachSettings.objects.filter(user=request.user, split_z0_z1=True).exists()
                                                   if request.user.is_staff or request.user.is_superuser else athlete.split_z0_z1)
                 part["f_is_alternative"] = bool((part.get("training_fields") or {}).get("alt"))
@@ -638,13 +653,18 @@ def garmin_type_f_ayc_view(request):
                                         trust_recovery=action in {"manual", "match"})
     except ValueError as exc:
         return JsonResponse({**prefill, "ok": False, "message": str(exc), "mapping": mapping, "recovery": recovery})
+    rezone = action == "suggest" or (action in {"manual", "match"} and request.POST.get("rezone") == "1")
+    if rezone:
+        template, fields = apply_measured_main_zones(part, template, fields, loads, zone_basis)
     recovery = [i for i, load in enumerate(loads, 1) if load.get("f_field") == "recovery"]
     mark_overwritten_zones(loads, zone_basis)
     loads = [load for load in loads if load.get("f_field") != "excluded"]
     record_match_sources(loads, session)
-    message = "Lap assignments checked." if prefill else "Lap assignments checked. Your template is unchanged."
+    message = "Lap assignments checked." if prefill or rezone else "Lap assignments checked. Your template is unchanged."
     if action == "polar_totals":
         message = "Continuous run from Polar session totals. Review before saving."
     return remember_preview(request, athlete, session, {**prefill, "template": template, "ok": True, "message": message,
                          "mapping": mapping, "recovery": recovery, "excluded": excluded, "zone_basis": zone_basis,
+                         "ignore_distance_deviation": ignore_distance_deviation,
+                         "measured_main_zones": rezone,
                          "fields": fields, "watch_loads": loads})
