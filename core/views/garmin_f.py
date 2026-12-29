@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import Athlete, CoachSettings, GarminFPreview
 from core.garmin_d import hr_zone
-from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
+from core.garmin_f import MAIN_FIELDS, SYSTEM, checked_alternative_edit, checked_mapping, combine_sessions, distance_tolerance, find_laps, match_planned_laps, matches_target, model_e_suggestion, preview_distance_tolerance, recording_daypart, segment_targets, template_fields
 from core.garmin_f import anchored_main_mapping, anchored_interval_margin, compact_checked_alternative, inferred_alternative_sequence, alternating_distance_mapping, paused_interval_distance_margin, paused_interval_mapping
 from core.alternative import whole_alternative_minutes
 from core.garmin_e import ModelFResponseError, alternative_measured_load, ask_model, lap_facts
@@ -49,14 +49,18 @@ def continuous_easy_plan_match(plan, template, expected, facts, *, preview):
         reps = expected[key]
     else:
         return None
-    if len(reps) != 1 or reps[0][2] not in {"0", "1"} or not reps[0][0] or not facts:
+    if len(reps) != 1 or reps[0][2] not in {"0", "1"} or not facts:
         return None
-    if abs(sum(lap["distance_m"] for lap in facts) - reps[0][0]) > distance_tolerance(reps[0][0]):
+    meters, seconds, _ = reps[0]
+    recorded_m = sum(lap["distance_m"] for lap in facts)
+    if not matches_target(recorded_m, sum(lap["duration_s"] for lap in facts), meters, seconds):
         return None
     if template.get("sprint"):
         if not preview or any(lap.get("zone") not in {"Z1", "Z"} for lap in facts):
             return None
         template["sprint"] = ""
+        if not meters and recorded_m >= 1:
+            text = f"{round(recorded_m)}m Z{reps[0][2] if main_keys else 1}"
     if not main_keys and not re.search(r"\bz\s*1\b", text, re.I):
         text += " Z1"
     template[key] = text

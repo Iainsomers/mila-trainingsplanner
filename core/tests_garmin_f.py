@@ -152,6 +152,25 @@ class GarminFMappingTests(SimpleTestCase):
                 with self.assertRaises(ValueError):
                     checked_planned_match(part, plan)
 
+    def test_timed_easy_run_without_separate_sprints(self):
+        lap = dict(meters=14102.41, seconds=3759, zone="1", pace_zone="Z1")
+        for key in ("wu", "main1"):
+            plan = dict(wu="", main1="", main2="", main3="", cd="", sprint="10x100m")
+            plan[key] = "60min z1"
+            raw = json.dumps(plan)
+            part = {"watch_loads": [lap.copy()]}
+            _, mapping, recovery, fields, loads = checked_planned_match(part, raw, preview=True)
+            self.assertEqual(mapping["main1"], [[1]])
+            self.assertEqual(fields["main"], "14102m Z1")
+            self.assertNotIn("sprint", fields)
+            self.assertEqual(recovery, [])
+            self.assertEqual((loads[0]["meters"], loads[0]["seconds"]), (14102.41, 3759))
+            for invalid in (dict(lap, seconds=3900), dict(lap, pace_zone="Z6", zone="6")):
+                with self.assertRaises(ValueError):
+                    checked_planned_match({"watch_loads": [invalid]}, raw, preview=True)
+            with self.assertRaises(ValueError):
+                checked_planned_match(part, raw)
+
     def test_planned_forest_intervals_match_with_measured_warmup_and_cooldown(self):
         meters = [10027.58, 1685.03, 108.61, 1198.76, 184.37, 614.59, 303.66,
                   1657.51, 205.97, 1156.6, 112.48, 612.49, 185]
@@ -523,6 +542,23 @@ class GarminFEndpointTests(TestCase):
         session=self.client.get(self.url).json()["results"][0]
         return self.client.post(self.url,dict(action=action,start=session["start"],part="0",
             template=json.dumps(self.template),mapping=json.dumps(self.mapping),recovery=json.dumps(self.recovery)))
+
+    def test_mobile_plan_preview_timed_run_with_unrecorded_sprints(self):
+        self.athlete.garmin_ai_consent_at = None
+        self.athlete.zone_speed_mps = {"0": 3, "1": 3.85, "2": 4.4, "3": 5, "4": 5.4, "5": 6, "6": 7}
+        self.athlete.save()
+        self.client.defaults["HTTP_USER_AGENT"] = "Mozilla/5.0 (iPhone) Mobile"
+        GarminActivitySummary.objects.filter(athlete=self.athlete).update(
+            distance_m=14102.41, duration_s=3759,
+            analysis_data={"laps": [dict(distance=14102.41, elapsed_time=3759)]})
+        self.template = dict(wu="60min z1", sprint="10x100m", main1="", main2="", main3="", cd="")
+        self.assertFalse(self.client.get(self.url).json()["results"][0]["f_ai_allowed"])
+        with patch("core.views.garmin_f.ask_model") as model:
+            result = self.assign("match_plan").json()
+            model.assert_not_called()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["fields"]["main"], "14102m Z1")
+        self.assertIn("sprints were not found", result["message"])
 
     def test_anchored_mixed_short_intervals_complete_both_main_blocks(self):
         activity = GarminActivitySummary.objects.get(athlete=self.athlete)

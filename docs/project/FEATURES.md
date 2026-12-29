@@ -1,5 +1,7 @@
 # Functionele onderdelen
 
+- Model F toont bij een rustige duurloop op tijd met geplande maar niet afzonderlijk geregistreerde sprints de gemeten afstand als Main en een melding over de ontbrekende sprints. Controleer de preview voor opslaan.
+
 ## Vertrekkende atleet
 
 Athlete settings → General → Athlete data opent de export en verwijdering. Download eerst de ZIP, vóór wijziging van groepen of schema’s. MiLa.xlsx bevat opgeslagen trainingsversies, segmenten, belasting, weekstatistieken, dagboek, evaluaties, vitals, eigen reacties bij een herkenbare login, wedstrijddeelname, wedstrijdverslagen, PR’s en horlogegegevens. De map FIT bevat beschikbare originele uploads. Lange waarden staan in Details. Controleer het onversleutelde archief en deel het via een beveiligd kanaal. MiLa verzendt niets.

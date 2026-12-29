@@ -1,5 +1,7 @@
 # Data-, invoer- en rekenregels
 
+- Model F herkent bij ontbrekende sprintrondes ook één rustige duurloop op tijd (WU of Main). De totale duur moet binnen de bestaande marge van 6% met minimaal 15 seconden vallen. De preview toont de gemeten meters en bewaart de exacte bronwaarden.
+
 De atleetexport gebruikt de bestaande AYC-belasting en Stats-weekberekening. Sessions bevat meerdere opgeslagen versies, dus tel die niet bij elkaar op. De huidige plan- en groepskoppelingen bepalen welke groepsschema’s beschikbaar zijn. Basisplanning telt per geldige dag en dagdeel. Eerdere groepsindelingen en overschreven trainingen zonder snapshot zijn niet volledig reconstrueerbaar. Wedstrijdverslagen en PR’s horen bij het profiel. Losse Match-records op naam worden niet automatisch toegeschreven.
 
 - Garmin E classificeert bij één doorlopende Main met meerdere bronlaps en zonder herstel de HR-zone per bronlap. De eindhartslag van de volledige duurloop mag niet alle eerdere kilometers dezelfde zone geven. Auto houdt per lap de bestaande grens van 400m of 50s; bij ontbrekende bruikbare HR blijft de bron-tempozone staan. Afzonderlijke intervalreps behouden de End HR-classificatie over hun volledige gereconstrueerde rep.
