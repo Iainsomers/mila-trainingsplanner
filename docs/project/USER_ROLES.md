@@ -1,5 +1,7 @@
 # Gebruikersrollen en toegang
 
+- De LLG-kleurkeuze volgt de actieve coach. Alleen de coach zelf kan deze wijzigen. In View as blijft de keuze alleen-lezen. Atleten volgen de keuze van hun eigen LLG-coach.
+
 - De atleet kan de eigen Cycling FTP bewerken onder General → Training defaults. Trainers met bewerkrechten kunnen dit bij toegankelijke profielen. Model F gebruikt uitsluitend de FTP en metingen van de geselecteerde toegankelijke atleet.
 
 Alleen de eigenaar van het atleetprofiel kan Athlete data openen. View as geeft geen toegang, ook niet met bewerkrechten. Verwijdering van een gekoppeld account vereist daarnaast auth.delete_user. Een onduidelijke naamkoppeling, beschermde login of risico op meeverwijderen van schema’s of gegevens van andere atleten blokkeert de verwijdering. Controleer bij een blokkade de accountgegevens en rechten met een beheerder.

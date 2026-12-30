@@ -15,10 +15,20 @@
     <div class="card-body">
       {% if loopland_style_available %}
       <h2 class="h5 mb-3">Appearance</h2>
-      <div class="form-check form-switch mb-4">
+      <div class="form-check form-switch {% if loopland_style_enabled %}mb-2{% else %}mb-4{% endif %}">
         <input class="form-check-input" type="checkbox" role="switch" id="loopland-style-enabled" name="loopland_style_enabled" {% if loopland_style_enabled %}checked{% endif %} {% if not can_edit_settings %}disabled{% endif %}>
         <label class="form-check-label" for="loopland-style-enabled">Loopland Gelderland style</label>
       </div>
+      {% if loopland_style_enabled %}
+      <div class="mb-4">
+        <label class="form-label" for="loopland-palette">Colour scheme</label>
+        <select class="form-select" id="loopland-palette" name="loopland_papendal" {% if not can_edit_settings %}disabled{% endif %}>
+          <option value="off" {% if not loopland_papendal %}selected{% endif %}>Classic · Navy &amp; teal</option>
+          <option value="on" {% if loopland_papendal %}selected{% endif %}>Papendal · Blue &amp; green</option>
+        </select>
+        {% if not can_edit_settings %}<div class="form-text">Only this coach can change the colour scheme.</div>{% endif %}
+      </div>
+      {% endif %}
       {% endif %}
       <h2 class="h5 mb-3">Planning</h2>
       <div class="mb-3">
@@ -167,7 +177,7 @@
             throw new Error(response.status === 400 ? await response.text() : "This setting could not be saved.");
           }
           errors.delete(field.name);
-          if (field.name === "loopland_style_enabled") window.location.reload();
+          if (field.name === "loopland_style_enabled" || field.name === "loopland_papendal") window.location.reload();
         } catch (error) {
           errors.set(field.name, error.message || "This setting could not be saved.");
         }

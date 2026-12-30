@@ -120,6 +120,7 @@ class CoachSettings(models.Model):
     split_z0_z1 = models.BooleanField(default=False)
     individual_plans_first_names_only = models.BooleanField(default=False)
     loopland_style_enabled = models.BooleanField(default=False)
+    loopland_papendal = models.BooleanField(default=False)
     individual_plans_weeks = models.PositiveSmallIntegerField(default=2)
     MISSING_SCHEDULE_CHOICES = [(1, "One whole day"), (3, "3 whole days"), (7, "One whole week")]
     missing_schedule_days = models.PositiveSmallIntegerField(choices=MISSING_SCHEDULE_CHOICES, default=1)

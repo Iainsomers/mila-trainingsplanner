@@ -10868,6 +10868,8 @@ def settings_view(request):
         coach_settings.zone_adjustments_enabled = request.POST.get("zone_adjustments_enabled") == "on"
         if loopland_style_available:
             coach_settings.loopland_style_enabled = request.POST.get("loopland_style_enabled") == "on"
+            if request.POST.get("loopland_papendal") in ("on", "off"):
+                coach_settings.loopland_papendal = request.POST["loopland_papendal"] == "on"
         coach_settings.split_z0_z1 = request.POST.get("split_z0_z1") == "on"
         coach_settings.individual_plans_first_names_only = request.POST.get("individual_plans_first_names_only") == "on"
         coach_settings.focus_points_enabled = (request.POST.get("focus_points_enabled") == "on")
@@ -10892,7 +10894,7 @@ def settings_view(request):
             "evaluation_sharing_enabled",
             "detailed_camps_enabled",
             "zone_adjustments_enabled",
-            "individual_plans_first_names_only", "split_z0_z1", "loopland_style_enabled",
+            "individual_plans_first_names_only", "split_z0_z1", "loopland_style_enabled", "loopland_papendal",
             "missing_schedule_days",
             "focus_points_enabled",
             "live_sharing_training_schedules",
@@ -10946,6 +10948,7 @@ def settings_view(request):
         "split_z0_z1": coach_settings.split_z0_z1,
         "loopland_style_available": loopland_style_available,
         "loopland_style_enabled": coach_settings.loopland_style_enabled,
+        "loopland_papendal": coach_settings.loopland_papendal,
         "focus_points_enabled": coach_settings.focus_points_enabled,
         "live_sharing_training_schedules": coach_settings.live_sharing_training_schedules,
         "see_session_km": coach_settings.see_session_km,
@@ -10965,14 +10968,14 @@ def _autosave_coach_setting(request):
     value = request.POST.get("value", "").strip()
     toggles = {
         "detailed_camps_enabled", "focus_points_enabled", "live_sharing_training_schedules",
-        "zone_adjustments_enabled", "individual_plans_first_names_only", "split_z0_z1", "loopland_style_enabled",
+        "zone_adjustments_enabled", "individual_plans_first_names_only", "split_z0_z1", "loopland_style_enabled", "loopland_papendal",
         "see_session_km", "evaluations_enabled", "under_dev_enabled",
         "training_evaluation_pain_enabled", "evaluation_sharing_enabled",
     }
     if request.user.pk != _active_coach_user(request).pk:
         return HttpResponse("Only the coach can change these settings.", status=403)
 
-    if field == "loopland_style_enabled":
+    if field in {"loopland_style_enabled", "loopland_papendal"}:
         settings = CoachSettings.objects.filter(user=request.user).select_related("team").first()
         if not ((request.user.is_staff or request.user.is_superuser) and settings and settings.team and settings.team.is_loopland):
             return HttpResponse("Forbidden", status=403)

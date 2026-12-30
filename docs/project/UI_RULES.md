@@ -1,5 +1,7 @@
 # UI- en taalafspraken
 
+- Classic en Papendal delen de planneropmaak. Papendal gebruikt de blauwe en groene kleuren en stippen uit Loopland 3.0. Individual Plans en General Plans houden witte tabellen, donkere tekst, bestaande fase- en zonekleuren en gele actuele weken. Op mobiel scrollt de tabel binnen de pagina.
+
 - Cycling FTP (W) is een optioneel veld in Training defaults. In Model F verschijnen HR en Power boven de fietsrit. Ontbrekende metingen verschijnen als een streepje. De rondetabel is horizontaal te schuiven op mobiel.
 
 General bevat een compacte link naar Athlete data voor de eigenaar. De download en de ingeklapte, definitieve verwijderactie hebben aparte formulieren. De verwijderactie verschijnt pas na een export in dezelfde sessie.

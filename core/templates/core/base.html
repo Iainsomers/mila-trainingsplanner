@@ -1,6 +1,6 @@
 {% load static %}
 <!doctype html>
-<html>
+<html{% if team_branding.loopland_style_enabled and team_branding.loopland_papendal and request.resolver_match.url_name != "login" %} data-loopland="papendal"{% endif %}>
   <head>
     <meta charset="utf-8" />
     <title>{% block title %}MiLa{% endblock %}</title>

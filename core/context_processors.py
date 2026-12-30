@@ -72,6 +72,7 @@ def team_branding(request):
     return {
         "team_branding": {
             "name": team.name,
+            "loopland_papendal": bool(settings and settings.loopland_papendal),
             "loopland_style_enabled": bool(team.is_loopland and settings and settings.team and settings.team.is_loopland and settings.loopland_style_enabled),
             "color_1": team.color_1,
             "color_2": team.color_2,
