@@ -23,6 +23,31 @@ class EvaluationSessionTests(TestCase):
             slot.segments.create(type='CORE',text=text,order=3)
         self.url=f'/athlete/year/?start=2026-10-26&athlete={self.athlete.pk}'
 
+    def test_off_skips_desktop_and_mobile_feedback_but_keeps_training_visible(self):
+        am = self.plan.slots.get(slot_index=1)
+        am.segments.update(text="  oFF  ")
+        AthleteDayCheck.objects.create(athlete=self.athlete, date=self.day, slot_index=2,
+            checked=True, status=AthleteDayCheck.STATUS_DONE_AS_PLANNED, updated_by=self.coach)
+        for extended in (False, True):
+            self.athlete.extended_edit_rights = extended
+            self.athlete.save()
+            response = self.client.get(self.url)
+            week = response.context["week_rows"][0]
+            report = week["cells3"][self.day.weekday()]
+            self.assertFalse(report["has_slot1"])
+            self.assertTrue(report["has_slot2"])
+            self.assertTrue(report["evaluation_done"])
+            mobile = week["mobile_days"][self.day.weekday()]
+            self.assertIsNone(mobile["summary_slots"][0]["status"])
+            self.assertIsNotNone(mobile["summary_slots"][1]["status"])
+            self.assertContains(response, "oFF")
+        self.plan.slots.get(slot_index=2).segments.update(text="Off")
+        report = self.client.get(self.url).context["week_rows"][0]["cells3"][self.day.weekday()]
+        self.assertFalse(report["has_slot2"])
+        self.assertFalse(report["evaluation_done"])
+        am.segments.create(type="WU", text="15min", order=1)
+        self.assertTrue(self.client.get(self.url).context["week_rows"][0]["cells3"][self.day.weekday()]["has_slot1"])
+
     def test_mobile_week_phase_colour_is_on_header_and_mixed_week_has_label(self):
         for day, phase in ((date(2026, 10, 26), "aerobe"), (self.day, "specific"),
                            (date(2026, 11, 2), "aerobe")):

@@ -1575,6 +1575,12 @@ class PlanningOverviewTests(TestCase):
                 slot_index=1,
             )
             slot.segments.create(type="CORE", text="Easy run", order=0)
+        # Neither an open nor a previously evaluated Off session changes the score.
+        for offset in (1, 2):
+            rest = plan.slots.create(date=today - timedelta(days=offset), slot_index=2)
+            rest.segments.create(type="CORE", text=" Off ")
+        AthleteDayCheck.objects.create(athlete=athlete, date=rest.date, slot_index=2,
+                                       checked=True, rpe=1, updated_by=coach)
         AthleteDayCheck.objects.create(
             athlete=athlete,
             date=today - timedelta(days=1),
@@ -8695,6 +8701,9 @@ class SlotModalSaveTests(TestCase):
         ):
             slot = TrainingSlot.objects.create(plan=plan, date=day, slot_index=1)
             slot.segments.create(type="CORE", text=text, zone="2", order=1)
+
+        rest = plan.slots.create(date=yesterday, slot_index=2)
+        rest.segments.create(type="CORE", text="OFF")
 
         AthleteDayCheck.objects.create(
             athlete=athlete,

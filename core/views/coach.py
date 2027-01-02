@@ -12698,6 +12698,7 @@ from core.views.calendar import (
     _is_flex_planner_plan,
     _slot_has_race,
     _slot_is_visually_empty,
+    _slot_is_off_only,
     _virtual_race_slot_from_entries,
     _virtual_slot_from_base_training,
 )
@@ -14451,7 +14452,7 @@ def daily_overview_other_view(request):
                     slot = _virtual_slot_from_base_training(base_slot.training_text, base_slot.running_zero_zone)
                 elif base_slot.mode == AthleteBasePlanningSlot.MODE_TRAINER:
                     slot = trainer_slot_lookup.get((base_slot.trainer_plan_id, day, slot_index))
-        return slot
+        return None if _slot_is_off_only(slot) else slot
 
     if quick_report:
         completed_days = [window_start + timedelta(days=offset) for offset in range(4)]

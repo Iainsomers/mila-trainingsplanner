@@ -239,6 +239,23 @@ def _visible_year_slot(slot_map, has_fix_keys, key):
     return slot
 
 
+def _slot_is_off_only(slot):
+    """Off is a scheduled rest, so only evaluation logic should skip it."""
+    if not slot:
+        return False
+    found = False
+    for segment in slot.segments.all():
+        if (getattr(segment, "photo_ids", None) or getattr(segment, "standard_strength_program_id", None)
+                or getattr(segment, "standard_strength_program", None) or getattr(segment, "special", "")):
+            return False
+        text = (segment.text or "").strip()
+        if text:
+            if text.casefold() != "off":
+                return False
+            found = True
+    return found
+
+
 def _slot_evaluation_training_text(slot):
     if not slot:
         return ''
@@ -4708,21 +4725,21 @@ def athlete_year_calendar_view(request):
             if selected_athlete:
                 comment = comment_map.get(day)
 
+            off1, off2 = _slot_is_off_only(slot1), _slot_is_off_only(slot2)
+            evaluation1 = None if off1 else slot1
+            evaluation2 = None if off2 else slot2
+            extended = bool(selected_athlete and selected_athlete.extended_edit_rights)
             report_cell = {
                 "day": day,
                 "comment": comment,
                 "check1": check1,
                 "check2": check2,
-                "has_slot1": bool(slot1 or (
-                    selected_athlete and getattr(selected_athlete, "extended_edit_rights", False)
-                )),
-                "has_slot2": bool(slot2 or (
-                    selected_athlete and getattr(selected_athlete, "extended_edit_rights", False)
-                )),
+                "has_slot1": not off1 and bool(slot1 or extended),
+                "has_slot2": not off2 and bool(slot2 or extended),
                 "evaluation_done": bool(
-                    (slot1 or slot2)
-                    and (not slot1 or (check1 and check1.effective_status))
-                    and (not slot2 or (check2 and check2.effective_status))
+                    (evaluation1 or evaluation2)
+                    and (not evaluation1 or (check1 and check1.effective_status))
+                    and (not evaluation2 or (check2 and check2.effective_status))
                 ),
                 "training_text1": _slot_evaluation_training_text(slot1),
                 "training_text2": _slot_evaluation_training_text(slot2),
@@ -4736,8 +4753,8 @@ def athlete_year_calendar_view(request):
             cells2[-1]["report"] = report_cell
             if athlete_self_view and show_training_reports and reminder_start <= day <= reminder_end:
                 for reminder_slot_index, reminder_slot, reminder_check, reminder_label in (
-                    (1, slot1, check1, "AM"),
-                    (2, slot2, check2, "PM"),
+                    (1, evaluation1, check1, "AM"),
+                    (2, evaluation2, check2, "PM"),
                 ):
                     if not reminder_slot:
                         continue
@@ -4916,7 +4933,7 @@ def athlete_year_calendar_view(request):
                         "status": (
                             _flex_check_payload(cell["check"])
                             or ({"label": "Not evaluated", "icon": "○"} if cell["slot"] and cell["day"] <= today else None)
-                        ) if show_training_reports else None,
+                        ) if show_training_reports and report[f"has_slot{cell['slot_index']}"] else None,
                     }
                     for label, cell in (("AM", slot1), ("PM", slot2))
                 ],
