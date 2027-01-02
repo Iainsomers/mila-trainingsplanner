@@ -1145,6 +1145,53 @@ def _virtual_race_slot_from_entries(entries, attendances=()):
     return _VirtualSlot(segments) if segments else None
 
 
+def _model_f_race_match(slot, race_slot):
+    """Match one continuous Main, never an interval set or its recoveries."""
+    if not race_slot or getattr(slot, "source", "") != "watch_f":
+        return None
+    mains = [seg for seg in slot.segments.all() if seg.type == "CORE"]
+    for marker in race_slot.segments.all():
+        distance = marker.distance_m
+        if not distance:
+            # Attendance without a selected distance, e.g. "Barcelona 5k".
+            hints = re.findall(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(km?|m)\b", marker.text, re.I)
+            if len(hints) == 1:
+                number, unit = hints[0]
+                distance = float(number.replace(",", ".")) * (1 if unit.lower() == "m" else 1000)
+        matches = [seg for seg in mains if distance and seg.distance_m == distance and (seg.reps or 1) == 1]
+        if len(matches) == 1:
+            return matches[0], marker
+    return None
+
+
+def _bind_model_f_race(slot, race_slot, *, save=False):
+    match = _model_f_race_match(slot, race_slot)
+    if not match:
+        return False
+    main, marker = match
+    for seg in slot.segments.all():
+        if seg.type != "CORE":
+            continue
+        if seg == main:
+            seg.special = marker.special
+            seg.race_label = marker.text
+        elif seg.special in {"RACE", "IMPORTANT_RACE", "RACE_PENDING", "RACE_TARGET_PENDING"}:
+            # Older imports marked the first Main unconditionally.
+            seg.special = ""
+        else:
+            continue
+        if save:
+            seg.save(update_fields=["special"])
+    slot.watch_loads = [
+        dict(load, race=bool(load.get("work_rep") and load.get("f_text") == main.text))
+        if isinstance(load, dict) and load.get("segment") == "CORE" else load
+        for load in slot.watch_loads
+    ]
+    if save:
+        slot.save(update_fields=["watch_loads"])
+    return True
+
+
 def _calendar_race_slots(athlete_ids, start, end):
     entries_by_day, attendance_by_day = {}, {}
     for entry in RaceEntry.objects.filter(
@@ -1662,7 +1709,7 @@ def flex_planner_view(request):
 
                     if slot_index == 2:
                         race_slot = calendar_race_slots.get((athlete.id, day))
-                        if race_slot and not _slot_has_race(slot):
+                        if race_slot and not _slot_has_race(slot) and not _model_f_race_match(slot, race_slot):
                             slot = race_slot
                             if flex_plan:
                                 plan = flex_plan
@@ -1707,6 +1754,8 @@ def flex_planner_view(request):
                                 no_plan = False
 
                     slot = _clone_slot_for_display(slot)
+                    if slot_index == 2:
+                        _bind_model_f_race(slot, race_slot)
                     _annotate_slot_segment_display_times(slot, athlete, day=day)
 
                     target_cells.append({
@@ -2853,6 +2902,8 @@ def _annotate_slot_segment_display_times(slot, athlete, *, day=None):
         seg.display_text = display_pause_times(
             single_rep_display or (f"{text} ({display_labels})" if text and display_labels else text)
         )
+        if getattr(seg, "race_label", ""):
+            seg.display_text = f"{seg.race_label} · {seg.display_text}"
 
     return slot
 
@@ -4663,7 +4714,7 @@ def athlete_year_calendar_view(request):
                         plan2 = flex_plan
 
             calendar_race_slot = calendar_race_slots.get((selected_athlete.id, day)) if selected_athlete else None
-            if calendar_race_slot and not _slot_has_race(slot2):
+            if calendar_race_slot and not _slot_has_race(slot2) and not _model_f_race_match(slot2, calendar_race_slot):
                 slot2 = calendar_race_slot
                 plan2 = flex_plan or day_plan
                 has_fix_keys.add(k2)
@@ -4678,6 +4729,7 @@ def athlete_year_calendar_view(request):
 
             slot1 = _clone_slot_for_display(slot1)
             slot2 = _clone_slot_for_display(slot2)
+            _bind_model_f_race(slot2, calendar_race_slot)
             add_saved_recording_attributions(slot1)
             add_saved_recording_attributions(slot2)
             _annotate_slot_segment_display_times(slot1, selected_athlete, day=day)

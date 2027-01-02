@@ -1418,6 +1418,50 @@ class GarminFEndpointTests(TestCase):
         activity.save(update_fields=["analysis_data"])
         self.assertNotIn("f_checked_preview", self.client.get(self.url).json()["results"][0]["parts"][0])
 
+    def test_pm_watch_visible_after_save_with_race_attendance_only(self):
+        from core.models import RaceAttendance, RaceEvent
+        race = RaceEvent.objects.create(owner=self.coach, name="Barcelona 5k", date="2026-11-14")
+        RaceAttendance.objects.create(athlete=self.athlete, race=race)
+        distances = [1000,1000,1000,10,396,51,393,10,190,10,50,100,50,150,50] + [1000]*9 + [68]
+        summary = GarminActivitySummary.objects.get(athlete=self.athlete)
+        summary.analysis_data["laps"] = [
+            {"distance": m, "elapsed_time": m * 0.2} for m in distances]
+        summary.distance_m = sum(distances)
+        summary.duration_s = round(sum(distances) * 0.2)
+        summary.save()
+        self.template = dict(wu="", main1="3000 m Z1", main2="2×400 m Z4 p45", main3="200 m Z5",
+                             main4="100 m Z6", main5="150 m Z5", main6="5000m Z4", main7="4068 m Z1", cd="")
+        self.mapping = dict(wu=[], main1=[[1,2,3,4]], main2=[[5],[7,8]], main3=[[9,10]],
+                            main4=[[12]], main5=[[14]], main6=[[16,17,18,19,20]], main7=[[21,22,23,24,25]], cd=[])
+        self.recovery = [6,11,13,15]
+        data = self.assign().json()
+        fields = data["fields"]
+        url = reverse("slot_modal", args=[2026, 11, 14, 2]) + "?" + urlencode(
+            dict(athlete=self.athlete.pk, source="athlete_year"))
+        saved = self.client.post(url, dict(
+            watch_origin="watch_f", watch_validation=data["validation"],
+            watch_loads=json.dumps(data["watch_loads"]), wu_text=fields["wu"],
+            core_text=fields["main"], cd_text=fields["cd"]))
+        self.assertEqual(saved.status_code, 200, saved.content[:300])
+        stored = TrainingSlot.objects.get(athlete=self.athlete, date=race.date, slot_index=2)
+        self.assertEqual(stored.segments.get(special="RACE_PENDING").text, "5000m Z4")
+        self.assertEqual([l["f_field"] for l in stored.watch_loads if l.get("race")], ["main6"] * 5)
+        # Reproduce an older save hidden behind an attendance-only race.
+        stored.segments.update(special="")
+        stored.watch_loads = data["watch_loads"]
+        stored.save(update_fields=["watch_loads"])
+        diary = self.client.get(reverse("athlete_year_calendar"), {
+            "athlete": self.athlete.pk, "start": "2026-11-09"})
+        week = diary.context["week_rows"][0]
+        self.assertEqual(week["sum_race_km"], "5.0")
+        for slot in (week["cells2"][5]["slot"], week["mobile_days"][5]["slot2"]["slot"]):
+            self.assertEqual(slot.source, "watch_f")
+            self.assertEqual(len(slot.watch_loads), len(data["watch_loads"]))
+            races = [seg for seg in slot.segments.all() if seg.special == "RACE_PENDING"]
+            self.assertEqual([seg.text for seg in races], ["5000m Z4"])
+            self.assertIn("Barcelona 5k", races[0].display_text)
+            self.assertEqual(sum(l["meters"] for l in slot.watch_loads if l.get("race")), 5000)
+
     def test_manual_save_clock_diary_and_tamper(self):
         GarminActivitySummary.objects.filter(athlete=self.athlete).update(device_name="fēnix 8")
         session = self.client.get(self.url).json()["results"][0]

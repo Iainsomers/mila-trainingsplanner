@@ -25,7 +25,6 @@ from core.models import (
     Athlete,
     AthleteBasePlanningBlock,
     AthleteBasePlanningSlot,
-    RaceEntry,
     CoachAccess,
 )
 from core.planner_undo import PasteUndoRecorder, can_undo_paste, restore_paste
@@ -434,55 +433,10 @@ def _virtual_slot_from_modal_prefill(request):
     return _VirtualSlot(segments) if segments else None
 
 
-def _race_entry_count_for_slot_reset(entry):
-    if bool(entry.target_selected):
-        return 3
-    if bool(entry.coach_selected) or bool(getattr(entry, "athlete_selected", False)):
-        return 1
-    return 0
-
-
-def _race_distance_m_for_slot_reset(entry):
-    distance = entry.race_distance
-    if distance.custom_distance_m:
-        return distance.custom_distance_m
-    match = re.search(r"\d+", distance.distance or "")
-    return int(match.group(0)) if match else None
-
-
 def _virtual_race_slot_for_slot_reset(athlete, day):
-    entries = (
-        RaceEntry.objects
-        .filter(athlete=athlete, race_distance__race__date=day)
-        .filter(Q(coach_selected=True) | Q(athlete_selected=True) | Q(target_selected=True))
-        .select_related("race_distance", "race_distance__race")
-        .order_by("race_distance__id")
-    )
-    segments = []
-    for entry in entries:
-        count = _race_entry_count_for_slot_reset(entry)
-        if count <= 0:
-            continue
-        distance = entry.race_distance
-        race = distance.race
-        distance_m = _race_distance_m_for_slot_reset(entry)
-        confirmed = bool(entry.coach_selected and entry.athlete_selected)
-        if entry.target_selected:
-            special = "IMPORTANT_RACE" if confirmed else "RACE_TARGET_PENDING"
-            label = "Race!"
-        else:
-            special = "RACE" if confirmed else "RACE_PENDING"
-            label = "Race"
-        text = f'"{race.name}" {distance.display_distance} {label}'
-        segments.append(_VirtualSegment(
-            text=text,
-            type="CORE",
-            zone="5",
-            special=special,
-            distance_m=distance_m,
-            norm_distance_m=distance_m,
-        ))
-    return _VirtualSlot(segments) if segments else None
+    from .calendar import _calendar_race_slots
+    race = _calendar_race_slots([athlete.id], day, day + timedelta(days=1)).get((athlete.id, day))
+    return _VirtualSlot(race.segments.all()) if race else None
 
 
 def _fallback_slot_after_flex_reset(athlete, day, slot_index):
@@ -2581,7 +2535,8 @@ def slot_modal(request, yyyy, mm, dd, slot_index):
         race_slot = _virtual_race_slot_for_slot_reset(athlete, d) if athlete else None
         race_marker = race_slot.segments.filter(type="CORE").first() if race_slot else None
         saved_race_main = slot.segments.filter(type="CORE").order_by("order", "id").first()
-        if race_marker and saved_race_main:
+        from .calendar import _bind_model_f_race
+        if race_marker and saved_race_main and not _bind_model_f_race(slot, race_slot, save=True):
             saved_race_main.special = race_marker.special
             saved_race_main.save(update_fields=["special"])
 
