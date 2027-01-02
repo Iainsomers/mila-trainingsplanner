@@ -1418,6 +1418,53 @@ class GarminFEndpointTests(TestCase):
         activity.save(update_fields=["analysis_data"])
         self.assertNotIn("f_checked_preview", self.client.get(self.url).json()["results"][0]["parts"][0])
 
+    def test_model_f_preserves_planned_race_in_either_daypart(self):
+        from core.models import TrainingPlan
+        plan = TrainingPlan.objects.create(owner=self.coach, name=f"Flex Planner {self.coach.pk}")
+        for index, distance, title, special in [(1, 5000, "Trier 5k RACE", "RACE"),
+                                                (2, 1500, "Track final", "IMPORTANT_RACE")]:
+            planned = TrainingSlot.objects.create(plan=plan, athlete=self.athlete, date="2026-11-14", slot_index=index)
+            planned.segments.create(type="CORE", text=title, special=special, distance_m=distance)
+            summary = GarminActivitySummary.objects.get(athlete=self.athlete)
+            summary.analysis_data["laps"] = [{"distance": m, "elapsed_time": m * 0.2}
+                                             for m in (3751, distance, 1941)]
+            summary.distance_m = 5692 + distance
+            summary.duration_s = round(summary.distance_m * 0.2)
+            summary.save()
+            self.template = dict(wu="", main1="3751 m Z1", main2=f"{distance} m Z4", main3="1941 m Z1", cd="")
+            self.mapping = dict(wu=[], main1=[[1]], main2=[[2]], main3=[[3]], cd=[])
+            self.recovery = []
+            data = self.assign().json()
+            self.assertTrue(data["ok"], data)
+            url = reverse("slot_modal", args=[2026, 11, 14, index]) + "?" + urlencode(
+                dict(athlete=self.athlete.pk, source="athlete_year", plan=plan.pk))
+            saved = self.client.post(url, dict(watch_origin="watch_f", watch_validation=data["validation"],
+                watch_loads=json.dumps(data["watch_loads"]), core_text=data["fields"]["main"]))
+            self.assertEqual(saved.status_code, 200, saved.content[:300])
+            planned.refresh_from_db()
+            self.assertEqual(planned.segments.get(special=special).text, self.template["main2"])
+            self.assertEqual([l["meters"] for l in planned.watch_loads if l.get("race")], [distance])
+            planned.segments.update(special="")
+            planned.watch_loads = data["watch_loads"]
+            planned.save(update_fields=["watch_loads"])
+        diary = self.client.get(reverse("athlete_year_calendar"), {
+            "athlete": self.athlete.pk, "start": "2026-11-09"})
+        week = diary.context["week_rows"][0]
+        self.assertEqual(week["sum_race_km"], "6.5")
+        for index, label in [(1, "Trier 5k RACE"), (2, "Track final Race!")]:
+            cell = week["mobile_days"][5][f"slot{index}"]
+            self.assertIn(label, cell["slot"].segments.all()[1].display_text)
+            self.assertIn("Z4", cell["slot"].segments.all()[1].display_text)
+
+        # Identical distance and zone without a race in the plan remain regular training.
+        planned.watch_plan_snapshot = {"segments": [{"type": "CORE", "text": "1500 m Z4", "distance_m": 1500}]}
+        planned.save(update_fields=["watch_plan_snapshot"])
+        diary = self.client.get(reverse("athlete_year_calendar"), {
+            "athlete": self.athlete.pk, "start": "2026-11-09"})
+        week = diary.context["week_rows"][0]
+        self.assertEqual(week["sum_race_km"], "5.0")
+        self.assertFalse(week["cells2"][5]["slot"].segments.all()[1].special)
+
     def test_pm_watch_visible_after_save_with_race_attendance_only(self):
         from core.models import RaceAttendance, RaceEvent
         race = RaceEvent.objects.create(owner=self.coach, name="Barcelona 5k", date="2026-11-14")
